@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wf workflow monitor</title>
+<style>
+:root{ /* plan: a ledger you can scrub. Mono for names and hashes, hairline rules, one ink-blue accent; pass/flag/fail colors are separate from the accent */
+  --paper:#f4f5f8; --card:#ffffff; --ink:#141922; --muted:#5c6574; --line:#dbe0e8; --accent:#1d4ed0; --accent-soft:#e6ecfc;
+  --ok:#16764a; --ok-soft:#e1f2e8; --bad:#be3427; --bad-soft:#fbe5e2; --warn:#a35f00; --warn-soft:#fbedd3;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,"Liberation Mono",monospace; color-scheme:light }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --paper:#0f1218; --card:#171b24; --ink:#e8ebf1; --muted:#9aa4b3; --line:#2b313d; --accent:#84a6ff; --accent-soft:#1b2744;
+  --ok:#52c48d; --ok-soft:#173326; --bad:#ff8375; --bad-soft:#3d1d1a; --warn:#eeb04c; --warn-soft:#3a2b10; color-scheme:dark } }
+:root[data-theme="dark"]{ --paper:#0f1218; --card:#171b24; --ink:#e8ebf1; --muted:#9aa4b3; --line:#2b313d; --accent:#84a6ff; --accent-soft:#1b2744;
+  --ok:#52c48d; --ok-soft:#173326; --bad:#ff8375; --bad-soft:#3d1d1a; --warn:#eeb04c; --warn-soft:#3a2b10; color-scheme:dark }
+*{box-sizing:border-box} html,body{margin:0} [hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans);-webkit-text-size-adjust:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px} a{color:var(--accent)} :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-top:18px}
+.eyebrow{margin:0;color:var(--muted);font:12px/1.5 var(--mono)}
+h1{font:600 22px/1.25 var(--sans);margin:4px 0 8px;text-wrap:balance}
+.pill{display:inline-block;font:600 12px/1 var(--sans);padding:5px 9px;border-radius:999px;border:1px solid currentColor;vertical-align:3px;margin-left:4px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-soft)} .pill.bad{color:var(--bad);background:var(--bad-soft)} .pill.warn{color:var(--warn);background:var(--warn-soft)}
+.note{margin:0 0 12px;color:var(--muted);font-size:13px;max-width:70ch}
+.chip{display:inline-block;font:600 11px/1 var(--sans);padding:4px 7px;border-radius:4px;border:1px solid var(--line);color:var(--muted);background:var(--card);white-space:nowrap}
+.chip.ok{color:var(--ok);background:var(--ok-soft);border-color:transparent} .chip.bad{color:var(--bad);background:var(--bad-soft);border-color:transparent}
+.chip.warn{color:var(--warn);background:var(--warn-soft);border-color:transparent} .chip.acc{color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
+.stats div{background:var(--card);padding:9px 12px;min-width:0}
+.stats dt{font-size:12px;color:var(--muted)} .stats dd{margin:0;font:600 18px/1.3 var(--mono);font-variant-numeric:tabular-nums}
+.stats small{display:block;font:12px/1.35 var(--sans);color:var(--muted);font-weight:400}
+</style>
+<header class="top wrap">
+  <p class="eyebrow" id="m-eyebrow"></p>
+  <h1><span id="m-title"></span> <span class="pill" id="m-status"></span></h1>
+  <p class="note" id="m-note" hidden><span class="chip">Sample data</span> <span id="m-note-text"></span></p>
+  <dl class="stats" id="stats"></dl>
+</header>
+
+<style>
+.replay{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:14px}
+.replay input{flex:1 1 180px;min-width:0;accent-color:var(--accent)}
+.replay p{flex:1 1 100%;margin:0;font:12px/1.45 var(--mono);color:var(--muted);min-height:2.9em}
+button,.btn{font:600 13px/1.2 var(--sans);padding:7px 12px;border:1px solid var(--muted);background:var(--card);color:var(--ink);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{border-color:var(--ink)} button.pri,.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--card)}
+button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+</style>
+<section class="replay wrap" aria-label="Ledger replay">
+  <button type="button" id="play">Replay</button>
+  <input type="range" id="seq" min="0" max="0" step="1" value="0" aria-label="Position in the ledger">
+  <button type="button" id="latest">Latest</button>
+  <p id="cap" aria-live="polite"></p>
+</section>
+
+<style>
+.views{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:6px}
+.views a{flex:none;padding:9px 12px;font:600 14px/1 var(--sans);color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+.views a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+.views a span{font:12px var(--mono);color:var(--muted);margin-left:3px}
+main{padding:14px 16px 56px}
+h2{font:600 16px/1.3 var(--sans);margin:0 0 4px} h3{font:600 12px/1.3 var(--sans);color:var(--muted);margin:16px 0 5px}
+.lead{margin:0 0 12px;color:var(--muted);font-size:13.5px;max-width:74ch}
+.mono{font-family:var(--mono)} .k{font-size:12.5px;color:var(--muted);margin:4px 0}
+pre.code{font:12px/1.5 var(--mono);background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:9px 10px;overflow-x:auto;margin:6px 0;white-space:pre;tab-size:4}
+.scroll{overflow-x:auto;max-width:100%}
+table.t{border-collapse:collapse;font:12px/1.4 var(--mono)} .t th,.t td{padding:3px 9px 3px 0;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.t th{font-weight:600;color:var(--muted)} .t td.r,.t th.r{text-align:right;font-variant-numeric:tabular-nums}
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:2px 14px;margin:4px 0;font:12.5px/1.5 var(--mono)} dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;overflow-wrap:anywhere}
+ul.plain{list-style:none;margin:4px 0;padding:0} ul.plain li{padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px;overflow-wrap:anywhere} ul.plain li:last-child{border-bottom:0} ul.plain.card{padding:4px 14px}
+.row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline}
+a.nl{font-family:var(--mono);font-size:12.5px} .grow{flex:1 1 200px;min-width:0}
+</style>
+<nav class="views wrap" aria-label="Views">
+  <a href="#graph">Graph</a><a href="#script">Script</a><a href="#claims">Claims<span id="c-claims"></span></a><a href="#decisions">Decisions<span id="c-decisions"></span></a>
+  <a href="#checks">Checks<span id="c-checks"></span></a><a href="#ask">Ask</a><a href="#ledger">Ledger<span id="c-ledger"></span></a><a href="#export">Export</a>
+</nav>
+
+<main class="wrap">
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.tools label{display:inline-flex;gap:6px;align-items:center;color:var(--ink)} .tools .z button{padding:5px 9px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:8px 0 0} .legend svg{vertical-align:-3px;margin-right:4px}
+.split{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+@media (min-width:1000px){.split{grid-template-columns:minmax(0,1fr) 420px} #detail{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow-y:auto}}
+#g{border:1px solid var(--line);background:var(--card);overflow-x:auto;overflow-y:hidden;border-radius:4px}
+#g svg{display:block;margin:0 auto}
+.n{cursor:pointer} .n:focus{outline:none}
+.n .box{fill:var(--card);stroke:var(--muted);stroke-width:1} .n .ring{fill:none;stroke:var(--accent);stroke-width:1.4}
+.n .seal{fill:var(--warn)} .n text{pointer-events:none}
+.n text.nm{font:600 12px var(--mono);fill:var(--ink)} .n text.sb{font:11px var(--sans);fill:var(--muted)}
+.n.k-claim .box{fill:var(--accent-soft)} .n.k-count .box{stroke-dasharray:1.5 2.5}
+.n.planned .box{stroke-dasharray:5 3} .n.planned text.nm{fill:var(--muted)}
+.n.dead,.n.stale{opacity:.48} .n.dead .box{stroke-dasharray:5 3}
+.n.err .box{stroke:var(--bad);stroke-width:1.6}
+.n.sel .box,.n:focus-visible .box{stroke:var(--accent);stroke-width:2.4} .n.active .box{stroke:var(--accent);stroke-width:2.4;fill:var(--accent-soft)}
+.n.dim{opacity:.2}
+.b{stroke:var(--card);stroke-width:1.5} .b.ok{fill:var(--ok)} .b.bad{fill:var(--bad)} .b.warn{fill:var(--warn)}
+.e{fill:none;stroke:var(--muted);stroke-width:1.1;opacity:.7} .e.dec{stroke-dasharray:5 3} .e.ev,.e.cnt{stroke-dasharray:1.5 3.5}
+.e.pl{opacity:.3} .e.hl{stroke:var(--accent);stroke-width:1.9;opacity:1} .e.dim{opacity:.1}
+.ah{fill:var(--muted)} .ah2{fill:var(--accent)}
+#detail{border:1px solid var(--line);background:var(--card);border-radius:4px;padding:14px 14px 16px;min-width:0}
+#detail h2{font-family:var(--mono);overflow-wrap:anywhere} .chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px} details summary{cursor:pointer;font:600 12px var(--sans);color:var(--muted);margin-top:14px}
+</style>
+<section id="v-graph">
+  <div class="tools">
+    <label><input type="checkbox" id="dead"> Show dead ends <span class="mono" id="dead-n"></span></label>
+    <span class="z"><button type="button" id="zout" aria-label="Zoom out">-</button> <button type="button" id="zin" aria-label="Zoom in">+</button> <button type="button" id="zfit">Fit width</button></span>
+    <button type="button" id="lin" aria-pressed="false">Trace lineage of selection</button>
+  </div>
+  <div class="split">
+    <div>
+      <div id="g" tabindex="0" aria-label="Workflow graph, scrolls sideways"></div>
+      <p class="legend" id="legend"></p>
+    </div>
+    <aside id="detail" aria-live="polite"></aside>
+  </div>
+</section>
+
+<style>
+.cell{border:1px solid var(--line);background:var(--card);border-radius:4px;margin-bottom:10px;min-width:0}
+.cell header{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline;padding:8px 12px;border-bottom:1px solid var(--line)}
+.cell header b{font:600 13px var(--mono)} .cell pre.code{border:0;border-radius:0;margin:0;background:none;max-height:340px;overflow:auto}
+.cell pre.out{border-top:1px dashed var(--line);background:var(--paper);color:var(--muted)}
+</style>
+<section id="v-script" hidden>
+  <p class="lead">The script is the deliverable. Every run executes it from the top and reuses cached results, so a cell marked reused cost nothing. Look cells are scratch: free to write, logged, and not citable in a claim.</p>
+  <div id="script"></div>
+</section>
+
+<style>
+.card{border:1px solid var(--line);background:var(--card);border-radius:4px;padding:13px 14px;margin-bottom:10px;min-width:0}
+.card.conf{border-left:4px solid var(--accent)} .card.expl{border-left:4px dashed var(--muted)}
+.claim{font-size:15.5px;line-height:1.55;margin:8px 0 6px;max-width:70ch}
+a.num{font:600 14px var(--mono);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap}
+textarea,select,input[type=text]{font:13px/1.45 var(--mono);color:var(--ink);background:var(--card);border:1px solid var(--muted);border-radius:4px;padding:6px 8px;max-width:100%}
+textarea{width:100%;resize:vertical} select,input[type=text]{width:100%;min-width:0} .err{color:var(--bad);font-size:12.5px;margin:4px 0 0} .form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:640px} .form label{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;font-size:12.5px;color:var(--muted)}
+</style>
+<section id="v-claims" hidden>
+  <p class="lead">A claim is a sentence whose numbers are filled in from recorded results. Tap a number to open the result it came from. A claim is confirmatory only when every choice behind it was fixed before its protected data was first used.</p>
+  <div id="claims"></div>
+</section>
+
+<section id="v-decisions" hidden>
+  <p class="lead">Decisions are judgment stored as data. Change a value here and export: downstream results recompute from the same code, with no agent, as long as the code already takes that choice as an input.</p>
+  <div id="decisions"></div>
+  <div class="card" id="ovbox" hidden>
+    <h2>Overrides in effect</h2>
+    <p class="k">Rerun the script with these values, or export a notebook from the Export view. Nothing on this page writes to disk.</p>
+    <pre class="code" id="ovcmd"></pre>
+    <button type="button" id="ovcopy">Copy command</button>
+  </div>
+</section>
+
+<section id="v-checks" hidden>
+  <p class="lead">Checks report while you explore and block only at submit. Four families come from the ledger itself: contract (a predicate on a result), order, lineage and count. Review is a fifth: an approval bound to one exact version.</p>
+  <div id="checks"></div>
+  <div class="card">
+    <h2>Draft a check</h2>
+    <p class="k">Pick a result and a condition. The page writes the line; you paste it into the cell that produces the result.</p>
+    <form class="form" id="mk">
+      <label>Result <select id="mk-on"></select></label>
+      <label>Condition <select id="mk-tpl"></select></label>
+      <label id="mk-val-l">Value <input type="text" id="mk-val" autocomplete="off"></label>
+      <label id="mk-other-l">Other result <select id="mk-other"></select></label>
+      <label>Name <input type="text" id="mk-name" autocomplete="off"></label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mk-block" style="flex:none"> <span>Blocking: wf submit refuses while it fails</span></label>
+    </form>
+    <pre class="code" id="mk-out"></pre>
+    <button type="button" id="mk-copy">Copy line</button>
+  </div>
+</section>
+
+<style>
+#ledger{border:1px solid var(--line);background:var(--card);border-radius:4px}
+.ev{display:grid;grid-template-columns:44px 46px minmax(0,1fr);gap:8px;padding:5px 10px;border-bottom:1px solid var(--line);font:12px/1.45 var(--mono);cursor:pointer;color:var(--ink);text-decoration:none}
+.ev:last-child{border-bottom:0} .ev span:first-child,.ev span:nth-child(2){color:var(--muted)} .ev.at{background:var(--accent-soft)} .ev.fail span:last-child{color:var(--bad)} .ev.runstart{background:var(--paper);font-weight:600}
+.ev span:last-child{overflow-wrap:anywhere}
+</style>
+<section id="v-ledger" hidden>
+  <p class="lead">The ledger is append-only and is the only thing this page reads. Tap an event to move the graph to that moment.</p>
+  <div class="tools"><label><input type="checkbox" id="hidereuse" checked> Hide cache reuse and unchanged repeats</label></div>
+  <div id="ledger"></div>
+</section>
+
+<section id="v-ask" hidden>
+  <p class="lead">The ledger read as a small knowledge graph. These are the answers an agent gets from the command line, word for word. Nothing here was written by a model: each answer is derived from the recorded nodes and edges, fits one screen, and every name in it can go straight into the next question.</p>
+  <div class="form"><label>Question <select id="ask-q"></select></label></div>
+  <pre class="code" id="ask-out" style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+  <p class="k" id="ask-n"></p>
+</section>
+
+<section id="v-export" hidden>
+  <p class="lead">Pick a claim or a result. The notebook holds only the script cells it depends on, plus a small shim that turns the four verbs into plain calls and compares every recomputed result with the recorded hash. It runs without an agent and without wf installed.</p>
+  <div class="form">
+    <label>Target <select id="ex-target"></select></label>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <div id="ex-info"></div>
+    <div class="acts"><button type="button" class="pri" id="ex-copy">Copy notebook JSON</button><button type="button" id="ex-dl" hidden>Download .ipynb</button><button type="button" id="ex-cmd">Copy rerun command</button></div>
+    <p class="k" id="ex-hint">Paste into a file named rerun.ipynb. If copying is blocked, select the text below.</p>
+    <textarea id="ex-text" rows="9" readonly aria-label="Notebook JSON"></textarea>
+  </div>
+</section>
+
+</main>
+
+<script type="application/json" id="wf-data">/*WF_DATA*/{}</script>
+<script>
+(function () {
+'use strict';
+var D = JSON.parse(document.getElementById('wf-data').textContent);
+if (!D.nodes) D = {meta:{title:'No ledger yet',script:'',status:'planned',generated:''},nodes:{},order:[],claims:[],checks:[],decisions:[],events:[],runs:[],cells:[],
+  plan:{nodes:[],checks:[],claims:[]},counts:{groups:[],budgets:[]},summary:{},reviews:[],frozen:{},export:{shim:''}};
+const N = D.nodes, EV = D.events, maxSeq = EV.length ? EV[EV.length - 1].seq : 0;
+const evBySeq = new Map(EV.map(e => [e.seq, e]));
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const st = {cur: maxSeq, sel: null, lineage: false, dead: window.matchMedia('(min-width: 760px)').matches, zoom: 1, ov: {}, timer: null, target: null};
+const fmtInt = v => Number(v).toLocaleString('en-US');
+function fmtVal(k, v) {
+  if (v === null || v === undefined) return '-';
+  if (typeof v === 'number') {
+    if (/_pct$/.test(k || '')) return (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
+    if (Number.isInteger(v)) return fmtInt(v);
+    const a = Math.abs(v);
+    if (a >= 1000) return v.toLocaleString('en-US', {maximumFractionDigits: 1});
+    if (a !== 0 && a < 0.001) return v.toExponential(2);
+    return String(+v.toPrecision(4));
+  }
+  return typeof v === 'string' ? v : JSON.stringify(v);
+}
+const trunc = (s, n) => (s = String(s), s.length > n ? s.slice(0, n - 1) + '…' : s);
+const chip = (t, c) => `<span class="chip ${c || ''}">${esc(t)}</span>`;
+function shortVal(v) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const en = Object.entries(v).sort((a, b) => (typeof b[1] === 'number') - (typeof a[1] === 'number'));
+    return en.map(([k, x]) => k + '=' + (typeof x === 'string' ? x : JSON.stringify(x))).join(', ');
+  }
+  return JSON.stringify(v);
+}
+function runAt(seq) { let r = {run: 0, start: 0}; for (const x of D.runs) { if (x.start <= seq) r = x; else break; } return r; }
+
+/* ---------- graph model: recorded nodes, claims, and anything the script declares but has not run ---------- */
+const base = v => v ? String(v).replace(/\[.*$/, '') : null;
+const planFor = v => { const b = base(v); return b ? (D.plan.nodes.find(p => base(p.id) === b) || null) : null; };
+const G = [], E = [];
+D.order.forEach(k => { const n = N[k]; G.push({id: k, kind: n.kind, name: n.name, n, ord: n.first_seq, live: n.current}); });
+D.claims.forEach(c => G.push({id: 'claim:' + c.name, kind: 'claim', name: c.name, c, ord: c.first_seq || c.seq, live: c.live}));
+const liveBases = new Set(Object.values(N).filter(n => n.current && n.var).map(n => base(n.var)));
+D.plan.nodes.forEach((p, i) => { if (!liveBases.has(base(p.id))) G.push({id: 'plan:' + p.id, kind: p.kind, name: p.label, p, planned: true, ord: 1e9 + i, live: true}); });
+D.plan.claims.forEach((pc, i) => { if (!D.claims.some(c => c.name === pc.name && c.live)) G.push({id: 'pclaim:' + pc.name, kind: 'claim', name: pc.name, pc, planned: true, ord: 2e9 + i, live: true}); });
+const gById = new Map(G.map(g => [g.id, g]));
+const resolvePlan = id => gById.has('plan:' + id) ? ['plan:' + id] : Object.values(N).filter(n => n.current && base(n.var) === base(id)).map(n => n.key);
+(function edges() {
+  const seen = new Set();
+  const add = (from, to, type) => { const k = from + '>' + to; if (gById.has(from) && !seen.has(k)) { seen.add(k); E.push({from, to, type}); } };
+  const kindEdge = f => gById.get(f) && gById.get(f).kind === 'decision' ? 'dec' : 'data';
+  G.forEach(g => {
+    if (g.n) {
+      g.n.inputs.forEach(i => add(i.key, g.id, kindEdge(i.key)));
+      (g.n.kind === 'count' ? g.n.keys || [] : []).forEach(k => add(k, g.id, 'cnt'));
+      (g.n.kind === 'decision' ? g.n.evidence || [] : []).forEach(k => add(k, g.id, 'ev'));   /* what the choice was based on */
+    }
+    else if (g.c) g.c.evidence.forEach(k => add(k, g.id, 'ev'));
+    else if (g.p) g.p.inputs.forEach(id => resolvePlan(id).forEach(f => add(f, g.id, kindEdge(f))));
+    else if (g.pc) g.pc.refs.forEach(id => resolvePlan(id).forEach(f => add(f, g.id, 'ev')));
+  });
+})();
+function lineageSet(id) {
+  const g = gById.get(id), s = new Set([id]);
+  if (!g) return s;
+  if (g.n) g.n.anc.forEach(k => s.add(k));
+  if (g.c) g.c.evidence.forEach(k => { s.add(k); if (N[k]) N[k].anc.forEach(a => s.add(a)); });
+  return s;
+}
+let W = 152;
+const H = 46, GX = 14, GY = 34, GYS = 12, PAD = 16;
+const layouts = {};
+function boxWidth() {
+  const bw = $('#g').clientWidth;
+  if (bw) return bw;
+  const m = Math.min(window.innerWidth, 1240) - 34;
+  return window.innerWidth >= 1000 ? m - 434 : m;
+}
+function getLayout() {
+  /* layers by longest path; a layer wider than the box wraps onto sub-rows, dead ends last, so the graph never needs sideways scrolling at 100% */
+  const bw = boxWidth();
+  const w0 = bw < 2 * 152 + GX + 2 * PAD ? Math.max(118, Math.floor((bw - 2 * PAD - GX) / 2)) : 152;
+  const per = Math.max(2, Math.min(8, Math.floor((bw - 2 * PAD + GX) / (w0 + GX))));
+  const key = (st.dead ? 'all' : 'live') + ':' + per + ':' + w0;
+  W = w0;
+  if (layouts[key]) return layouts[key];
+  const vis = G.filter(g => st.dead || g.live), ids = new Set(vis.map(g => g.id));
+  const edges = E.filter(e => ids.has(e.from) && ids.has(e.to));
+  const ins = new Map(vis.map(g => [g.id, []])), outs = new Map(vis.map(g => [g.id, []]));
+  edges.forEach(e => { ins.get(e.to).push(e.from); outs.get(e.from).push(e.to); });
+  const L = new Map();
+  const depth = id => { if (L.has(id)) return L.get(id); L.set(id, 0); const p = ins.get(id); const d = p.length ? 1 + Math.max.apply(null, p.map(depth)) : 0; L.set(id, d); return d; };
+  vis.forEach(g => depth(g.id));
+  vis.forEach(g => { if (!ins.get(g.id).length && outs.get(g.id).length) L.set(g.id, Math.max(0, Math.min.apply(null, outs.get(g.id).map(c => L.get(c))) - 1)); });
+  let rows = [];
+  vis.forEach(g => { const l = L.get(g.id); (rows[l] = rows[l] || []).push(g); });
+  for (let i = 0; i < rows.length; i++) rows[i] = (rows[i] || []).sort((a, b) => a.ord - b.ord);
+  rows = rows.filter(r => r.length);
+  const pos = new Map();
+  const place = () => rows.forEach(r => r.forEach((g, i) => pos.set(g.id, i - (r.length - 1) / 2)));
+  place();
+  const bary = (g, nb) => { const xs = nb.get(g.id).map(id => pos.get(id)); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : pos.get(g.id); };
+  for (let it = 0; it < 4; it++) {
+    for (let l = 1; l < rows.length; l++) { rows[l] = rows[l].map(g => [bary(g, ins), g]).sort((a, b) => a[0] - b[0]).map(x => x[1]); place(); }
+    for (let l = rows.length - 2; l >= 0; l--) { rows[l] = rows[l].map(g => [bary(g, outs), g]).sort((a, b) => a[0] - b[0]).map(x => x[1]); place(); }
+  }
+  const vrows = [];
+  rows.forEach(r => {
+    const o = r.filter(g => g.live).concat(r.filter(g => !g.live)), parts = Math.ceil(o.length / per), size = Math.ceil(o.length / parts);
+    for (let i = 0; i < parts; i++) vrows.push({nodes: o.slice(i * size, (i + 1) * size), first: i === 0});
+  });
+  const maxN = Math.max.apply(null, vrows.map(v => v.nodes.length).concat([1]));
+  const w = PAD * 2 + maxN * W + (maxN - 1) * GX, xy = new Map();
+  let y = PAD + 6;
+  vrows.forEach((v, i) => {
+    if (i) y += H + (v.first ? GY : GYS);
+    const x0 = (w - (v.nodes.length * W + (v.nodes.length - 1) * GX)) / 2;
+    v.nodes.forEach((g, j) => xy.set(g.id, {x: Math.round(x0 + j * (W + GX)), y}));
+  });
+  return (layouts[key] = {vis, edges, xy, w, h: y + H + PAD + 2});
+}
+function nodeState(g, cur) {
+  if (g.planned) return {cls: 'planned', planned: true};
+  if (g.kind === 'claim') {
+    if ((g.c.first_seq || g.c.seq) > cur) return g.c.live ? {cls: 'planned', planned: true} : {gone: true};
+    return {cls: g.c.live || cur < maxSeq ? '' : 'dead'};
+  }
+  const n = g.n;
+  if (n.first_seq > cur) return n.current ? {cls: 'planned', planned: true} : {gone: true};
+  let last = null;
+  for (const t of n.touch) { if (t[1] <= cur) last = t; else break; }
+  const cls = [n.status === 'error' ? 'err' : ''];
+  if (cur >= maxSeq) { if (!n.current) cls.push('dead'); } else if (last && last[0] < runAt(cur).run) cls.push('stale');
+  return {cls: cls.join(' ')};
+}
+function badgesFor(key, cur) {
+  const out = [];
+  D.checks.forEach(c => { let hit = null; c.history.forEach(h => { if (h.seq <= cur && h.on[0] === key) hit = h; }); if (hit) out.push({name: c.name, ok: hit.ok, blocking: c.blocking, detail: hit.detail, kind: c.kind, src: c.src, run: hit.run, note: c.note}); });
+  return out;
+}
+function subLabel(g, s0) {
+  if (g.kind === 'claim') return s0.planned ? 'claim, not stated yet' : g.c.tag + ' claim';
+  if (g.planned) return g.p.dynamic ? 'declared, one per item' : 'declared';
+  const n = g.n;
+  if (s0.planned) return 'declared';
+  if (n.kind === 'decision') return shortVal(n.value);
+  if (n.kind === 'count') return 'k = ' + n.value.k + ' tried';
+  if (n.status === 'error') return 'failed';
+  const d = n.digest || {};
+  let s = d.type || '';
+  if (d.type === 'table') s = fmtInt(d.rows) + ' × ' + d.cols;
+  else if (d.type === 'record') { const f = Object.entries(d.value).find(x => typeof x[1] === 'number' && !Number.isInteger(x[1])); s = f ? f[0] + ' ' + fmtVal(f[0], f[1]) : Object.keys(d.value).length + ' fields'; }
+  return s + (n.protected ? ' · protected' : '');
+}
+function glyph(x, y, b) {
+  const t = `<title>${esc(b.name)}: ${b.ok ? 'passed' : b.blocking ? 'failed, blocking' : 'flagged'}</title>`;
+  if (b.ok) return `<circle class="b ok" cx="${x}" cy="${y}" r="5">${t}</circle>`;
+  if (b.blocking) return `<rect class="b bad" x="${x - 5}" y="${y - 5}" width="10" height="10" rx="1.5">${t}</rect>`;
+  return `<path class="b warn" d="M${x} ${y - 6.5}L${x + 6.5} ${y}L${x} ${y + 6.5}L${x - 6.5} ${y}Z">${t}</path>`;
+}
+const isConf = g => (g.n && g.n.kind === 'step' && g.n.tag === 'confirmatory') || (g.c && g.c.tag === 'confirmatory');
+function renderGraph() {
+  const lay = getLayout(), cur = st.cur, e = evBySeq.get(cur);
+  const act = e && cur < maxSeq ? (e.t === 'claim' ? 'claim:' + e.name : (e.key || e.on0 || null)) : null;
+  const lin = st.lineage && st.sel ? lineageSet(st.sel) : null;
+  const S0 = new Map(lay.vis.map(g => [g.id, nodeState(g, cur)]));
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${lay.w} ${lay.h}" width="${Math.round(lay.w * st.zoom)}" height="${Math.round(lay.h * st.zoom)}" role="img" aria-label="Workflow graph with ${lay.vis.length} nodes">` +
+    '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1.5L10 5L0 8.5z"/></marker>' +
+    '<marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah2" d="M0 1.5L10 5L0 8.5z"/></marker></defs>';
+  lay.edges.forEach(ed => {
+    const a = lay.xy.get(ed.from), b = lay.xy.get(ed.to), sa = S0.get(ed.from), sb = S0.get(ed.to);
+    if (sa.gone || sb.gone) return;
+    const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y - 3, dy = (y2 - y1) * 0.45;
+    const hl = lin && lin.has(ed.from) && lin.has(ed.to);
+    const cls = ['e', ed.type, sa.planned || sb.planned ? 'pl' : '', hl ? 'hl' : '', lin && !hl ? 'dim' : ''].join(' ');
+    s += `<path class="${cls}" d="M${x1} ${y1}C${x1} ${y1 + dy} ${x2} ${y2 - dy} ${x2} ${y2}" marker-end="url(#${hl ? 'ah2' : 'ah'})"/>`;
+  });
+  lay.vis.forEach(g => {
+    const p = lay.xy.get(g.id), s0 = S0.get(g.id);
+    if (s0.gone) return;
+    const conf = isConf(g) && !s0.planned, rx = g.kind === 'decision' ? 23 : 5;
+    const cls = ['n', 'k-' + g.kind, s0.cls, g.id === st.sel ? 'sel' : '', g.id === act ? 'active' : '', lin && !lin.has(g.id) ? 'dim' : ''].join(' ');
+    const sub = subLabel(g, s0);
+    s += `<g class="${cls}" data-id="${esc(g.id)}" tabindex="0" role="button" aria-label="${esc(g.kind + ' ' + g.name + ', ' + sub)}" transform="translate(${p.x},${p.y})">`;
+    if (conf) s += `<rect class="ring" x="-3.5" y="-3.5" width="${W + 7}" height="${H + 7}" rx="${rx + 3}"/>`;
+    s += `<rect class="box" width="${W}" height="${H}" rx="${rx}"/>`;
+    if ((g.n && g.n.protected) || (g.p && g.p.protect)) s += `<rect class="seal" x="0.5" y="0.5" width="5" height="${H - 1}" rx="2"/>`;
+    const tx = g.kind === 'decision' ? 16 : 12;
+    s += `<text class="nm" x="${tx}" y="19">${esc(trunc(g.name, Math.floor((W - 22) / 7.3)))}</text><text class="sb" x="${tx}" y="35">${esc(trunc(sub, Math.floor((W - 20) / 5.7)))}</text>`;
+    if (g.n && !s0.planned) badgesFor(g.id, cur).slice(0, 5).forEach((b, i) => { s += glyph(W - 9 - i * 13, 0, b); });
+    s += '</g>';
+  });
+  $('#g').innerHTML = s + '</svg>';
+}
+function centerOn(id) {
+  const lay = getLayout(), p = lay.xy.get(id), box = $('#g');
+  if (p) box.scrollLeft = Math.max(0, (p.x + W / 2) * st.zoom - box.clientWidth / 2);
+}
+
+/* ---------- detail panel ---------- */
+const nlink = k => { const g = gById.get(k); return g ? `<a class="nl" href="#graph" data-go="${esc(k)}">${esc(g.name)}</a>` : esc(k); };
+function digestHTML(d) {
+  if (!d) return '';
+  if (d.type === 'table') {
+    let h = `<p class="k">${fmtInt(d.rows)} rows × ${d.cols} columns, ${fmtInt(d.nulls)} nulls</p><div class="scroll"><table class="t"><thead><tr><th>column</th><th>type</th><th class="r">nulls</th><th class="r">min</th><th class="r">mean</th><th class="r">max</th></tr></thead><tbody>`;
+    d.columns.forEach(c => { h += `<tr><td>${esc(c.name)}</td><td>${esc(c.dtype)}</td><td class="r">${c.nulls}</td>` + ('mean' in c ? `<td class="r">${esc(fmtVal('', c.min))}</td><td class="r">${esc(fmtVal('', c.mean))}</td><td class="r">${esc(fmtVal('', c.max))}</td>` : `<td colspan="3">${c.unique} distinct: ${esc((c.top || []).map(t => t[0] + ' (' + t[1] + ')').join(', '))}</td>`) + '</tr>'; });
+    h += '</tbody></table></div>';
+    if (d.head && d.head.length) {
+      const cols = Object.keys(d.head[0]);
+      h += `<p class="k">First rows</p><div class="scroll"><table class="t"><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
+        d.head.map(r => `<tr>${cols.map(c => `<td class="${typeof r[c] === 'number' ? 'r' : ''}">${esc(fmtVal('', r[c]))}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>';
+    }
+    return h;
+  }
+  if (d.type === 'record') return '<dl class="kv">' + Object.entries(d.value).map(([k, v]) => `<dt>${esc(k)}</dt><dd title="${esc(JSON.stringify(v))}">${esc(fmtVal(k, v))}</dd>`).join('') + '</dl>';
+  return `<pre class="code">${esc(JSON.stringify(d.value !== undefined ? d.value : d, null, 1))}</pre>`;
+}
+function checkLine(b) {
+  return `<li><div class="row">${chip(b.ok ? 'pass' : b.blocking ? 'fail, blocking' : 'flag', b.ok ? 'ok' : b.blocking ? 'bad' : 'warn')} <b class="mono">${esc(b.name)}</b> ${chip(b.kind)}</div>` +
+    `<div class="k">${esc(b.detail || '')}</div><div class="k mono">${esc(b.src || '')}</div>${b.note ? `<div class="k">${esc(b.note)}</div>` : ''}</li>`;
+}
+function declaredHTML(p) {
+  if (!p) return '';
+  const ex = D.plan.checks.filter(c => c.on.indexOf(p.id) === 0 || c.on[0] === p.id);
+  let h = '<h3>Declared in the script</h3>';
+  if (p.doc) h += `<p style="margin:2px 0">${esc(p.doc)}</p>`;
+  h += `<p class="k">Goes in: <span class="mono">${esc(p.inputs.join(', ') || 'nothing')}</span></p>`;
+  h += ex.length ? '<p class="k">Exit conditions:</p><ul class="plain">' + ex.map(c => `<li><b class="mono">${esc(c.name)}</b> ${c.blocking ? chip('blocking') : chip('advisory')}<div class="k mono">${esc(c.src)}</div></li>`).join('') + '</ul>' : '<p class="k">No exit condition declared.</p>';
+  return h;
+}
+function claimText(c) { return c.parts.map(p => p.key ? `<a class="num" href="#graph" data-go="${esc(p.key)}" title="${esc((N[p.key] || {}).name + '.' + p.path)}">${esc(p.t)}</a>` : esc(p.t)).join(''); }
+function renderDetail() {
+  const g = gById.get(st.sel), el = $('#detail');
+  if (!g) { el.innerHTML = '<p class="k">Select a node to see what it declared, what went in and what came out.</p>'; return; }
+  let h = '';
+  const note = st.cur < maxSeq ? '<p class="k" style="margin:0 0 8px">' + chip('graph at event ' + st.cur, 'warn') + ' This panel shows the latest state.</p>' : '';
+  if (g.kind === 'claim') {
+    const c = g.c;
+    if (!c) { h = `<h2>${esc(g.name)}</h2><div class="chips">${chip('claim')}${chip('declared, not stated yet')}</div><h3>Template</h3><p class="k mono">${esc(g.pc.template)}</p><p class="k">Will cite: <span class="mono">${esc(g.pc.refs.join(', '))}</span></p>`; }
+    else {
+      h = `<h2>${esc(c.name)}</h2><div class="chips">${chip('claim')}${chip(c.tag, c.tag === 'confirmatory' ? 'acc' : '')}${c.live ? '' : chip('no longer in the script', 'warn')}</div>` +
+        `<p class="claim">${claimText(c)}</p><p class="k">${esc(c.tag === 'confirmatory' ? 'Confirmatory: ' : 'Exploratory: ')}${esc(c.tag_why)}.</p>` +
+        `<h3>Evidence</h3><ul class="plain">${c.evidence.map(k => `<li>${nlink(k)} <span class="k">${esc(subLabel(gById.get(k), {}))}</span></li>`).join('')}</ul>` +
+        `<h3>Template</h3><p class="k mono">${esc(c.template)}</p><div class="acts"><a class="btn pri" href="#export" data-export="claim:${esc(c.name)}">Export notebook for this claim</a></div>`;
+    }
+    el.innerHTML = note + h; return;
+  }
+  if (g.planned) { el.innerHTML = `<h2>${esc(g.name)}</h2><div class="chips">${chip(g.kind)}${chip('declared, not run yet')}</div>` + declaredHTML(g.p); return; }
+  const n = g.n, reused = Math.max(0, n.touch.length - n.n_exec - (n.verified || []).length), ver = (n.verified || []).slice(-1)[0];
+  h = `<h2>${esc(n.name)}</h2><div class="chips">${chip(n.kind === 'count' ? 'count' : n.kind)}${n.current ? '' : chip('dead end, kept', 'warn')}` +
+    (n.kind === 'step' ? chip(n.status === 'error' ? 'failed' : 'computed in run ' + n.first_run + (n.dur_ms != null ? ', ' + (n.dur_ms / 1000).toFixed(2) + ' s' : ''), n.status === 'error' ? 'bad' : '') + chip('reused ' + reused + (reused === 1 ? ' time' : ' times')) : '') +
+    (ver ? chip(ver.ok ? 'recomputed in run ' + ver.run + ': identical' : 'recomputed: DIFFERS', ver.ok ? 'ok' : 'bad') : '') +
+    (n.kind === 'step' && n.tag === 'confirmatory' ? chip('confirmatory', 'acc') : '') + (n.protected ? chip('protected, budget ' + n.protected.budget, 'warn') : '') + '</div>';
+  if (n.var) h += `<p class="k">Variable in the script: <span class="mono">${esc(n.var)}</span>, cell ${n.cell}</p>`;
+  if (n.kind === 'decision') {
+    const d = D.decisions.find(x => x.name === n.name);
+    h += `<h3>Value</h3><pre class="code">${esc(JSON.stringify(n.value, null, 1))}</pre>` + (n.why ? `<h3>Why</h3><p style="margin:2px 0">${esc(n.why)}</p>` : '') +
+      (n.evidence.length ? `<h3>Decided on the evidence of</h3><p class="row">${n.evidence.map(nlink).join(' ')}</p>` : '');
+    if (d) h += '<h3>History</h3><ul class="plain">' + d.history.map(x => `<li><span class="mono">run ${x.run}, event ${x.seq}</span>: ${esc(shortVal(x.value))}` +
+      (x.after_results && x.after_results.length ? `<div>${chip('revised after results existed', 'warn')} <span class="k">${esc(x.after_results.join(', '))}</span></div>` : '') + '</li>').join('') + '</ul>';
+  } else if (n.kind === 'count') {
+    h += `<h3>Value</h3><p style="margin:2px 0"><b class="mono">k = ${n.value.k}</b> alternatives tried in group <span class="mono">${esc(n.group)}</span>, dead ends included.</p><ul class="plain">` +
+      n.keys.map(k => `<li>${nlink(k)} ${N[k] && !N[k].current ? chip('dead end') : ''} <span class="k">${esc(N[k] ? subLabel(gById.get(k), {}) : '')}</span></li>`).join('') + '</ul>';
+  } else {
+    h += declaredHTML(planFor(n.var));
+    h += '<h3>What went in</h3><ul class="plain">' + (n.inputs.length || Object.keys(n.params || {}).length ? '' : '<li class="k">Nothing.</li>') +
+      n.inputs.map(i => `<li><span class="mono k">${esc(i.arg)}</span> ${nlink(i.key)} <span class="k">${esc(subLabel(gById.get(i.key), {}))}</span></li>`).join('') +
+      Object.entries(n.params || {}).map(([k, v]) => `<li><span class="mono k">${esc(k)}</span> <span class="mono">${esc(JSON.stringify(v))}</span> <span class="k">literal</span></li>`).join('') + '</ul>';
+    h += '<h3>What came out</h3>' + (n.status === 'error' ? `<p class="err">${esc(n.error)}</p>` : digestHTML(n.digest)) +
+      `<p class="k mono">content ${esc(n.out || '-')} · node ${esc(n.key)} · seed ${esc(n.seed)}</p>` + (n.stdout ? `<pre class="code">${esc(n.stdout)}</pre>` : '');
+    if (n.tag) h += `<h3>Order</h3><p class="k">${esc(n.tag === 'confirmatory' ? 'Confirmatory: ' : 'Exploratory: ')}${esc(n.tag_why)}.</p>`;
+  }
+  const bs = badgesFor(n.key, maxSeq);
+  if (bs.length) h += '<h3>Checks on this result</h3><ul class="plain">' + bs.map(checkLine).join('') + '</ul>';
+  if (n.reviews && n.reviews.length) h += '<h3>Reviews of this exact version</h3><ul class="plain">' + n.reviews.map(r => `<li>${chip(r.verdict === 'ok' ? 'approved' : 'rejected', r.verdict === 'ok' ? 'ok' : 'bad')} <b>${esc(r.by)}</b> <span class="k">${esc(r.note || '')}</span></li>`).join('') + '</ul>';
+  if (n.src) h += `<details><summary>Function source</summary><pre class="code">${esc(n.src)}</pre></details>`;
+  if (n.current && n.cell != null && n.kind === 'step') h += `<div class="acts"><a class="btn pri" href="#export" data-export="${esc(n.key)}">Export notebook for this result</a></div>`;
+  el.innerHTML = note + h;
+}
+function select(id, opts) {
+  if (!gById.has(id)) return;
+  const g = gById.get(id);
+  if (!g.live && !st.dead) { st.dead = true; $('#dead').checked = true; }
+  st.sel = id;
+  renderGraph(); renderDetail();
+  if (!opts || opts.center !== false) centerOn(id);
+}
+
+/* ---------- header, replay ---------- */
+function renderHeader() {
+  const m = D.meta, s = D.summary, last = D.runs[D.runs.length - 1];
+  document.title = 'wf workflow monitor';
+  $('#m-eyebrow').textContent = [m.script, D.runs.length + (D.runs.length === 1 ? ' run' : ' runs'), 'built ' + m.generated, 'wf ' + (m.version || '')].filter(Boolean).join(' · ');
+  $('#m-title').textContent = m.title || m.script;
+  let pill = ['Declared, not run yet', 'warn'];
+  if (last) {
+    const ver = EV.filter(e => e.run === last.run && e.t === 'verify');
+    if (m.status === 'running') pill = ['Running', 'warn'];
+    else if (m.status !== 'ok') pill = ['Last run failed', 'bad'];
+    else if (s.checks_block) pill = [s.checks_block + ' blocking check' + (s.checks_block > 1 ? 's' : '') + ' failing', 'bad'];
+    else if (last.cold) pill = ['Recomputed cold: ' + ver.filter(e => e.ok).length + ' of ' + ver.length + ' identical', 'ok'];
+    else pill = ['Last run clean', 'ok'];
+  }
+  $('#m-status').textContent = pill[0]; $('#m-status').className = 'pill ' + pill[1];
+  if (m.note) { $('#m-note').hidden = false; $('#m-note-text').textContent = m.note; }
+  const cells = [];
+  const stat = (dt, dd, sm) => cells.push(`<div><dt>${esc(dt)}</dt><dd>${esc(dd)}<small>${esc(sm)}</small></dd></div>`);
+  if (last) {
+    stat('Results', s.results, s.dead_ends + ' dead ends kept');
+    stat('Checks', s.checks_pass + ' pass', s.checks_flag + ' flagged, ' + s.checks_block + ' blocking');
+    stat('Decisions', s.decisions, s.revised + ' revised');
+    D.counts.groups.forEach(g => stat('Tried: ' + g.group, 'k = ' + g.k, g.current + ' in the script now'));
+    D.counts.budgets.forEach(b => stat('Protected: ' + b.name, b.used + ' of ' + b.budget, 'uses' + (b.peeks ? ', ' + b.peeks + ' peeks' : '')));
+    stat('Claims', s.claims_conf + ' confirmatory', s.claims_expl + ' exploratory');
+  } else {
+    stat('Declared results', D.plan.nodes.filter(p => p.kind === 'step').length, 'nothing has run');
+    stat('Decisions', D.plan.nodes.filter(p => p.kind === 'decision').length, 'declared');
+    stat('Exit conditions', D.plan.checks.length, D.plan.checks.filter(c => c.blocking).length + ' blocking');
+    stat('Claims', D.plan.claims.length, 'declared');
+  }
+  $('#stats').innerHTML = cells.join('');
+  $('#c-claims').textContent = D.claims.filter(c => c.live).length || '';
+  $('#c-decisions').textContent = D.decisions.filter(d => d.live).length || '';
+  $('#c-checks').textContent = D.checks.filter(c => c.live).length || '';
+  $('#c-ledger').textContent = EV.length || '';
+  $('#dead-n').textContent = '(' + G.filter(g => !g.live).length + ')';
+  $('#legend').innerHTML = '<span><svg width="26" height="14"><rect x="1" y="1" width="24" height="12" rx="6" fill="none" stroke="currentColor"/></svg>decision</span>' +
+    '<span><svg width="26" height="14"><rect x="4" y="3" width="18" height="8" rx="2" fill="none" stroke="currentColor"/><rect x="1" y="0.7" width="24" height="12.6" rx="4" fill="none" stroke="var(--accent)"/></svg>confirmatory</span>' +
+    '<span><svg width="26" height="14"><rect x="1" y="1" width="24" height="12" rx="2" fill="none" stroke="currentColor" stroke-dasharray="4 3"/></svg>declared or dead end</span>' +
+    '<span><svg width="8" height="14"><rect x="1" y="1" width="5" height="12" rx="2" fill="var(--warn)"/></svg>protected data</span>' +
+    '<span><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="var(--ok)"/></svg>check passed</span><span><svg width="14" height="14"><path d="M7 .5L13.5 7L7 13.5L.5 7Z" fill="var(--warn)"/></svg>flagged</span>' +
+    '<span><svg width="14" height="14"><rect x="2" y="2" width="10" height="10" rx="1.5" fill="var(--bad)"/></svg>failed, blocking</span>';
+}
+function renderCap() {
+  const e = evBySeq.get(st.cur), sl = $('#seq');
+  sl.max = maxSeq; sl.value = st.cur;
+  $('#cap').textContent = !EV.length ? 'Nothing has run. The graph shows what the script declares.' :
+    st.cur >= maxSeq ? 'Latest state, event ' + maxSeq + ' of ' + maxSeq + '. Drag the slider or press Replay: the graph is redrawn from the ledger up to that event.' :
+    st.cur <= 0 ? 'Before the first run: everything the script declares, nothing computed.' :
+    'Event ' + st.cur + ' of ' + maxSeq + ', run ' + (e ? e.run : '') + ': ' + (e ? e.msg : '');
+  document.querySelectorAll('#ledger .ev').forEach(a => a.classList.toggle('at', +a.dataset.seq === st.cur));
+}
+function setCur(v) { const was = st.cur >= maxSeq; st.cur = Math.max(0, Math.min(maxSeq, v)); renderGraph(); renderCap(); if (was !== (st.cur >= maxSeq)) renderDetail(); }
+const interesting = e => !e.cached && ['step', 'decide', 'check', 'claim', 'review', 'verify', 'run_start', 'peek'].indexOf(e.t) >= 0 && !(e.t === 'check' && e.cached);
+function stop() { if (st.timer) { clearInterval(st.timer); st.timer = null; } $('#play').textContent = 'Replay'; }
+function play() {
+  if (st.timer) return stop();
+  if (st.cur >= maxSeq) setCur(0);
+  $('#play').textContent = 'Pause';
+  st.timer = setInterval(() => {
+    let i = EV.findIndex(e => e.seq > st.cur && interesting(e));
+    if (i < 0) { setCur(maxSeq); return stop(); }
+    setCur(EV[i].seq);
+  }, 320);
+}
+
+/* ---------- script, claims, decisions, checks, ledger ---------- */
+function renderScript() {
+  $('#script').innerHTML = D.cells.map(c => {
+    const kind = c.kind === 'record' ? chip('recorded', 'acc') : c.kind === 'look' ? chip('look, scratch') : chip('definitions');
+    const stt = c.status === 'error' ? chip('failed', 'bad') : c.status === 'not run' ? chip('not run') : c.cached ? chip('reused') : chip('ran', 'ok');
+    return `<article class="cell"><header><b>[${c.i}] ${esc(c.title || 'untitled')}</b>${kind}${stt}<span class="grow"></span>${c.nodes.map(nlink).join(' ')}</header>` +
+      `<pre class="code">${esc(c.src)}</pre>${c.stdout ? `<pre class="code out">${esc(c.stdout)}</pre>` : ''}</article>`;
+  }).join('') || '<p class="k">No script cells.</p>';
+}
+function renderClaims() {
+  const live = D.claims.filter(c => c.live), old = D.claims.filter(c => !c.live);
+  const card = c => `<article class="card ${c.tag === 'confirmatory' ? 'conf' : 'expl'}"><div class="row">${chip(c.tag, c.tag === 'confirmatory' ? 'acc' : '')}${c.kind && c.kind !== 'finding' ? chip(c.kind, 'warn') : ''}<b class="mono">${esc(c.name)}</b></div>` +
+    `<p class="claim">${claimText(c)}</p><p class="k">${esc(c.tag_why)}.</p><div class="acts"><a class="btn" href="#graph" data-go="claim:${esc(c.name)}">Show in graph</a><a class="btn" href="#export" data-export="claim:${esc(c.name)}">Export notebook</a></div></article>`;
+  $('#claims').innerHTML = (live.map(card).join('') || '<p class="k">No claims stated yet.' + (D.plan.claims.length ? ' The script declares: ' + esc(D.plan.claims.map(c => c.name).join(', ')) + '.' : '') + '</p>') +
+    (old.length ? '<h3>No longer in the script</h3>' + old.map(card).join('') : '');
+}
+function renderDecisions() {
+  $('#decisions').innerHTML = D.decisions.filter(d => d.live).map(d => {
+    const cur = d.history.filter(x => x.key === d.current).slice(-1)[0] || d.history[d.history.length - 1], id = 'ov-' + d.name;
+    const has = Object.prototype.hasOwnProperty.call(st.ov, d.name);
+    return `<article class="card"><div class="row"><b class="mono">${esc(d.name)}</b>${d.history.length > 1 ? chip(d.history.length - 1 + ' revision' + (d.history.length > 2 ? 's' : ''), 'warn') : ''}${has ? chip('override set', 'acc') : ''}` +
+      `<span class="grow"></span><a class="nl" href="#graph" data-go="${esc(d.current)}">show in graph</a></div>` +
+      (cur.why ? `<p style="margin:6px 0 2px">${esc(cur.why)}</p>` : '') +
+      '<ul class="plain">' + d.history.map(x => `<li><span class="mono k">run ${x.run}, event ${x.seq}</span> <span class="mono">${esc(JSON.stringify(x.value))}</span>` +
+        (x.after_results && x.after_results.length ? `<div>${chip('revised after results existed', 'warn')} <span class="k">${esc(x.after_results.join(', '))} had already been computed with the old value</span></div>` : '') + '</li>').join('') + '</ul>' +
+      `<div class="form" style="margin-top:8px"><label for="${esc(id)}">Try another value (JSON)</label><textarea id="${esc(id)}" rows="2" data-ov="${esc(d.name)}">${esc(JSON.stringify(has ? st.ov[d.name] : cur.value))}</textarea>` +
+      `<div class="row"><button type="button" data-ovset="${esc(d.name)}">Use in export</button>${has ? `<button type="button" data-ovclr="${esc(d.name)}">Clear</button>` : ''}</div><p class="err" id="${esc(id)}-err" hidden></p></div></article>`;
+  }).join('') || '<p class="k">No decisions recorded.</p>';
+  const keys = Object.keys(st.ov);
+  $('#ovbox').hidden = !keys.length;
+  $('#ovcmd').textContent = rerunCmd();
+}
+const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+function rerunCmd() { return 'python wf.py exec ' + (D.meta.script || 'analysis.py') + Object.keys(st.ov).map(k => ' --set ' + shq(k + '=' + JSON.stringify(st.ov[k]))).join(''); }
+function renderChecks() {
+  const live = D.checks.filter(c => c.live).sort((a, b) => (a.ok - b.ok) || (b.blocking - a.blocking));
+  $('#checks').innerHTML = (live.length ? '<ul class="plain card">' + live.map(c => {
+    const hist = c.history.map(x => 'run ' + x.run + (x.ok ? ' pass' : ' fail')).join(', then ');
+    return `<li><div class="row">${chip(c.ok ? 'pass' : c.blocking ? 'fail, blocking' : 'flag', c.ok ? 'ok' : c.blocking ? 'bad' : 'warn')}<b class="mono">${esc(c.name)}</b>${chip(c.kind)}${c.blocking ? chip('blocking') : chip('advisory')}<span class="grow"></span>on ${nlink(c.on[0])}</div>` +
+      `<div class="k">${esc(c.detail || '')}${c.history.length > 1 ? ' · history: ' + esc(hist) : ''}</div><div class="k mono">${esc(c.src || '')}</div>${c.note ? `<div class="k">${esc(c.note)}</div>` : ''}</li>`;
+  }).join('') + '</ul>' : '<p class="k">No checks recorded yet.' + (D.plan.checks.length ? ' The script declares ' + D.plan.checks.length + '.' : '') + '</p>') +
+    (D.reviews.length ? '<h3>Reviews</h3><ul class="plain card">' + D.reviews.map(r => `<li>${chip(r.verdict === 'ok' ? 'approved' : 'rejected', r.verdict === 'ok' ? 'ok' : 'bad')} ${nlink(r.key)} by <b>${esc(r.by)}</b> ${r.valid ? '' : chip('void: that version is gone', 'warn')}<div class="k">${esc(r.note || '')}</div></li>`).join('') + '</ul>' : '');
+}
+const pyRef = v => String(v).replace(/\[([^\]]+)\]/, (_, k) => '["' + k + '"]');
+const TPL = {
+  rows: {label: 'has at least N rows', val: 'N', make: (n, v, x) => `check("${n}", ${v}, lambda d: d["rows"] >= ${parseInt(x, 10) || 1})`},
+  nulls: {label: 'has no nulls', make: (n, v) => `check("${n}", ${v}, lambda d: d["nulls"] == 0)`},
+  keep: {label: 'keeps the row count of another result', other: true, make: (n, v, x, o) => `check_rows("${n}", ${v}, ${o})`},
+  field: {label: 'a field meets a threshold', val: 'Condition, for example max_smd < 0.1', make: (n, v, x) => { const m = /^\s*([\w.]+)\s*(<=|>=|<|>|==)\s*(-?[\d.eE+-]+)\s*$/.exec(x || ''); return m ? `check("${n}", ${v}, lambda d: d["${m[1]}"] ${m[2]} ${m[3]})` : '# write the condition as: field < number'; }},
+  budget: {label: 'is used within its budget (protected data)', make: (n, v) => `check_budget("${n}", ${v})`},
+  notfrom: {label: 'does not descend from another result', other: true, make: (n, v, x, o) => `check_lineage("${n}", ${v}, must_not=[${o}])`},
+  from: {label: 'descends from a required function', val: 'Function name, for example validate_model', make: (n, v, x) => `check_lineage("${n}", ${v}, must=["${(x || 'function_name').replace(/[^\w]/g, '')}"])`},
+  reviewed: {label: 'was reviewed in this exact version', make: (n, v) => `check_reviewed("${n}", ${v})`},
+  conf: {label: 'is confirmatory', make: (n, v) => `check_confirmatory("${n}", ${v})`}
+};
+function composer() {
+  const vars = Object.values(N).filter(n => n.current && n.var && n.kind !== 'count').sort((a, b) => a.first_seq - b.first_seq).map(n => n.var)
+    .concat(G.filter(g => g.planned && g.p).map(g => g.p.id.replace('[*]', '')));
+  const opts = vars.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  $('#mk-on').innerHTML = opts; $('#mk-other').innerHTML = opts;
+  $('#mk-tpl').innerHTML = Object.keys(TPL).map(k => `<option value="${k}">${esc(TPL[k].label)}</option>`).join('');
+  const upd = () => {
+    const t = TPL[$('#mk-tpl').value] || TPL.rows, v = $('#mk-on').value || 'result';
+    $('#mk-val-l').hidden = !t.val; $('#mk-other-l').hidden = !t.other;
+    if (t.val) $('#mk-val-l').firstChild.textContent = t.val + ' ';
+    const name = ($('#mk-name').value || (base(v) + '_' + $('#mk-tpl').value)).replace(/[^\w]/g, '_');
+    let line = t.make(name, pyRef(v), $('#mk-val').value, pyRef($('#mk-other').value || 'other'));
+    if ($('#mk-block').checked && line[0] !== '#') line = line.replace(/\)$/, ', blocking=True)');
+    $('#mk-out').textContent = line;
+  };
+  $('#mk').addEventListener('input', upd); $('#mk').addEventListener('change', upd); $('#mk').addEventListener('submit', e => e.preventDefault());
+  upd();
+}
+function renderLedger() {
+  const hide = $('#hidereuse').checked;
+  $('#ledger').innerHTML = EV.filter(e => !hide || !(e.cached || (e.t === 'cell'))).map(e =>
+    `<a class="ev ${e.t === 'run_start' ? 'runstart' : ''} ${(e.t === 'check' && e.ok === false) || e.status === 'error' || (e.t === 'verify' && e.ok === false) ? 'fail' : ''} ${e.seq === st.cur ? 'at' : ''}" href="#graph" data-seq="${e.seq}"><span>${e.seq}</span><span>run ${e.run}</span><span>${esc(e.msg)}</span></a>`).join('') || '<p class="k" style="padding:10px">The ledger is empty.</p>';
+}
+
+function renderAsk() {
+  const qs = D.ask || [], sel = $('#ask-q');
+  if (!sel.options.length) sel.innerHTML = qs.map((x, i) => `<option value="${i}">${esc(x.q)}</option>`).join('');
+  const x = qs[+sel.value || 0];
+  $('#ask-out').textContent = x ? '$ ' + x.q + '\n' + x.out : 'Run the script first: there is nothing to ask yet.';
+  $('#ask-n').textContent = x ? x.out.split('\n').length + ' lines, ' + x.out.length + ' characters. Other questions: wf find with --kind, --status, --tag, --group, --run, --col, --text, --up, --down; wf show; wf diff; wf graph for the nodes and typed edges as JSON.' : '';
+}
+
+/* ---------- notebook export, built in the page from the ledger ---------- */
+function closure(start) {
+  const need = new Set(start); let grew = true;
+  while (grew) { grew = false; Array.from(need).forEach(i => (D.cells[i] ? D.cells[i].deps : []).forEach(j => { if (!need.has(j)) { need.add(j); grew = true; } })); }
+  return Array.from(need).sort((a, b) => a - b);
+}
+const lines = src => { const p = String(src).split('\n'); return p.map((l, i) => i < p.length - 1 ? l + '\n' : l).filter((l, i, a) => !(i === a.length - 1 && l === '')); };
+function targetInfo(t) {
+  if (!t) return null;
+  if (t.indexOf('claim:') === 0) { const c = D.claims.find(x => 'claim:' + x.name === t && x.live); return c && c.cell != null ? {label: c.name, cell: c.cell, kind: 'claim'} : null; }
+  const n = N[t]; return n && n.current && n.cell != null ? {label: n.name, cell: n.cell, kind: n.kind} : null;
+}
+function buildNotebook(t) {
+  const ti = targetInfo(t); if (!ti) return null;
+  const need = closure([ti.cell]), expected = {}, last = D.runs[D.runs.length - 1], ov = st.ov;
+  need.forEach(i => D.cells[i].steps.forEach(s => { const n = N[s.key]; (expected[s.name] = expected[s.name] || []).push({occ: s.occ, out: n.out, digest: n.digest}); }));
+  const md = ['# Rerun: ' + ti.label + '\n', '\n', 'Exported from the wf ledger of `' + D.meta.script + '` (run ' + last.run + ', ' + D.meta.generated + ').\n', '\n',
+    'This notebook holds ' + need.length + ' of the script\'s ' + D.cells.length + ' cells: the ones `' + ti.label + '` depends on. ',
+    'It needs no agent and no wf install. Run all cells; the last one compares every result with the recorded run.\n'];
+  if (Object.keys(ov).length) md.push('\n', '**Overrides in effect:** `' + JSON.stringify(ov) + '`. Results downstream of them are expected to differ.\n');
+  const code = src => ({cell_type: 'code', execution_count: null, metadata: {}, outputs: [], source: lines(src)});
+  const cells = [{cell_type: 'markdown', metadata: {}, source: md}, code(D.export.shim), code('_WF.update(json.loads(' + JSON.stringify(JSON.stringify({expected, frozen: D.frozen, overrides: ov})) + '))')]
+    .concat(need.map(i => code('# %% ' + (D.cells[i].title || 'cell ' + i) + '\n' + D.cells[i].src)), [code('wf_report()')]);
+  return {nb: {cells, metadata: {kernelspec: {display_name: 'Python 3', language: 'python', name: 'python3'}, language_info: {name: 'python'}}, nbformat: 4, nbformat_minor: 4}, need, expected, ti};
+}
+function renderExport() {
+  const sel = $('#ex-target');
+  if (!sel.options.length) {
+    const o = D.claims.filter(c => c.live && c.cell != null).map(c => ['claim:' + c.name, 'claim: ' + c.name])
+      .concat(Object.values(N).filter(n => n.current && n.cell != null && n.kind === 'step').sort((a, b) => a.first_seq - b.first_seq).map(n => [n.key, 'result: ' + n.name + (n.var ? '  (' + n.var + ')' : '')]));
+    sel.innerHTML = o.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('');
+  }
+  if (st.target && targetInfo(st.target)) sel.value = st.target;
+  st.target = sel.value;
+  const b = buildNotebook(st.target);
+  if (!b) { $('#ex-info').innerHTML = '<p class="k">Nothing to export yet: run the script first.</p>'; $('#ex-text').value = ''; return; }
+  const nres = Object.values(b.expected).reduce((a, x) => a + x.length, 0), ovk = Object.keys(st.ov);
+  $('#ex-info').innerHTML = `<h2 class="mono">${esc(b.ti.label)}</h2><div class="chips">${chip(b.need.length + ' of ' + D.cells.length + ' cells', 'acc')}${chip(nres + ' results to recompute')}${chip(D.cells.length - b.need.length + ' cells left out')}${ovk.length ? chip('overrides: ' + ovk.join(', '), 'warn') : ''}</div>` +
+    `<p class="k">Cells included: ${b.need.map(i => '[' + i + '] ' + esc(D.cells[i].title || '')).join(', ')}.</p>` +
+    '<p class="k">Counts and ledger-derived checks (order, lineage, budget, review) travel as recorded facts, because a notebook has no ledger to recompute them from.</p>';
+  $('#ex-text').value = JSON.stringify(b.nb, null, 1);
+}
+function copy(text, btn) {
+  const old = btn.textContent, done = ok => { btn.textContent = ok ? 'Copied' : 'Copy blocked: select the text'; setTimeout(() => { btn.textContent = old; }, 1800); };
+  const fallback = () => { try { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'absolute'; ta.style.left = '-9999px'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); done(ok); } catch (e) { done(false); } };
+  try { navigator.clipboard.writeText(text).then(() => done(true), fallback); } catch (e) { fallback(); }
+}
+
+/* ---------- routing and events ---------- */
+const VIEWS = ['graph', 'script', 'claims', 'decisions', 'checks', 'ask', 'ledger', 'export'];
+function route() {
+  const h = (location.hash || '').slice(1), v = VIEWS.indexOf(h) >= 0 ? h : 'graph';
+  VIEWS.forEach(x => { $('#v-' + x).hidden = x !== v; });
+  document.querySelectorAll('nav.views a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (v === 'export') renderExport();
+  if (v === 'decisions') renderDecisions();
+  if (v === 'graph') { renderGraph(); if (st.sel) centerOn(st.sel); }
+}
+function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+document.addEventListener('click', ev => {
+  const t = ev.target.closest ? ev.target : ev.target.parentNode;
+  const node = t.closest('.n'), goEl = t.closest('[data-go]'), ex = t.closest('[data-export]'), sq = t.closest('[data-seq]');
+  if (node) { select(node.dataset.id, {center: false}); if (window.matchMedia('(max-width: 999px)').matches) $('#detail').scrollIntoView({block: 'nearest', behavior: 'smooth'}); return; }
+  if (goEl) { ev.preventDefault(); select(goEl.dataset.go); go('#graph'); return; }
+  if (ex) { ev.preventDefault(); st.target = ex.dataset.export; go('#export'); return; }
+  if (sq) { ev.preventDefault(); stop(); setCur(+sq.dataset.seq); go('#graph'); return; }
+  const set = t.closest('[data-ovset]'), clr = t.closest('[data-ovclr]');
+  if (set) {
+    const name = set.dataset.ovset, ta = document.getElementById('ov-' + name), er = document.getElementById('ov-' + name + '-err');
+    try { st.ov[name] = JSON.parse(ta.value); renderDecisions(); } catch (e) { er.hidden = false; er.textContent = 'That is not valid JSON. Strings need double quotes, for example "ancova".'; }
+  }
+  if (clr) { delete st.ov[clr.dataset.ovclr]; renderDecisions(); }
+});
+$('#g').addEventListener('keydown', ev => { const n = ev.target.closest && ev.target.closest('.n'); if (n && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); select(n.dataset.id, {center: false}); } });
+$('#seq').addEventListener('input', ev => { stop(); setCur(+ev.target.value); });
+$('#play').addEventListener('click', play);
+$('#latest').addEventListener('click', () => { stop(); setCur(maxSeq); });
+$('#dead').addEventListener('change', ev => { st.dead = ev.target.checked; renderGraph(); });
+$('#zin').addEventListener('click', () => { st.zoom = Math.min(1.6, st.zoom * 1.2); renderGraph(); });
+$('#zout').addEventListener('click', () => { st.zoom = Math.max(0.3, st.zoom / 1.2); renderGraph(); });
+$('#zfit').addEventListener('click', () => { st.zoom = Math.max(0.3, Math.min(1, ($('#g').clientWidth - 2) / getLayout().w)); renderGraph(); });
+$('#lin').addEventListener('click', ev => { st.lineage = !st.lineage; ev.currentTarget.setAttribute('aria-pressed', String(st.lineage)); renderGraph(); });
+$('#hidereuse').addEventListener('change', renderLedger);
+$('#ask-q').addEventListener('change', renderAsk);
+$('#ex-target').addEventListener('change', ev => { st.target = ev.target.value; renderExport(); });
+$('#ex-copy').addEventListener('click', ev => copy($('#ex-text').value, ev.currentTarget));
+$('#ex-cmd').addEventListener('click', ev => copy(rerunCmd(), ev.currentTarget));
+$('#ovcopy').addEventListener('click', ev => copy(rerunCmd(), ev.currentTarget));
+$('#mk-copy').addEventListener('click', ev => copy($('#mk-out').textContent, ev.currentTarget));
+const nbName = ext => 'rerun_' + String((targetInfo(st.target) || {}).label || 'result').replace(/[^\w]+/g, '_') + ext;
+const flash = (btn, msg) => { const old = btn.textContent; btn.textContent = msg; setTimeout(() => { btn.textContent = old; }, 1800); };
+if (location.protocol === 'file:') {
+  /* opened from disk: a plain browser download works */
+  $('#ex-dl').hidden = false;
+  $('#ex-dl').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('#ex-text').value], {type: 'application/x-ipynb+json'})); a.download = nbName('.ipynb'); document.body.appendChild(a); a.click(); a.remove(); });
+} else if (window.claude && typeof window.claude.use === 'function') {
+  /* hosted viewer: saving goes through the host, which does not accept .ipynb, so the notebook is offered as .json */
+  window.claude.use('downloads').then(dl => {
+    if (!dl) return;
+    const b = $('#ex-dl');
+    b.hidden = false; b.textContent = 'Save notebook (.json)';
+    $('#ex-hint').textContent = 'The file is saved as .json here: rename it to .ipynb. If saving or copying is blocked, select the text below.';
+    b.addEventListener('click', () => { dl.save({filename: nbName('.ipynb.json'), data: $('#ex-text').value}).then(() => flash(b, 'Saved'), e => flash(b, e && e.code === 'declined' ? 'Not saved' : 'Saving is unavailable here')); });
+  }, () => {});
+}
+window.addEventListener('hashchange', route);
+let rz = null;
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderGraph, 120); });
+
+$('#dead').checked = st.dead;
+renderHeader(); renderScript(); renderClaims(); renderDecisions(); renderChecks(); renderLedger(); renderAsk(); composer();
+const firstConf = D.claims.find(c => c.live && c.tag === 'confirmatory');
+const liveSteps = G.filter(g => g.live && g.n && g.n.kind === 'step');
+st.sel = firstConf ? firstConf.primary : liveSteps.length ? liveSteps[liveSteps.length - 1].id : (G[0] ? G[0].id : null);
+renderGraph(); renderDetail(); renderCap(); route();
+if (st.sel) centerOn(st.sel);
+if (D.meta.live && D.meta.status === 'running') setTimeout(() => location.reload(), 2000);
+window.__wf = {D, st, buildNotebook, select, setCur};
+})();
+</script>
+</body>
+</html>

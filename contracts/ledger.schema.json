@@ -1,0 +1,1340 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "wf/contracts/ledger.schema.json",
+ "title": "wf ledger event",
+ "description": "One line of .wf/ledger.jsonl. Strict JSON: no NaN or Infinity. seq strictly increases along the file. Plan section 4.3; build additions are marked (build) and are optional so the POC ledger stays valid.",
+ "anyOf": [
+  {
+   "description": "A run begins. env (build): python, platform and wf versions.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "script",
+    "script_sha",
+    "n_cells"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "run_start"
+    },
+    "script": {
+     "type": "string"
+    },
+    "script_sha": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "n_cells": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "overrides": {
+     "type": "object"
+    },
+    "cold": {
+     "type": "boolean"
+    },
+    "env": {
+     "$ref": "#/$defs/env"
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "A run ends. left (build): every node that stopped being current in this run, mapped to the node that took its slot, or null when its slot was emptied (contracts/README.md, Membership). packages (build): versions of the packages the script had imported.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "status"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "run_end"
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "error"
+     ]
+    },
+    "blocked": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "title": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "left": {
+     "type": "object",
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/key"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "packages": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "A cell finished, or a look cell was skipped (cached). warnings (build): what static analysis cannot see, such as import *, globals() or attribute mutation.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "i",
+    "title",
+    "sha",
+    "kind",
+    "status"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "cell"
+    },
+    "i": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "title": {
+     "type": "string"
+    },
+    "sha": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{10,64}$"
+    },
+    "kind": {
+     "enum": [
+      "record",
+      "defs",
+      "look"
+     ]
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "error"
+     ]
+    },
+    "error": {
+     "type": "string"
+    },
+    "stdout": {
+     "type": "string"
+    },
+    "dur_ms": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "binds": {
+     "type": "object",
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/key"
+       },
+       {
+        "type": "object",
+        "additionalProperties": {
+         "$ref": "#/$defs/key"
+        }
+       }
+      ]
+     }
+    },
+    "lkey": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "cached": {
+     "const": true
+    },
+    "warnings": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "A step was computed. var (build): the script variable it was assigned to. ser (build): the serializer of its cache file (default pickle). warnings (build): undeclared inputs and the like.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name",
+    "occ",
+    "fn",
+    "src",
+    "fp",
+    "inputs",
+    "params",
+    "seed",
+    "dur_ms",
+    "status",
+    "out",
+    "digest"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "step"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "occ": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "fn": {
+     "type": "string"
+    },
+    "src": {
+     "type": "string"
+    },
+    "fp": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "inputs": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/input"
+     }
+    },
+    "params": {
+     "type": "object"
+    },
+    "seed": {
+     "type": "integer"
+    },
+    "dur_ms": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "stdout": {
+     "type": "string"
+    },
+    "group": {
+     "type": "string"
+    },
+    "protected": {
+     "$ref": "#/$defs/protected"
+    },
+    "status": {
+     "const": "ok"
+    },
+    "out": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{16,64}$"
+    },
+    "digest": {
+     "$ref": "#/$defs/digest"
+    },
+    "var": {
+     "type": "string"
+    },
+    "ser": {
+     "type": "string"
+    },
+    "warnings": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "A step raised. The run stops there.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name",
+    "occ",
+    "fn",
+    "src",
+    "fp",
+    "inputs",
+    "params",
+    "seed",
+    "dur_ms",
+    "status",
+    "error"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "step"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "occ": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "fn": {
+     "type": "string"
+    },
+    "src": {
+     "type": "string"
+    },
+    "fp": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "inputs": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/input"
+     }
+    },
+    "params": {
+     "type": "object"
+    },
+    "seed": {
+     "type": "integer"
+    },
+    "dur_ms": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "stdout": {
+     "type": "string"
+    },
+    "group": {
+     "type": "string"
+    },
+    "protected": {
+     "$ref": "#/$defs/protected"
+    },
+    "status": {
+     "const": "error"
+    },
+    "error": {
+     "type": "string"
+    },
+    "var": {
+     "type": "string"
+    },
+    "warnings": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "A step was reused from cache.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name",
+    "occ",
+    "cached"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "step"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "occ": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "cached": {
+     "const": true
+    },
+    "var": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "A cold run recomputed a known step and compared it with the record.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name",
+    "occ",
+    "ok",
+    "exact",
+    "out",
+    "expected",
+    "dur_ms"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "verify"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "occ": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ok": {
+     "type": "boolean"
+    },
+    "exact": {
+     "type": "boolean"
+    },
+    "verdict": {
+     "enum": ["identical", "equal within tolerance", "summary matches only", "differs"]
+    },
+    "out": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{16,64}$"
+    },
+    "expected": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{16,64}$"
+    },
+    "dur_ms": {
+     "type": "integer",
+     "minimum": 0
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "A decision got a new value.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name",
+    "value",
+    "digest",
+    "out"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "decide"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "value": {},
+    "why": {
+     "type": "string"
+    },
+    "evidence": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/key"
+     }
+    },
+    "revises": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "overridden": {
+     "const": true
+    },
+    "digest": {
+     "$ref": "#/$defs/digest"
+    },
+    "out": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{16,64}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "A decision is unchanged.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name",
+    "cached"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "decide"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "cached": {
+     "const": true
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "trials(group) counted a new set of alternatives.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name",
+    "group",
+    "value",
+    "keys",
+    "digest",
+    "out"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "count"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "group": {
+     "type": "string"
+    },
+    "value": {
+     "type": "object",
+     "required": [
+      "k",
+      "group"
+     ]
+    },
+    "keys": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/key"
+     }
+    },
+    "digest": {
+     "$ref": "#/$defs/digest"
+    },
+    "out": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{16,64}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "trials(group) is unchanged.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name",
+    "group",
+    "cached"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "count"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "group": {
+     "type": "string"
+    },
+    "cached": {
+     "const": true
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "(build) A by-reference input, ref(location, fingerprint), got a new fingerprint. Its key changes exactly when the fingerprint does.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name",
+    "location",
+    "fingerprint",
+    "digest",
+    "out"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "ref"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "occ": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "location": {
+     "type": "string"
+    },
+    "fingerprint": {
+     "type": "string"
+    },
+    "digest": {
+     "$ref": "#/$defs/digest"
+    },
+    "out": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{16,64}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "(build) A by-reference input is unchanged.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name",
+    "cached"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "ref"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "occ": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "cached": {
+     "const": true
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "A check was evaluated. cached: the same outcome as its latest record. on: the results it is about; a check whose `on` held no recorded result is recorded on the key 000...0, which no node has (A2). args (build, A2): what check_budget, check_reviewed, check_confirmatory and check_lineage were given, so submit and --strict can recompute them.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "name",
+    "on",
+    "ok",
+    "kind",
+    "blocking",
+    "src",
+    "ident"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "check"
+    },
+    "name": {
+     "type": "string"
+    },
+    "on": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/key"
+     }
+    },
+    "ok": {
+     "type": "boolean"
+    },
+    "kind": {
+     "enum": [
+      "contract",
+      "order",
+      "lineage",
+      "count",
+      "review"
+     ]
+    },
+    "blocking": {
+     "type": "boolean"
+    },
+    "src": {
+     "type": "string"
+    },
+    "detail": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "ident": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "cached": {
+     "const": true
+    },
+    "args": {
+     "type": "object",
+     "required": [
+      "helper"
+     ],
+     "properties": {
+      "helper": {
+       "enum": [
+        "check_budget",
+        "check_reviewed",
+        "check_confirmatory",
+        "check_lineage"
+       ]
+      },
+      "must_not": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/key"
+       }
+      },
+      "must": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/key"
+       }
+      },
+      "must_fn": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "additionalProperties": false
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "A claim was stated. warnings (build, A2): numbers the template writes by hand, outside its placeholders.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "name",
+    "kind",
+    "template",
+    "text",
+    "parts",
+    "primary",
+    "evidence",
+    "ident"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "claim"
+    },
+    "name": {
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "finding",
+      "lesson",
+      "caveat"
+     ]
+    },
+    "template": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "parts": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/part"
+     }
+    },
+    "primary": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/key"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "evidence": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/key"
+     }
+    },
+    "ident": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "cached": {
+     "const": true
+    },
+    "warnings": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "wf review recorded a verdict on one exact version.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name",
+    "verdict",
+    "by"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "review"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "verdict": {
+     "enum": [
+      "ok",
+      "reject"
+     ]
+    },
+    "by": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "A protected result was read outside a step.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "key",
+    "name"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "peek"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "name": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  {
+   "description": "(build) Opening the ledger found a torn last line (a run killed mid-write). The fragment was cut off the file and is kept here, truncated to 300 characters.",
+   "type": "object",
+   "required": [
+    "seq",
+    "t",
+    "run",
+    "ts",
+    "dropped_bytes",
+    "dropped"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "run": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ts": {
+     "type": "number"
+    },
+    "cell": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "t": {
+     "const": "repair"
+    },
+    "dropped_bytes": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "dropped": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  }
+ ],
+ "$defs": {
+  "key": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{12,64}$"
+  },
+  "out": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{16,64}$"
+  },
+  "input": {
+   "type": "object",
+   "required": [
+    "key",
+    "arg"
+   ],
+   "properties": {
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    },
+    "arg": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  "protected": {
+   "type": "object",
+   "required": [
+    "budget"
+   ],
+   "properties": {
+    "budget": {
+     "type": "integer",
+     "minimum": 0
+    }
+   },
+   "additionalProperties": false
+  },
+  "part": {
+   "type": "object",
+   "required": [
+    "t"
+   ],
+   "properties": {
+    "t": {
+     "type": "string"
+    },
+    "ref": {
+     "type": "string"
+    },
+    "path": {
+     "type": "string"
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "digest": {
+   "type": "object",
+   "required": [
+    "type"
+   ],
+   "properties": {
+    "type": {
+     "type": "string"
+    }
+   }
+  },
+  "env": {
+   "type": "object",
+   "required": [
+    "python",
+    "platform",
+    "wf"
+   ],
+   "properties": {
+    "python": {
+     "type": "string"
+    },
+    "platform": {
+     "type": "string"
+    },
+    "wf": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  }
+ }
+}

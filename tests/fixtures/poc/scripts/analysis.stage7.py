@@ -1,0 +1,168 @@
+# %% setup
+import math
+from statistics import NormalDist
+import numpy as np
+import pandas as pd
+
+WF_TITLE = "Did the vendor program cut team spend?"
+WF_NOTE = "Synthetic demo data: 240 teams, 24 months, true effect -6%, with a planted bad join and a planted confounder."
+BUS = ["Engineering", "Operations", "Risk", "Finance"]
+
+
+def load_teams():
+    """Team master: business unit and headcount, one row per team."""
+    r = np.random.default_rng(11)
+    n = 240
+    hc = np.clip(np.round(np.exp(r.normal(3.2, 0.6, n))), 5, 220).astype(int)
+    return pd.DataFrame({"team_id": np.arange(1, n + 1), "bu": r.choice(BUS, n, p=[0.4, 0.3, 0.15, 0.15]), "headcount": hc})
+
+
+def load_program(teams):
+    """Enrollment in the vendor consolidation program. Larger teams were enrolled more often."""
+    r = np.random.default_rng(12)
+    z = (np.log(teams.headcount) - 3.2) / 0.6
+    p = 1 / (1 + np.exp(-(1.4 * z - 0.2)))
+    return pd.DataFrame({"team_id": teams.team_id, "enrolled": (r.random(len(teams)) < p).astype(int), "start_month": 13})
+
+
+def load_spend(teams, program):
+    """Monthly vendor spend per team for months 1 to 24. The program starts in month 13."""
+    r = np.random.default_rng(13)
+    t = teams.merge(program, on="team_id")
+    bu_fx = {"Engineering": 0.25, "Operations": 0.0, "Risk": -0.1, "Finance": -0.2}
+    team_re = r.normal(0, 0.25, len(t))
+    z = (np.log(t.headcount) - 3.2) / 0.6
+    rows = []
+    for m in range(1, 25):
+        post = m >= 13
+        mu = (8.0 + 0.9 * np.log(t.headcount) + t.bu.map(bu_fx).astype(float) + team_re
+              + 0.05 * math.sin(2 * math.pi * m / 12) + 0.004 * m + (0.03 * z if post else 0.0)
+              + np.where((t.enrolled == 1) & post, math.log(1 - 0.06), 0.0))
+        rows.append(pd.DataFrame({"team_id": t.team_id, "month": m, "vendor_id": r.integers(1, 41, len(t)),
+                                  "spend": np.round(np.exp(mu + r.normal(0, 0.18, len(t))), 2)}))
+    out = pd.concat(rows, ignore_index=True)
+    for team, month in [(17, 15), (88, 19), (201, 22)]:  # three large one-off purchases
+        out.loc[(out.team_id == team) & (out.month == month), "spend"] *= 6
+    return out
+
+
+def load_vendor_map():
+    """Vendor-to-category lookup as delivered. Three vendors are listed twice."""
+    r = np.random.default_rng(14)
+    vm = pd.DataFrame({"vendor_id": np.arange(1, 41), "category": r.choice(["software", "hardware", "services", "travel"], 40)})
+    return pd.concat([vm, vm[vm.vendor_id.isin([7, 19, 33])].assign(category="services")], ignore_index=True)
+
+# %% load
+teams = step(load_teams)
+program = step(load_program, teams)
+spend = step(load_spend, teams, program)
+vendor_map = step(load_vendor_map)
+
+# %% first look
+print(spend.value.groupby("month").spend.mean().round(0).iloc[[0, 11, 12, 23]].to_string())
+spend.value.head(3)
+
+# %% join vendor categories
+def dedupe_vendor_map(vendor_map):
+    """Keep one category per vendor."""
+    return vendor_map.drop_duplicates("vendor_id", keep="first").reset_index(drop=True)
+
+
+def join_vendor(spend, vendor_map):
+    """Attach the vendor category to every spend row."""
+    return spend.merge(vendor_map, on="vendor_id", how="left")
+
+
+vmap = step(dedupe_vendor_map, vendor_map)
+joined = step(join_vendor, spend, vmap)
+check_rows("join_keeps_rows", joined, spend, blocking=True)
+
+# %% why did the join fan out
+vendor_map.value.vendor_id.value_counts().head(4)
+
+# %% team panel
+def build_panel(joined, teams, program):
+    """One row per team: mean log spend before and after month 13, headcount, enrollment."""
+    j = joined.assign(lsp=np.log(joined.spend), soft=(joined.category == "software").astype(float))
+
+    def avg(lo, hi, col="lsp"):
+        return j[(j.month >= lo) & (j.month <= hi)].groupby("team_id")[col].mean()
+
+    p = pd.DataFrame({"pre": avg(1, 12), "post": avg(13, 24), "pre_h1": avg(1, 6), "pre_h2": avg(7, 12),
+                      "soft_share": avg(1, 12, "soft")}).reset_index()
+    p = p.merge(teams, on="team_id").merge(program[["team_id", "enrolled"]], on="team_id")
+    p["log_hc"] = np.log(p.headcount)
+    return p
+
+
+panel = step(build_panel, joined, teams, program)
+check("panel_complete", panel, lambda d: (d["nulls"] == 0 and d["rows"] == 240, "%d rows, %d nulls" % (d["rows"], d["nulls"])), blocking=True)
+
+# %% split
+def split(panel, part):
+    """Deterministic 70/30 split by team. The holdout may be used once."""
+    ids = np.random.default_rng(5).permutation(panel.team_id.values)
+    cut = int(0.7 * len(ids))
+    keep = ids[:cut] if part == "explore" else ids[cut:]
+    return panel[panel.team_id.isin(keep)].reset_index(drop=True)
+
+
+explore = step(split, panel, part="explore", name="explore")
+holdout = step(split, panel, part="holdout", name="holdout", protect=True, budget=1)
+
+# %% choices made before estimating
+plan = decide("analysis_plan", {"effect": "enrollment on post-period log spend per team", "outcome": "post", "baseline": "pre", "alpha": 0.05},
+              why="Fixed before any estimate is computed.")
+outliers = decide("outliers", {"method": "winsorize", "q": 0.975}, why="Three teams made large one-off purchases after month 13. Clip harder so they do not drive the variance.")
+
+# %% explore specifications
+COVARS = {"naive": [], "adj_headcount": ["log_hc"], "ancova": ["baseline", "log_hc", "soft_share", "bu"]}
+
+
+def ols(y, X):
+    XtX = X.T @ X
+    beta = np.linalg.solve(XtX, X.T @ y)
+    res = y - X @ beta
+    cov = (res @ res / (len(y) - X.shape[1])) * np.linalg.inv(XtX)
+    return beta, np.sqrt(np.diag(cov))
+
+
+def estimate(panel, spec, plan, outliers):
+    """Effect of enrollment on the outcome under one specification: log-point effect, interval and p-value."""
+    y = panel[plan["outcome"]]
+    y = y.clip(y.quantile(1 - outliers["q"]), y.quantile(outliers["q"])).to_numpy(float)
+    cols = [np.ones(len(panel)), panel.enrolled.to_numpy(float)]
+    for c in COVARS[spec]:
+        if c == "baseline":
+            cols.append(panel[plan["baseline"]].to_numpy(float))
+        elif c == "bu":
+            cols += [(panel.bu == b).to_numpy(float) for b in sorted(panel.bu.unique())[1:]]
+        else:
+            cols.append(panel[c].to_numpy(float))
+    beta, se = ols(y, np.column_stack(cols))
+    b, s = float(beta[1]), float(se[1])
+    zc = NormalDist().inv_cdf(1 - plan["alpha"] / 2)
+    return {"spec": spec, "n": int(len(panel)), "n_enrolled": int(panel.enrolled.sum()), "effect": b, "se": s,
+            "effect_pct": math.exp(b) - 1, "ci_lo_pct": math.exp(b - zc * s) - 1, "ci_hi_pct": math.exp(b + zc * s) - 1,
+            "p": math.erfc(abs(b / s) / math.sqrt(2)), "alpha": plan["alpha"]}
+
+
+def balance(panel):
+    """Standardized mean differences between enrolled and other teams, before any adjustment."""
+    a, b = panel[panel.enrolled == 1], panel[panel.enrolled == 0]
+
+    def smd(c):
+        return float((a[c].mean() - b[c].mean()) / math.sqrt((a[c].var() + b[c].var()) / 2))
+
+    out = {"smd_log_hc": smd("log_hc"), "smd_pre": smd("pre"), "n_enrolled": int(len(a)), "n_other": int(len(b))}
+    out["max_smd"] = max(abs(out["smd_log_hc"]), abs(out["smd_pre"]))
+    return out
+
+
+bal = step(balance, explore)
+check("groups_comparable", bal, lambda d: (d["max_smd"] < 0.1, "max SMD %.2f" % d["max_smd"]),
+      note="Advisory. Raw groups differ, so an unadjusted comparison is not credible.")
+est = {s: step(estimate, explore, spec=s, plan=plan, outliers=outliers, name="est_" + s, group="spec") for s in COVARS}
+
+# %% compare specifications
+print(pd.DataFrame({k: h.value for k, h in est.items()}).T[["effect_pct", "ci_lo_pct", "ci_hi_pct", "p"]].astype(float).round(4).to_string())

@@ -1,0 +1,1378 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "wf/contracts/island.schema.json",
+ "title": "wf monitor data island",
+ "description": "The JSON in <script type=\"application/json\" id=\"wf-data\"> of monitor.html: derived state (plan 4.6) plus what the page needs (plan 4.9). A pure function of the ledger and the current script text (I1). Every '<' in the embedded JSON is written as \\u003c (gap 12).",
+ "type": "object",
+ "required": [
+  "meta",
+  "runs",
+  "nodes",
+  "order",
+  "cells",
+  "decisions",
+  "checks",
+  "claims",
+  "reviews",
+  "counts",
+  "events",
+  "summary",
+  "frozen",
+  "plan",
+  "export",
+  "ask"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "meta": {
+   "type": "object",
+   "required": [
+    "title",
+    "script",
+    "version",
+    "generated",
+    "status",
+    "live",
+    "script_sha"
+   ],
+   "properties": {
+    "title": {
+     "type": "string"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "script": {
+     "type": "string"
+    },
+    "version": {
+     "type": "string"
+    },
+    "generated": {
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "error",
+      "running",
+      "planned"
+     ]
+    },
+    "live": {
+     "type": "boolean"
+    },
+    "env": {
+     "type": "object",
+     "description": "(build) python, platform, wf and package versions of the latest run"
+    },
+    "script_sha": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12,64}$",
+     "description": "sha256 of the current script text, first 32 hex. A patch from the page names it, so wf apply can refuse a stale patch."
+    }
+   },
+   "additionalProperties": false
+  },
+  "runs": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "run",
+     "start",
+     "end",
+     "ts",
+     "cold",
+     "status",
+     "n_exec",
+     "n_cached",
+     "n_verified"
+    ],
+    "properties": {
+     "run": {
+      "type": "integer"
+     },
+     "start": {
+      "type": "integer"
+     },
+     "end": {
+      "type": "integer"
+     },
+     "ts": {
+      "type": "number"
+     },
+     "cold": {
+      "type": "boolean"
+     },
+     "status": {
+      "enum": [
+       "ok",
+       "error",
+       "running"
+      ]
+     },
+     "n_exec": {
+      "type": "integer"
+     },
+     "n_cached": {
+      "type": "integer"
+     },
+     "n_verified": {
+      "type": "integer"
+     },
+     "overrides": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "blocked": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "nodes": {
+   "type": "object",
+   "description": "Derived nodes by key. kind ref (build) is a by-reference input.",
+   "additionalProperties": {
+    "$ref": "#/$defs/node"
+   }
+  },
+  "order": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/key"
+   }
+  },
+  "cells": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "i",
+     "title",
+     "kind",
+     "src",
+     "deps",
+     "status",
+     "cached",
+     "steps",
+     "nodes"
+    ],
+    "properties": {
+     "i": {
+      "type": "integer"
+     },
+     "title": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "record",
+       "defs",
+       "look"
+      ]
+     },
+     "src": {
+      "type": "string"
+     },
+     "deps": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "status": {
+      "enum": [
+       "ok",
+       "error",
+       "not run"
+      ]
+     },
+     "cached": {
+      "type": "boolean"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "stdout": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "dur_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "steps": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "name",
+        "occ",
+        "key"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "occ": {
+         "type": "integer"
+        },
+        "key": {
+         "$ref": "#/$defs/key"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "nodes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/key"
+      }
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "local": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "(A3) local module files the cell imports (name.py, or name/ for a package beside the script): what an exported notebook needs beside it (section 10)"
+     },
+     "nb_src": {
+      "type": "string",
+      "description": "the cell's source after export.strip_wf_imports, present only when it differs from src: the page's notebook uses it in place of src (section 10)"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "decisions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "history",
+     "current",
+     "live"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "current": {
+      "$ref": "#/$defs/key"
+     },
+     "live": {
+      "type": "boolean"
+     },
+     "history": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "key",
+        "seq",
+        "run"
+       ],
+       "properties": {
+        "key": {
+         "$ref": "#/$defs/key"
+        },
+        "value": {},
+        "why": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "evidence": {
+         "type": "array",
+         "items": {
+          "$ref": "#/$defs/key"
+         }
+        },
+        "seq": {
+         "type": "integer"
+        },
+        "run": {
+         "type": "integer"
+        },
+        "revises": {
+         "anyOf": [
+          {
+           "$ref": "#/$defs/key"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "overridden": {
+         "type": "boolean"
+        },
+        "after_results": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "checks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "history",
+     "kind",
+     "blocking",
+     "on",
+     "ok",
+     "src",
+     "seq",
+     "run",
+     "live"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "history": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "run",
+        "seq",
+        "ok",
+        "on"
+       ],
+       "properties": {
+        "run": {
+         "type": "integer"
+        },
+        "seq": {
+         "type": "integer"
+        },
+        "ok": {
+         "type": "boolean"
+        },
+        "detail": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "on": {
+         "type": "array",
+         "items": {
+          "$ref": "#/$defs/key"
+         }
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "kind": {
+      "enum": [
+       "contract",
+       "order",
+       "lineage",
+       "count",
+       "review"
+      ]
+     },
+     "blocking": {
+      "type": "boolean"
+     },
+     "on": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/key"
+      }
+     },
+     "ok": {
+      "type": "boolean"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "src": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "seq": {
+      "type": "integer"
+     },
+     "run": {
+      "type": "integer"
+     },
+     "live": {
+      "type": "boolean"
+     },
+     "cell": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "claims": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "versions",
+     "template",
+     "text",
+     "parts",
+     "primary",
+     "kind",
+     "evidence",
+     "seq",
+     "run",
+     "live",
+     "alive",
+     "tag",
+     "tag_why"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "versions": {
+      "type": "integer"
+     },
+     "first_seq": {
+      "type": "integer"
+     },
+     "template": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "parts": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "t"
+       ]
+      }
+     },
+     "primary": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/key"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "kind": {
+      "enum": [
+       "finding",
+       "lesson",
+       "caveat"
+      ]
+     },
+     "evidence": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/key"
+      }
+     },
+     "seq": {
+      "type": "integer"
+     },
+     "run": {
+      "type": "integer"
+     },
+     "live": {
+      "type": "boolean"
+     },
+     "alive": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     "cell": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "tag": {
+      "enum": [
+       "confirmatory",
+       "exploratory"
+      ]
+     },
+     "tag_why": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "reviews": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/review"
+   }
+  },
+  "counts": {
+   "type": "object",
+   "required": [
+    "groups",
+    "budgets"
+   ],
+   "properties": {
+    "groups": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "group",
+       "k",
+       "current",
+       "keys"
+      ],
+      "properties": {
+       "group": {
+        "type": "string"
+       },
+       "k": {
+        "type": "integer"
+       },
+       "current": {
+        "type": "integer"
+       },
+       "keys": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/key"
+        }
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "budgets": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "key",
+       "name",
+       "budget",
+       "peeks",
+       "consumers",
+       "used"
+      ],
+      "properties": {
+       "key": {
+        "$ref": "#/$defs/key"
+       },
+       "name": {
+        "type": "string"
+       },
+       "budget": {
+        "type": "integer"
+       },
+       "peeks": {
+        "type": "integer"
+       },
+       "consumers": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/key"
+        }
+       },
+       "used": {
+        "type": "integer"
+       }
+      },
+      "additionalProperties": false
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "events": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "seq",
+     "t",
+     "run",
+     "ts",
+     "msg"
+    ],
+    "properties": {
+     "seq": {
+      "type": "integer"
+     },
+     "t": {
+      "type": "string"
+     },
+     "run": {
+      "type": "integer"
+     },
+     "ts": {
+      "type": "number"
+     },
+     "msg": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "summary": {
+   "type": "object",
+   "required": [
+    "results",
+    "dead_ends",
+    "checks_pass",
+    "checks_block",
+    "checks_flag",
+    "decisions",
+    "revised",
+    "claims_conf",
+    "claims_expl"
+   ],
+   "properties": {
+    "results": {
+     "type": "integer"
+    },
+    "dead_ends": {
+     "type": "integer"
+    },
+    "checks_pass": {
+     "type": "integer"
+    },
+    "checks_block": {
+     "type": "integer"
+    },
+    "checks_flag": {
+     "type": "integer"
+    },
+    "decisions": {
+     "type": "integer"
+    },
+    "revised": {
+     "type": "integer"
+    },
+    "claims_conf": {
+     "type": "integer"
+    },
+    "claims_expl": {
+     "type": "integer"
+    }
+   },
+   "additionalProperties": false
+  },
+  "frozen": {
+   "type": "object",
+   "required": [
+    "trials",
+    "checks"
+   ],
+   "properties": {
+    "trials": {
+     "type": "object"
+    },
+    "checks": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "required": [
+       "ok"
+      ],
+      "properties": {
+       "ok": {
+        "type": "boolean"
+       },
+       "detail": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "overrides": {
+     "type": "object",
+     "description": "(A3) the last run's own overrides (its run_start.overrides): a notebook's baseline (section 10). Absent when that run had none."
+    }
+   },
+   "additionalProperties": false
+  },
+  "plan": {
+   "type": "object",
+   "required": [
+    "nodes",
+    "checks",
+    "claims"
+   ],
+   "properties": {
+    "nodes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "label",
+       "kind",
+       "inputs",
+       "cell",
+       "dynamic",
+       "doc"
+      ]
+     }
+    },
+    "checks": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "name",
+       "on",
+       "cell",
+       "helper",
+       "blocking",
+       "src"
+      ]
+     }
+    },
+    "claims": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "name",
+       "template",
+       "refs",
+       "cell"
+      ]
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "export": {
+   "type": "object",
+   "required": [
+    "shim"
+   ],
+   "properties": {
+    "shim": {
+     "type": "string"
+    },
+    "lines": {
+     "type": "object",
+     "description": "notebook markdown lines Python derives, which the page copies (section 10); absent in islands written before them",
+     "required": [
+      "recorded",
+      "files"
+     ],
+     "properties": {
+      "recorded": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "the whole \"Recorded with overrides\" line, or null when the last run had no overrides"
+      },
+      "files": {
+       "type": "string",
+       "description": "the \"Files this notebook needs beside it\" line, with %s where the backticked, comma-separated file names go"
+      }
+     },
+     "additionalProperties": false
+    }
+   },
+   "additionalProperties": false
+  },
+  "ask": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "q",
+     "out"
+    ],
+    "properties": {
+     "q": {
+      "type": "string"
+     },
+     "out": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "integrity": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "(build, A2) What derive found wrong with the ledger: lines skipped or normalised, a seq that does not strictly increase, reviews written by a running script (ignored)."
+  }
+ },
+ "$defs": {
+  "key": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{12,64}$"
+  },
+  "node": {
+   "type": "object",
+   "required": [
+    "key",
+    "name",
+    "kind",
+    "first_seq",
+    "first_run",
+    "n_exec",
+    "inputs",
+    "status",
+    "touch",
+    "current",
+    "superseded_by",
+    "alive",
+    "cell",
+    "occ",
+    "anc",
+    "checks",
+    "reviews"
+   ],
+   "properties": {
+    "key": {
+     "$ref": "#/$defs/key"
+    },
+    "name": {
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "step",
+      "decision",
+      "count",
+      "ref"
+     ]
+    },
+    "first_seq": {
+     "type": "integer"
+    },
+    "first_run": {
+     "type": "integer"
+    },
+    "n_exec": {
+     "type": "integer"
+    },
+    "digest": {
+     "anyOf": [
+      {
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "out": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "inputs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "key",
+       "arg"
+      ]
+     }
+    },
+    "status": {
+     "anyOf": [
+      {
+       "enum": [
+        "ok",
+        "error"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "error": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fn": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "src": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "params": {
+     "type": "object"
+    },
+    "seed": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "dur_ms": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "stdout": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "group": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "protected": {
+     "anyOf": [
+      {
+       "type": "object",
+       "required": [
+        "budget"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fp": {
+     "type": "object"
+    },
+    "verified": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "run",
+       "seq",
+       "ok"
+      ],
+      "properties": {
+       "run": {
+        "type": "integer"
+       },
+       "seq": {
+        "type": "integer"
+       },
+       "ok": {
+        "type": "boolean"
+       },
+       "exact": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "value": {},
+    "why": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "evidence": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/key"
+     }
+    },
+    "revises": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/key"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "overridden": {
+     "type": "boolean"
+    },
+    "keys": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/key"
+     }
+    },
+    "location": {
+     "type": "string"
+    },
+    "fingerprint": {
+     "type": "string"
+    },
+    "var": {
+     "type": "string"
+    },
+    "ser": {
+     "type": "string"
+    },
+    "warnings": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "touch": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "current": {
+     "type": "boolean"
+    },
+    "superseded_by": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/key"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "alive": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    },
+    "cell": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "occ": {
+     "type": "integer"
+    },
+    "anc": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/key"
+     }
+    },
+    "tag": {
+     "enum": [
+      "confirmatory",
+      "exploratory"
+     ]
+    },
+    "tag_why": {
+     "type": "string"
+    },
+    "checks": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "reviews": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/review"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "review": {
+   "type": "object",
+   "required": [
+    "key",
+    "name",
+    "verdict",
+    "by",
+    "seq",
+    "valid"
+   ],
+   "properties": {
+    "key": {
+     "$ref": "#/$defs/key"
+    },
+    "name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "verdict": {
+     "enum": [
+      "ok",
+      "reject"
+     ]
+    },
+    "by": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "seq": {
+     "type": "integer"
+    },
+    "valid": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  }
+ }
+}

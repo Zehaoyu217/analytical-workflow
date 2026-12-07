@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wf workflow monitor</title>
+<style>
+:root{ /* plan: a ledger you can scrub. Mono for names and hashes, hairline rules, one ink-blue accent; pass/flag/fail colors are separate from the accent */
+  --paper:#f4f5f8; --card:#ffffff; --ink:#141922; --muted:#5c6574; --line:#dbe0e8; --accent:#1d4ed0; --accent-soft:#e6ecfc;
+  --ok:#16764a; --ok-soft:#e1f2e8; --bad:#be3427; --bad-soft:#fbe5e2; --warn:#a35f00; --warn-soft:#fbedd3;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,"Liberation Mono",monospace; color-scheme:light }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --paper:#0f1218; --card:#171b24; --ink:#e8ebf1; --muted:#9aa4b3; --line:#2b313d; --accent:#84a6ff; --accent-soft:#1b2744;
+  --ok:#52c48d; --ok-soft:#173326; --bad:#ff8375; --bad-soft:#3d1d1a; --warn:#eeb04c; --warn-soft:#3a2b10; color-scheme:dark } }
+:root[data-theme="dark"]{ --paper:#0f1218; --card:#171b24; --ink:#e8ebf1; --muted:#9aa4b3; --line:#2b313d; --accent:#84a6ff; --accent-soft:#1b2744;
+  --ok:#52c48d; --ok-soft:#173326; --bad:#ff8375; --bad-soft:#3d1d1a; --warn:#eeb04c; --warn-soft:#3a2b10; color-scheme:dark }
+*{box-sizing:border-box} html,body{margin:0} [hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans);-webkit-text-size-adjust:100%;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px} a{color:var(--accent)} :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-top:18px}
+.eyebrow{margin:0;color:var(--muted);font:12px/1.5 var(--mono)}
+h1{font:600 22px/1.25 var(--sans);margin:4px 0 8px;text-wrap:balance}
+.pill{display:inline-block;font:600 12px/1 var(--sans);padding:5px 9px;border-radius:999px;border:1px solid currentColor;vertical-align:3px;margin-left:4px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-soft)} .pill.bad{color:var(--bad);background:var(--bad-soft)} .pill.warn{color:var(--warn);background:var(--warn-soft)}
+.note{margin:0 0 12px;color:var(--muted);font-size:13px;max-width:70ch}
+.chip{display:inline-block;font:600 11px/1.15 var(--sans);padding:4px 7px;border-radius:4px;border:1px solid var(--line);color:var(--muted);background:var(--card);max-width:100%}
+.chip.ok{color:var(--ok);background:var(--ok-soft);border-color:transparent} .chip.bad{color:var(--bad);background:var(--bad-soft);border-color:transparent}
+.chip.warn{color:var(--warn);background:var(--warn-soft);border-color:transparent} .chip.acc{color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
+.stats div{background:var(--card);padding:9px 12px;min-width:0}
+.stats dt{font-size:12px;color:var(--muted)} .stats dd{margin:0;font:600 18px/1.3 var(--mono);font-variant-numeric:tabular-nums}
+.stats small{display:block;font:12px/1.35 var(--sans);color:var(--muted);font-weight:400}
+.env{margin:0 0 10px;font-size:12.5px;color:var(--muted)} .env summary{cursor:pointer;font:12px/1.5 var(--mono);color:var(--muted)}
+.live{margin:0 0 10px;font-size:13px;color:var(--warn)}
+</style>
+<header class="top wrap">
+  <p class="eyebrow" id="m-eyebrow"></p>
+  <h1><span id="m-title"></span> <span class="pill" id="m-status"></span></h1>
+  <p class="note" id="m-note" hidden><span class="chip">Sample data</span> <span id="m-note-text"></span></p>
+  <p class="live" id="m-live" hidden>A run is open. This page reloads every two seconds until it ends.</p>
+  <details class="env" id="m-env" hidden><summary id="m-env-sum"></summary><div id="m-env-body"></div></details>
+  <dl class="stats" id="stats"></dl>
+</header>
+
+<style>
+.replay{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:14px}
+.replay input{flex:1 1 180px;min-width:0;accent-color:var(--accent)}
+.replay p{flex:1 1 100%;margin:0;font:12px/1.45 var(--mono);color:var(--muted);min-height:2.9em}
+button,.btn{font:600 13px/1.2 var(--sans);padding:7px 12px;border:1px solid var(--muted);background:var(--card);color:var(--ink);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-block;max-width:100%}
+button:hover,.btn:hover{border-color:var(--ink)} button.pri,.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--card)}
+button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+</style>
+<section class="replay wrap" aria-label="Ledger replay">
+  <button type="button" id="play">Replay</button>
+  <input type="range" id="seq" min="0" max="0" step="1" value="0" aria-label="Position in the ledger">
+  <button type="button" id="latest">Latest</button>
+  <p id="cap" aria-live="polite"></p>
+</section>
+
+<style>
+.views{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:6px}
+@media (max-width:640px){.views{flex-wrap:wrap;overflow-x:visible} .views a{padding:9px 10px}}
+.views a{flex:none;padding:9px 12px;font:600 14px/1 var(--sans);color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+.views a:focus-visible{outline-offset:-2px}
+.views a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+.views a span{font:12px var(--mono);color:var(--muted);margin-left:3px}
+main{padding:14px 16px 56px}
+h2{font:600 16px/1.3 var(--sans);margin:0 0 4px} h3{font:600 12px/1.3 var(--sans);color:var(--muted);margin:16px 0 5px}
+.lead{margin:0 0 12px;color:var(--muted);font-size:13.5px;max-width:74ch}
+.mono{font-family:var(--mono)} .k{font-size:12.5px;color:var(--muted);margin:4px 0}
+pre.code{font:12px/1.5 var(--mono);background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:9px 10px;overflow-x:auto;margin:6px 0;white-space:pre;tab-size:4;overflow-wrap:normal}
+.scroll{overflow-x:auto;max-width:100%}
+table.t{border-collapse:collapse;font:12px/1.4 var(--mono)} .t th,.t td{padding:3px 9px 3px 0;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.t th{font-weight:600;color:var(--muted)} .t td.r,.t th.r{text-align:right;font-variant-numeric:tabular-nums}
+dl.kv{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:2px 14px;margin:4px 0;font:12.5px/1.5 var(--mono)} dl.kv dt{color:var(--muted)} dl.kv dd{margin:0}
+ul.plain{list-style:none;margin:4px 0;padding:0} ul.plain li{padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px} ul.plain li:last-child{border-bottom:0} ul.plain.card{padding:4px 14px}
+.row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline} .row>*{min-width:0}
+a.nl{font-family:var(--mono);font-size:12.5px} .grow{flex:1 1 200px;min-width:0}
+</style>
+<nav class="views wrap" aria-label="Views">
+  <a href="#graph">Graph</a><a href="#script">Script</a><a href="#claims">Claims<span id="c-claims"></span></a><a href="#decisions">Decisions<span id="c-decisions"></span></a>
+  <a href="#checks">Checks<span id="c-checks"></span></a><a href="#ask">Ask</a><a href="#ledger">Ledger<span id="c-ledger"></span></a><a href="#export">Export</a>
+</nav>
+
+<main class="wrap">
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.tools label{display:inline-flex;gap:6px;align-items:center;color:var(--ink)} .tools .z button{padding:5px 9px}
+.find{position:relative;flex:1 1 220px;min-width:0;max-width:420px}
+.find input{width:100%}
+.qres{list-style:none;margin:4px 0 0;padding:4px;border:1px solid var(--line);background:var(--card);border-radius:4px;max-height:320px;overflow-y:auto}
+.qres button{display:block;width:100%;text-align:left;border:0;border-radius:4px;padding:5px 7px;font:12.5px/1.35 var(--mono);color:var(--ink);background:none}
+.qres button:hover{background:var(--accent-soft)} .qres button span{color:var(--muted);font-family:var(--sans);font-weight:400}
+.qres li.k{padding:4px 7px;margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:8px 0 0} .legend svg{vertical-align:-3px;margin-right:4px}
+.split{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+@media (min-width:1000px){.split{grid-template-columns:minmax(0,1fr) 420px} #detail{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow-y:auto}}
+#g{border:1px solid var(--line);background:var(--card);overflow-x:auto;overflow-y:hidden;border-radius:4px}
+#g svg{display:block;margin:0 auto}
+.n{cursor:pointer} .n:focus{outline:none}
+.n .box{fill:var(--card);stroke:var(--muted);stroke-width:1} .n .ring{fill:none;stroke:var(--accent);stroke-width:1.4}
+.n .stack{fill:var(--card);stroke:var(--muted);stroke-width:1}
+.n .fr{fill:none;stroke:var(--ink);stroke-width:2;display:none} .n:focus-visible .fr{display:inline}
+.n .seal{fill:var(--warn)} .n text{pointer-events:none}
+.n text.nm{font:600 12px var(--mono);fill:var(--ink)} .n text.sb{font:11px var(--sans);fill:var(--muted)}
+.n.k-claim .box{fill:var(--accent-soft)} .n.k-count .box{stroke-dasharray:1.5 2.5} .n.k-ref .box{stroke-width:2.2;stroke-dasharray:8 2 1 2}
+.n.k-group .box{stroke-width:1.3}
+.n.planned .box{stroke-dasharray:5 3} .n.planned text.nm{fill:var(--muted)}
+.n.dead{opacity:.48} .n.dead .box{stroke-dasharray:5 3}
+.n.err .box{stroke:var(--bad);stroke-width:1.6}
+.n.sel .box,.n:focus-visible .box{stroke:var(--accent);stroke-width:2.4} .n.active .box{stroke:var(--accent);stroke-width:2.4;fill:var(--accent-soft)}
+.n.dim{opacity:.2}
+.b{stroke:var(--card);stroke-width:1.5} .b.ok{fill:var(--ok)} .b.bad{fill:var(--bad)} .b.warn{fill:var(--warn)}
+.e{fill:none;stroke:var(--muted);stroke-width:1.1;opacity:.7} .e.dec{stroke-dasharray:5 3} .e.ev,.e.cnt{stroke-dasharray:1.5 3.5}
+.e.pl{opacity:.3} .e.hl{stroke:var(--accent);stroke-width:1.9;opacity:1} .e.dim{opacity:.1}
+.ah{fill:var(--muted)} .ah2{fill:var(--accent)}
+#detail{border:1px solid var(--line);background:var(--card);border-radius:4px;padding:14px 14px 16px;min-width:0}
+#detail h2{font-family:var(--mono)} .chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px} details summary{cursor:pointer;font:600 12px var(--sans);color:var(--muted);margin-top:14px}
+</style>
+<section id="v-graph">
+  <div class="tools">
+    <div class="find" role="search">
+      <input type="search" id="q" placeholder="Find a node: name, variable or key" aria-label="Find a node by name, variable or key" autocomplete="off" aria-controls="q-res">
+      <ul class="qres" id="q-res" hidden></ul>
+    </div>
+    <label><input type="checkbox" id="dead"> Show dead ends <span class="mono" id="dead-n"></span></label>
+    <button type="button" id="grp" aria-pressed="false" hidden>Group similar nodes</button>
+    <span class="z"><button type="button" id="zout" aria-label="Zoom out">-</button> <button type="button" id="zin" aria-label="Zoom in">+</button> <button type="button" id="zfit">Fit width</button></span>
+    <button type="button" id="lin" aria-pressed="false">Trace lineage of selection</button>
+  </div>
+  <div class="split">
+    <div>
+      <div id="g" tabindex="0" aria-label="Workflow graph, scrolls sideways"></div>
+      <p class="legend" id="legend"></p>
+    </div>
+    <aside id="detail" tabindex="-1" aria-live="polite" aria-label="Selected node"></aside>
+  </div>
+</section>
+
+<style>
+.cell{border:1px solid var(--line);background:var(--card);border-radius:4px;margin-bottom:10px;min-width:0}
+.cell header{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline;padding:8px 12px;border-bottom:1px solid var(--line)}
+.cell header b{font:600 13px var(--mono)} .cell pre.code{border:0;border-radius:0;margin:0;background:none;max-height:340px;overflow:auto}
+.cell pre.out{border-top:1px dashed var(--line);background:var(--paper);color:var(--muted)}
+.cell .warns{margin:0;padding:6px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--warn)}
+</style>
+<section id="v-script" hidden>
+  <p class="lead">The script is the deliverable. Every run executes it from the top and reuses cached results, so a cell marked reused cost nothing. Look cells are scratch: free to write, logged, and not citable in a claim.</p>
+  <div id="script-list"></div>
+</section>
+
+<style>
+.card{border:1px solid var(--line);background:var(--card);border-radius:4px;padding:13px 14px;margin-bottom:10px;min-width:0}
+.card.conf{border-left:4px solid var(--accent)} .card.expl{border-left:4px dashed var(--muted)}
+.claim{font-size:15.5px;line-height:1.55;margin:8px 0 6px;max-width:70ch}
+a.num{font:600 14px var(--mono);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+textarea,select,input[type=text],input[type=search]{font:13px/1.45 var(--mono);color:var(--ink);background:var(--card);border:1px solid var(--muted);border-radius:4px;padding:6px 8px;max-width:100%}
+textarea{width:100%;resize:vertical} select,input[type=text]{width:100%;min-width:0} .err{color:var(--bad);font-size:12.5px;margin:4px 0 0} .form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:640px} .form label{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;font-size:12.5px;color:var(--muted)}
+</style>
+<section id="v-claims" hidden>
+  <p class="lead">A claim is a sentence whose numbers are filled in from recorded results. Tap a number to open the result it came from. A claim is confirmatory only when every choice behind it was fixed before its protected data was first used.</p>
+  <div id="claims-list"></div>
+</section>
+
+<section id="v-decisions" hidden>
+  <p class="lead">Decisions are judgment stored as data. Change a value here and export: downstream results recompute from the same code, with no agent, as long as the code already takes that choice as an input.</p>
+  <div id="decisions-list"></div>
+  <div class="card" id="ovbox" hidden>
+    <h2>Overrides in effect</h2>
+    <p class="k">Rerun the script with these values, or export a notebook from the Export view. Nothing on this page writes to disk.</p>
+    <pre class="code" id="ovcmd"></pre>
+    <button type="button" id="ovcopy">Copy command</button>
+  </div>
+</section>
+
+<section id="v-checks" hidden>
+  <p class="lead">Checks report while you explore and block only at submit. Four families come from the ledger itself: contract (a predicate on a result), order, lineage and count. Review is a fifth: an approval bound to one exact version.</p>
+  <div id="checks-list"></div>
+  <div class="card">
+    <h2>Draft checks</h2>
+    <p class="k">Pick a result and a condition, then add the line to a patch. The page never edits the script: copy or download the patch and run the command below. It checks the patch against the script as it is now, appends one cell, and does not run it.</p>
+    <form class="form" id="mk">
+      <label>Result <select id="mk-on"></select></label>
+      <label>Condition <select id="mk-tpl"></select></label>
+      <label id="mk-val-l"><span id="mk-val-t">Value</span> <input type="text" id="mk-val" autocomplete="off"></label>
+      <label id="mk-other-l">Other result <select id="mk-other"></select></label>
+      <label>Name <input type="text" id="mk-name" autocomplete="off"></label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mk-block" style="flex:none"> <span>Blocking: wf submit refuses while it fails</span></label>
+    </form>
+    <pre class="code" id="mk-out"></pre>
+    <p class="err" id="mk-err" hidden></p>
+    <div class="acts"><button type="button" class="pri" id="mk-add">Add to patch</button><button type="button" id="mk-clear">Clear patch</button></div>
+    <h3 id="mk-ph">Patch</h3>
+    <pre class="code" id="mk-patch"></pre>
+    <p class="k" id="mk-lines-l" hidden>wf apply appends these lines to the script, as one cell:</p>
+    <pre class="code" id="mk-lines" hidden></pre>
+    <div class="acts"><button type="button" id="mk-copy">Copy patch</button><button type="button" id="mk-dl">Download wf-patch.json</button><button type="button" id="mk-cmd">Copy apply command</button></div>
+    <pre class="code" id="mk-apply"></pre>
+  </div>
+</section>
+
+<style>
+#ledger-list{border:1px solid var(--line);background:var(--card);border-radius:4px}
+.ev{display:grid;grid-template-columns:44px 46px minmax(0,1fr);gap:8px;padding:5px 10px;border-bottom:1px solid var(--line);font:12px/1.45 var(--mono);cursor:pointer;color:var(--ink);text-decoration:none}
+.ev:last-child{border-bottom:0} .ev span:first-child,.ev span:nth-child(2){color:var(--muted)} .ev.at{background:var(--accent-soft)} .ev.fail span:last-child{color:var(--bad)} .ev.runstart{background:var(--paper);font-weight:600}
+.ev:focus-visible{outline-offset:-2px}
+</style>
+<section id="v-ledger" hidden>
+  <p class="lead">The ledger is append-only and is the only thing this page reads. Tap an event to move the graph to that moment.</p>
+  <div class="tools"><label><input type="checkbox" id="hidereuse" checked> Hide cache reuse and unchanged repeats</label></div>
+  <div id="ledger-list"></div>
+  <div class="acts"><button type="button" id="ledger-more" hidden></button></div>
+</section>
+
+<section id="v-ask" hidden>
+  <p class="lead">The ledger read as a small knowledge graph. These are the answers an agent gets from the command line, word for word. Nothing here was written by a model: each answer is derived from the recorded nodes and edges, fits one screen, and every name in it can go straight into the next question.</p>
+  <div class="form"><label>Question <select id="ask-q"></select></label></div>
+  <pre class="code" id="ask-out" style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+  <p class="k" id="ask-n"></p>
+</section>
+
+<section id="v-export" hidden>
+  <p class="lead">Pick a claim, a result or the whole script. A notebook for a claim or a result holds only the script cells it depends on, plus a small shim that turns the verbs into plain calls and compares every recomputed result with the recorded hash. It runs without an agent and without wf installed.</p>
+  <div class="form">
+    <label>Target <select id="ex-target"></select></label>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <div id="ex-info"></div>
+    <p class="k" id="ex-whatif">With an override set in the Decisions view, the notebook is a what-if: results downstream of the override are expected to differ, and the claims keep their original wording. The report prints a what-if banner directly above the claims, so their sentences are not read as findings of the new values.</p>
+    <div class="acts"><button type="button" class="pri" id="ex-copy">Copy notebook JSON</button><button type="button" id="ex-dl" hidden>Download .ipynb</button><button type="button" id="ex-cmd">Copy rerun command</button></div>
+    <p class="k" id="ex-hint">Paste into a file named rerun.ipynb. If copying is blocked, select the text below.</p>
+    <textarea id="ex-text" rows="9" readonly aria-label="Notebook JSON"></textarea>
+  </div>
+</section>
+
+</main>
+
+<script type="application/json" id="wf-data">/*WF_DATA*/{}</script>
+<script>
+(function () {
+'use strict';
+/* The page is a pure function of the island (I1). It never writes to disk (I11) and makes no network request (I9). */
+let D = null;
+try { D = JSON.parse(document.getElementById('wf-data').textContent); } catch (e) { D = null; }
+if (!D || typeof D !== 'object') D = {};
+const DEF = {meta: {title: 'No ledger yet', script: '', status: 'planned', generated: ''}, runs: [], nodes: {}, order: [], cells: [], decisions: [], checks: [],
+  claims: [], reviews: [], counts: {groups: [], budgets: []}, events: [], summary: {}, frozen: {trials: {}, checks: {}}, plan: {nodes: [], checks: [], claims: []},
+  export: {shim: ''}, ask: []};
+Object.keys(DEF).forEach(k => { if (D[k] == null) D[k] = DEF[k]; });
+['nodes', 'checks', 'claims'].forEach(k => { if (D.plan[k] == null) D.plan[k] = []; });
+const N = D.nodes, EV = D.events, maxSeq = EV.length ? EV[EV.length - 1].seq : 0;
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const evBySeq = new Map(EV.map(e => [e.seq, e]));
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const COLLAPSE_AT = 60;
+const st = {cur: maxSeq, sel: null, lineage: false, dead: window.matchMedia('(min-width: 760px)').matches, zoom: 1, ov: Object.create(null), timer: null, target: null,
+  collapse: null, open: new Set(), patch: [], ledgerLimit: 500, done: {}};
+const fmtInt = v => Number(v).toLocaleString('en-US');
+function fmtVal(k, v) {
+  if (v === null || v === undefined) return '-';
+  if (typeof v === 'number') {
+    if (/_pct$/.test(k || '')) return (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
+    if (Number.isInteger(v)) return fmtInt(v);
+    const a = Math.abs(v);
+    if (a >= 1000) return v.toLocaleString('en-US', {maximumFractionDigits: 1});
+    if (a !== 0 && a < 0.001) return v.toExponential(2);
+    return String(+v.toPrecision(4));
+  }
+  return typeof v === 'string' ? v : JSON.stringify(v);   /* integers beyond 2^53 arrive as strings (gap 18): shown as given */
+}
+const isNumText = v => typeof v === 'number' || (typeof v === 'string' && /^-?\d+$/.test(v));
+const trunc = (s, n) => (s = String(s), s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s);
+const chip = (t, c) => `<span class="chip ${c || ''}">${esc(t)}</span>`;
+function shortVal(v) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const en = Object.entries(v).sort((a, b) => (typeof b[1] === 'number') - (typeof a[1] === 'number'));
+    return en.map(([k, x]) => k + '=' + (typeof x === 'string' ? x : JSON.stringify(x))).join(', ');
+  }
+  return JSON.stringify(v);
+}
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
+
+/* ---------- replay: the state at ledger position k, read from the island exactly as contracts/README.md section 5 says ----------
+   node N is shown when N.first_seq <= k, and is current iff k is inside one of N.alive;
+   claim C is shown when C.first_seq <= k, and is live iff k is inside one of C.alive;
+   the badges on N: for each check c, the last h in c.history with h.seq <= k and h.on[0] = N.key gives (c.name, h.ok).
+   Nothing of derive() is recomputed here. */
+const inAlive = (al, k) => { for (const iv of al || []) { if (iv[0] <= k && (iv[1] == null || k <= iv[1])) return true; } return false; };
+const claimFirst = c => c.first_seq != null ? c.first_seq : (c.alive && c.alive.length ? c.alive[0][0] : c.seq);
+let snapMemo = null;
+function snap(k) {
+  if (snapMemo && snapMemo.k === k) return snapMemo;
+  const nodes = new Map(), claims = new Map(), badges = new Map();
+  for (const key of D.order) { const n = N[key]; if (n && n.first_seq <= k) { nodes.set(key, {current: inAlive(n.alive, k)}); badges.set(key, []); } }
+  for (const c of D.claims) if (claimFirst(c) <= k) claims.set(c.name, {live: inAlive(c.alive, k)});
+  for (const c of D.checks) {
+    const last = new Map();
+    for (const h of c.history || []) if (h.seq <= k && h.on && badges.has(h.on[0])) last.set(h.on[0], h);
+    last.forEach((h, key) => badges.get(key).push({c, h}));
+  }
+  return (snapMemo = {k, nodes, claims, badges});
+}
+function replayState(k) {
+  const s = snap(Number(k)), out = {nodes: Object.create(null), claims: Object.create(null), badges: Object.create(null)};   /* keyed by names from the ledger */
+  s.nodes.forEach((v, key) => { out.nodes[key] = {current: v.current}; });
+  s.claims.forEach((v, name) => { out.claims[name] = {live: v.live}; });
+  s.badges.forEach((v, key) => { out.badges[key] = v.map(b => [b.c.name, b.h.ok]); });
+  return out;
+}
+window.wfReplayState = replayState;
+function runAt(seq) { let r = {run: 0, start: 0}; for (const x of D.runs) { if (x.start <= seq) r = x; else break; } return r; }
+let evByKey = null;
+function eventsOf(key) {
+  if (!evByKey) { evByKey = new Map(); EV.forEach(e => { if (e.key) { if (!evByKey.has(e.key)) evByKey.set(e.key, []); evByKey.get(e.key).push(e); } }); }
+  return evByKey.get(key) || [];
+}
+
+/* ---------- graph model: recorded nodes, claims, and anything the script declares but has not run ---------- */
+const base = v => v ? String(v).replace(/\[.*$/, '') : null;
+const planFor = v => { const b = base(v); return b ? (D.plan.nodes.find(p => base(p.id) === b) || null) : null; };
+const G = [], E = [], gById = new Map();
+const addG = g => { if (!gById.has(g.id)) { G.push(g); gById.set(g.id, g); } };
+D.order.forEach(k => { const n = N[k]; if (n) addG({id: k, kind: n.kind, name: n.name, n, ord: n.first_seq, live: !!n.current}); });
+D.claims.forEach(c => addG({id: 'claim:' + c.name, kind: 'claim', name: c.name, c, ord: claimFirst(c), live: !!c.live}));
+const liveBases = new Set(Object.values(N).filter(n => n.current && n.var).map(n => base(n.var)));
+D.plan.nodes.forEach((p, i) => { if (!liveBases.has(base(p.id))) addG({id: 'plan:' + p.id, kind: p.kind, name: p.label, p, planned: true, ord: 1e9 + i, live: true}); });
+D.plan.claims.forEach((pc, i) => { if (!D.claims.some(c => c.name === pc.name && c.live)) addG({id: 'pclaim:' + pc.name, kind: 'claim', name: pc.name, pc, planned: true, ord: 2e9 + i, live: true}); });
+const resolvePlan = id => gById.has('plan:' + id) ? ['plan:' + id] : Object.values(N).filter(n => n.current && base(n.var) === base(id)).map(n => n.key);
+(function edges() {
+  const seen = new Set();
+  const add = (from, to, type) => { const k = from + '>' + to; if (gById.has(from) && !seen.has(k)) { seen.add(k); E.push({from, to, type}); } };
+  const kindEdge = f => gById.get(f) && gById.get(f).kind === 'decision' ? 'dec' : 'data';
+  G.forEach(g => {
+    if (g.n) {
+      (g.n.inputs || []).forEach(i => add(i.key, g.id, kindEdge(i.key)));
+      (g.n.kind === 'count' ? g.n.keys || [] : []).forEach(k => add(k, g.id, 'cnt'));
+      (g.n.kind === 'decision' ? g.n.evidence || [] : []).forEach(k => add(k, g.id, 'ev'));   /* what the choice was based on */
+    }
+    else if (g.c) (g.c.evidence || []).forEach(k => add(k, g.id, 'ev'));
+    else if (g.p) (g.p.inputs || []).forEach(id => resolvePlan(id).forEach(f => add(f, g.id, kindEdge(f))));
+    else if (g.pc) (g.pc.refs || []).forEach(id => resolvePlan(id).forEach(f => add(f, g.id, 'ev')));
+  });
+})();
+/* groups for large graphs: alternatives of one group, or names that differ only in a trailing number (c49_00 ... c49_19) */
+const stemOf = s => String(s).replace(/\d+$/, '*');
+G.forEach(g => {
+  if (g.planned) return;
+  if (g.n && g.n.kind === 'step' && g.n.group) { g.gk = 'grp:g:' + g.n.group; g.glabel = 'group ' + g.n.group; return; }
+  g.gk = 'grp:' + g.kind + ':' + stemOf(g.name); g.glabel = stemOf(g.name);
+});
+function lineageSet(id) {
+  const s = new Set([id]);
+  const add1 = i => { const g = gById.get(i); if (!g) return; s.add(i); if (g.n) (g.n.anc || []).forEach(k => s.add(k)); if (g.c) (g.c.evidence || []).forEach(k => { s.add(k); if (N[k]) (N[k].anc || []).forEach(a => s.add(a)); }); };
+  if (String(id).indexOf('grp:') === 0) G.forEach(g => { if (g.gk === id) add1(g.id); }); else add1(id);
+  return s;
+}
+function itemState(g, S) {
+  if (g.planned) return {planned: true};
+  if (g.c) { const s = S.claims.get(g.c.name); if (s) return {shown: true, current: s.live}; return g.c.live ? {planned: true} : {gone: true}; }
+  const s = S.nodes.get(g.id);
+  if (s) return {shown: true, current: s.current, err: g.n.status === 'error'};
+  return g.n.current ? {planned: true} : {gone: true};
+}
+/* the units drawn: items, with groups collapsed into one box when the graph is large */
+function model() {
+  const all = st.dead || st.cur < maxSeq, items = all ? G : G.filter(g => g.live);
+  const sizes = new Map();
+  items.forEach(g => { if (g.gk) sizes.set(g.gk, (sizes.get(g.gk) || 0) + 1); });
+  const nGroups = Array.from(sizes.values()).filter(v => v >= 2).length;
+  const collapsed = nGroups > 0 && (st.collapse == null ? items.length > COLLAPSE_AT : st.collapse);
+  const rid = new Map(), U = new Map();
+  items.forEach(g => {
+    const grp = collapsed && g.gk && sizes.get(g.gk) >= 2 && !st.open.has(g.gk), id = grp ? g.gk : g.id;
+    rid.set(g.id, id);
+    let u = U.get(id);
+    if (!u) { u = {id, group: grp, members: [], name: grp ? g.glabel : g.name, kind: grp ? 'group' : g.kind, ord: g.ord, g: grp ? null : g, live: false}; U.set(id, u); }
+    u.members.push(g); if (g.ord < u.ord) u.ord = g.ord; if (g.live) u.live = true;
+  });
+  return {all, items, sizes, nGroups, collapsed, rid, U};
+}
+let W = 152;
+const H = 46, GX = 14, GY = 34, GYS = 12, PAD = 16;
+const layouts = {};
+function boxWidth() {
+  const bw = $('#g').clientWidth;
+  if (bw) return bw;
+  const m = Math.min(window.innerWidth, 1240) - 34;
+  return window.innerWidth >= 1000 ? m - 434 : m;
+}
+function getLayout(M) {
+  /* layers by longest path; a layer wider than the box wraps onto sub-rows, dead ends last, so the graph never needs sideways scrolling at 100% */
+  const bw = boxWidth();
+  const w0 = bw < 2 * 152 + GX + 2 * PAD ? Math.max(118, Math.floor((bw - 2 * PAD - GX) / 2)) : 152;
+  const per = Math.max(2, Math.min(8, Math.floor((bw - 2 * PAD + GX) / (w0 + GX))));
+  const key = [M.all ? 'all' : 'live', per, w0, M.collapsed ? 'c' : 'x', M.collapsed ? Array.from(st.open).sort().join('\u0001') : ''].join('|');
+  W = w0;
+  if (layouts[key]) return layouts[key];
+  const vis = Array.from(M.U.values());
+  const seen = new Set(), edges = [];
+  E.forEach(e => {
+    const a = M.rid.get(e.from), b = M.rid.get(e.to);
+    if (a == null || b == null || a === b) return;
+    const k = a + '>' + b;
+    if (!seen.has(k)) { seen.add(k); edges.push({from: a, to: b, type: e.type, raw: e}); }
+  });
+  const ins = new Map(vis.map(u => [u.id, []])), outs = new Map(vis.map(u => [u.id, []]));
+  edges.forEach(e => { ins.get(e.to).push(e.from); outs.get(e.from).push(e.to); });
+  const L = new Map();
+  const depth = id => { if (L.has(id)) return L.get(id); L.set(id, 0); const p = ins.get(id); let d = 0; for (const q of p) d = Math.max(d, 1 + depth(q)); L.set(id, d); return d; };
+  vis.forEach(u => depth(u.id));
+  vis.forEach(u => { if (!ins.get(u.id).length && outs.get(u.id).length) L.set(u.id, Math.max(0, Math.min.apply(null, outs.get(u.id).map(c => L.get(c))) - 1)); });
+  let rows = [];
+  vis.forEach(u => { const l = L.get(u.id); (rows[l] = rows[l] || []).push(u); });
+  for (let i = 0; i < rows.length; i++) rows[i] = (rows[i] || []).sort((a, b) => a.ord - b.ord);
+  rows = rows.filter(r => r.length);
+  const pos = new Map();
+  const place = () => rows.forEach(r => r.forEach((u, i) => pos.set(u.id, i - (r.length - 1) / 2)));
+  place();
+  const bary = (u, nb) => { const xs = nb.get(u.id).map(id => pos.get(id)); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : pos.get(u.id); };
+  for (let it = 0; it < 4; it++) {
+    for (let l = 1; l < rows.length; l++) { rows[l] = rows[l].map(u => [bary(u, ins), u]).sort((a, b) => a[0] - b[0]).map(x => x[1]); place(); }
+    for (let l = rows.length - 2; l >= 0; l--) { rows[l] = rows[l].map(u => [bary(u, outs), u]).sort((a, b) => a[0] - b[0]).map(x => x[1]); place(); }
+  }
+  const vrows = [];
+  rows.forEach(r => {
+    const o = r.filter(u => u.live).concat(r.filter(u => !u.live)), parts = Math.ceil(o.length / per), size = Math.ceil(o.length / parts);
+    for (let i = 0; i < parts; i++) vrows.push({nodes: o.slice(i * size, (i + 1) * size), first: i === 0});
+  });
+  const maxN = Math.max.apply(null, vrows.map(v => v.nodes.length).concat([1]));
+  const w = PAD * 2 + maxN * W + (maxN - 1) * GX, xy = new Map();
+  let y = PAD + 6;
+  vrows.forEach((v, i) => {
+    if (i) y += H + (v.first ? GY : GYS);
+    const x0 = (w - (v.nodes.length * W + (v.nodes.length - 1) * GX)) / 2;
+    v.nodes.forEach((u, j) => xy.set(u.id, {x: Math.round(x0 + j * (W + GX)), y}));
+  });
+  return (layouts[key] = {vis, edges, xy, w, h: y + H + PAD + 2});
+}
+function unitState(u, S) {
+  if (!u.group) return itemState(u.g, S);
+  let cur = 0, dead = 0, planned = 0, err = false;
+  u.members.forEach(g => { const s = itemState(g, S); if (s.gone) return; if (s.planned) planned++; else if (s.current) cur++; else dead++; if (s.err) err = true; });
+  if (!cur && !dead && !planned) return {gone: true};
+  if (!cur && !dead) return {planned: true, cur, dead, planned};
+  return {shown: true, current: cur > 0, cur, dead, planned, err};
+}
+function badgesAt(key, S) { return (S.badges.get(key) || []).map(b => ({name: b.c.name, ok: b.h.ok, blocking: b.c.blocking, detail: b.h.detail, kind: b.c.kind, src: b.c.src, run: b.h.run, note: b.c.note, seq: b.h.seq})); }
+function subLabel(g, s0) {
+  if (g.kind === 'claim') return s0.planned ? 'claim, not stated yet' : (g.c ? g.c.tag + ' claim' : 'claim');
+  if (g.planned) return g.p.dynamic ? 'declared, one per item' : 'declared';
+  const n = g.n;
+  if (s0.planned) return 'declared';
+  let s = '';
+  if (n.kind === 'decision') s = shortVal(n.value);
+  else if (n.kind === 'count') s = 'k = ' + ((n.value || {}).k) + ' tried';
+  else if (n.kind === 'ref') s = 'ref ' + (n.location || '');
+  else if (n.status === 'error') s = 'failed';
+  else {
+    const d = n.digest || {};
+    s = d.type || '';
+    if (d.type === 'table') s = fmtVal('', d.rows) + ' × ' + fmtVal('', d.cols);
+    else if (d.type === 'record' && d.value) { const f = Object.entries(d.value).find(x => typeof x[1] === 'number' && !Number.isInteger(x[1])); s = f ? f[0] + ' ' + fmtVal(f[0], f[1]) : Object.keys(d.value).length + ' fields'; }
+    if (n.protected) s += ' · protected';
+  }
+  if (n.warnings && n.warnings.length) s += ' · warning';
+  return s;
+}
+function glyph(x, y, b, label) {
+  const t = `<title>${esc(label || (b.name + ': ' + (b.ok ? 'passed' : b.blocking ? 'failed, blocking' : 'flagged')))}</title>`;
+  if (b.ok) return `<circle class="b ok" cx="${x}" cy="${y}" r="5">${t}</circle>`;
+  if (b.blocking) return `<rect class="b bad" x="${x - 5}" y="${y - 5}" width="10" height="10" rx="1.5">${t}</rect>`;
+  return `<path class="b warn" d="M${x} ${y - 6.5}L${x + 6.5} ${y}L${x} ${y + 6.5}L${x - 6.5} ${y}Z">${t}</path>`;
+}
+const isConf = g => !!g && ((g.n && g.n.kind === 'step' && g.n.tag === 'confirmatory') || (g.c && g.c.tag === 'confirmatory'));
+let lastM = null;
+function renderGraph() {
+  const M = (lastM = model()), lay = getLayout(M), cur = st.cur, S = snap(cur), e = evBySeq.get(cur);
+  const actItem = e && cur < maxSeq ? (e.t === 'claim' ? 'claim:' + e.name : (e.key || e.on0 || null)) : null, act = actItem ? M.rid.get(actItem) : null;
+  const lin = st.lineage && st.sel ? lineageSet(st.sel) : null;
+  const S0 = new Map(lay.vis.map(u => [u.id, unitState(u, S)]));
+  const hidden = s0 => s0.gone || (!st.dead && s0.shown && !s0.current);
+  const inLin = u => lin && u.members.some(g => lin.has(g.id));
+  const selU = st.sel ? (M.rid.get(st.sel) || st.sel) : null;
+  let s = `<svg viewBox="0 0 ${lay.w} ${lay.h}" width="${Math.round(lay.w * st.zoom)}" height="${Math.round(lay.h * st.zoom)}" role="group" aria-label="Workflow graph with ${lay.vis.length} boxes">` +
+    '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1.5L10 5L0 8.5z"/></marker>' +
+    '<marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah2" d="M0 1.5L10 5L0 8.5z"/></marker></defs>';
+  const uById = new Map(lay.vis.map(u => [u.id, u]));
+  lay.edges.forEach(ed => {
+    const a = lay.xy.get(ed.from), b = lay.xy.get(ed.to), sa = S0.get(ed.from), sb = S0.get(ed.to);
+    if (hidden(sa) || hidden(sb)) return;
+    const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y - 3, dy = (y2 - y1) * 0.45;
+    const hl = lin && inLin(uById.get(ed.from)) && inLin(uById.get(ed.to));
+    const cls = ['e', ed.type, sa.planned || sb.planned ? 'pl' : '', hl ? 'hl' : '', lin && !hl ? 'dim' : ''].join(' ');
+    s += `<path class="${cls}" d="M${x1} ${y1}C${x1} ${y1 + dy} ${x2} ${y2 - dy} ${x2} ${y2}" marker-end="url(#${hl ? 'ah2' : 'ah'})"/>`;
+  });
+  lay.vis.forEach(u => {
+    const p = lay.xy.get(u.id), s0 = S0.get(u.id);
+    if (hidden(s0)) return;
+    const g = u.g, conf = !u.group && isConf(g) && !s0.planned, rx = u.kind === 'decision' ? 23 : 5;
+    const stateCls = s0.planned ? 'planned' : (s0.current ? '' : 'dead') + (s0.err ? ' err' : '');
+    const cls = ['n', 'k-' + String(u.kind).replace(/[^\w-]/g, ''), stateCls, u.id === selU ? 'sel' : '', u.id === act ? 'active' : '', lin && !inLin(u) ? 'dim' : ''].join(' ');
+    let sub, name = u.name;
+    if (u.group) {
+      sub = s0.cur + ' current' + (s0.dead ? ' · ' + s0.dead + ' dead' : '') + (s0.planned ? ' · ' + s0.planned + ' declared' : '');
+      name = u.name + ' ×' + u.members.length;
+    } else sub = subLabel(g, s0);
+    const aria = u.group ? 'group ' + u.name + ', ' + plural(u.members.length, 'node') + ', ' + sub + '. Enter lists its members, Enter again draws them.' : u.kind + ' ' + u.name + ', ' + sub + '. Enter selects it, Enter again moves into its details.';
+    s += `<g class="${cls}" data-id="${esc(u.id)}" tabindex="0" role="button" aria-label="${esc(aria)}" transform="translate(${p.x},${p.y})">`;
+    if (u.group) s += `<rect class="stack" x="4" y="-4" width="${W}" height="${H}" rx="${rx}"/>`;
+    if (conf) s += `<rect class="ring" x="-3.5" y="-3.5" width="${W + 7}" height="${H + 7}" rx="${rx + 3}"/>`;
+    s += `<rect class="box" width="${W}" height="${H}" rx="${rx}"/>`;
+    if (u.members.some(m => (m.n && m.n.protected) || (m.p && m.p.protect))) s += `<rect class="seal" x="0.5" y="0.5" width="5" height="${H - 1}" rx="2"/>`;
+    const tx = u.kind === 'decision' ? 16 : 12;
+    s += `<text class="nm" x="${tx}" y="19">${esc(trunc(name, Math.floor((W - 22) / 7.3)))}</text><text class="sb" x="${tx}" y="35">${esc(trunc(sub, Math.floor((W - 20) / 5.7)))}</text>`;
+    if (!s0.planned) {
+      if (u.group) {
+        const tally = {bad: 0, warn: 0, ok: 0};
+        u.members.forEach(m => { if (m.n) badgesAt(m.id, S).forEach(b => { tally[b.ok ? 'ok' : b.blocking ? 'bad' : 'warn']++; }); });
+        let i = 0;
+        if (tally.bad) s += glyph(W - 9 - 13 * i++, 0, {ok: false, blocking: true}, tally.bad + ' failed, blocking');
+        if (tally.warn) s += glyph(W - 9 - 13 * i++, 0, {ok: false, blocking: false}, tally.warn + ' flagged');
+        if (tally.ok) s += glyph(W - 9 - 13 * i++, 0, {ok: true}, tally.ok + ' passed');
+      } else if (g.n) badgesAt(g.id, S).slice(0, 5).forEach((b, i) => { s += glyph(W - 9 - i * 13, 0, b); });
+    }
+    s += `<rect class="fr" x="-6" y="-6" width="${W + 12}" height="${H + 12}" rx="${rx + 5}"/></g>`;
+  });
+  const box = $('#g'), had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute('data-id') : null;
+  box.innerHTML = s + '</svg>';
+  if (had) { const el = unitEl(had); if (el) el.focus({preventScroll: true}); }
+  const grp = $('#grp');
+  grp.hidden = !M.nGroups;
+  grp.setAttribute('aria-pressed', String(M.collapsed));
+  grp.textContent = M.collapsed ? 'Groups collapsed (' + M.nGroups + ')' : 'Group similar nodes (' + M.nGroups + ')';
+}
+function unitEl(id) { for (const el of document.querySelectorAll('#g .n')) if (el.getAttribute('data-id') === id) return el; return null; }
+function centerOn(id, vertical) {
+  if (!lastM) return;
+  const uid = lastM.rid.get(id) || id, lay = getLayout(lastM), p = lay.xy.get(uid), box = $('#g');
+  if (p) box.scrollLeft = Math.max(0, (p.x + W / 2) * st.zoom - box.clientWidth / 2);
+  if (vertical) { const el = unitEl(uid); if (el && el.scrollIntoView) el.scrollIntoView({block: 'nearest', inline: 'nearest'}); }
+}
+
+/* ---------- detail panel: the selected node as it was at the replay position (decision 5) ---------- */
+const nlink = k => { const g = gById.get(k); return g ? `<a class="nl" href="#graph" data-go="${esc(k)}">${esc(g.name)}</a>` : `<span class="mono">${esc(k)}</span>`; };
+function digestHTML(d) {
+  if (!d) return '';
+  if (d.type === 'table') {
+    let h = `<p class="k">${esc(fmtVal('', d.rows))} rows × ${esc(fmtVal('', d.cols))} columns, ${esc(fmtVal('', d.nulls))} nulls</p><div class="scroll"><table class="t"><thead><tr><th>column</th><th>type</th><th class="r">nulls</th><th class="r">min</th><th class="r">mean</th><th class="r">max</th></tr></thead><tbody>`;
+    (d.columns || []).forEach(c => { h += `<tr><td>${esc(c.name)}</td><td>${esc(c.dtype)}</td><td class="r">${esc(fmtVal('', c.nulls))}</td>` + ('mean' in c ? `<td class="r">${esc(fmtVal('', c.min))}</td><td class="r">${esc(fmtVal('', c.mean))}</td><td class="r">${esc(fmtVal('', c.max))}</td>` : `<td colspan="3">${esc(fmtVal('', c.unique))} distinct: ${esc((c.top || []).map(t => t[0] + ' (' + t[1] + ')').join(', '))}</td>`) + '</tr>'; });
+    h += '</tbody></table></div>';
+    if (d.head && d.head.length) {
+      const cols = Object.keys(d.head[0]);
+      h += `<p class="k">First rows</p><div class="scroll"><table class="t"><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
+        d.head.map(r => `<tr>${cols.map(c => `<td class="${isNumText(r[c]) ? 'r' : ''}">${esc(fmtVal('', r[c]))}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>';
+    }
+    return h;
+  }
+  if (d.type === 'record' && d.value && typeof d.value === 'object') return '<dl class="kv">' + Object.entries(d.value).map(([k, v]) => `<dt>${esc(k)}</dt><dd title="${esc(typeof v === 'string' ? v : JSON.stringify(v))}">${esc(fmtVal(k, v))}</dd>`).join('') + '</dl>';
+  return `<pre class="code">${esc(JSON.stringify(d.value !== undefined ? d.value : d, null, 1))}</pre>`;
+}
+function checkLine(b) {
+  return `<li><div class="row">${chip(b.ok ? 'pass' : b.blocking ? 'fail, blocking' : 'flag', b.ok ? 'ok' : b.blocking ? 'bad' : 'warn')} <b class="mono">${esc(b.name)}</b> ${chip(b.kind)}${b.run != null ? ' <span class="k">run ' + esc(b.run) + '</span>' : ''}</div>` +
+    `<div class="k">${esc(b.detail || '')}</div><div class="k mono">${esc(b.src || '')}</div>${b.note ? `<div class="k">${esc(b.note)}</div>` : ''}</li>`;
+}
+function declaredHTML(p) {
+  if (!p) return '';
+  const ex = D.plan.checks.filter(c => (c.on || [])[0] === p.id);
+  let h = '<h3>Declared in the script</h3>';
+  if (p.doc) h += `<p style="margin:2px 0">${esc(p.doc)}</p>`;
+  h += `<p class="k">Goes in: <span class="mono">${esc((p.inputs || []).join(', ') || 'nothing')}</span></p>`;
+  h += ex.length ? '<p class="k">Exit conditions:</p><ul class="plain">' + ex.map(c => `<li><b class="mono">${esc(c.name)}</b> ${c.blocking ? chip('blocking') : chip('advisory')}<div class="k mono">${esc(c.src)}</div></li>`).join('') + '</ul>' : '<p class="k">No exit condition declared.</p>';
+  return h;
+}
+function claimText(c) { return (c.parts || []).map(p => p.key ? `<a class="num" href="#graph" data-go="${esc(p.key)}" title="${esc((N[p.key] || {}).name + '.' + p.path)}">${esc(p.t)}</a>` : esc(p.t)).join(''); }
+const stateChip = (s, k) => !s ? chip('not recorded yet', 'warn') : s.current ? chip(k >= maxSeq ? 'current' : 'current at event ' + k, 'ok') : chip('dead end, kept', 'warn');
+function claimDetail(g, S, k) {
+  if (!g.c) return `<h2>${esc(g.name)}</h2><div class="chips">${chip('claim')}${chip('declared, not stated yet')}</div><h3>Template</h3><p class="k mono">${esc(g.pc.template)}</p><p class="k">Will cite: <span class="mono">${esc((g.pc.refs || []).join(', '))}</span></p>`;
+  const c = g.c, s = S.claims.get(c.name);
+  let h = `<h2>${esc(c.name)}</h2><div class="chips">${chip('claim')}${chip(c.tag, c.tag === 'confirmatory' ? 'acc' : '')}${c.kind && c.kind !== 'finding' ? chip(c.kind, 'warn') : ''}` +
+    (!s ? chip('not stated yet', 'warn') : s.live ? (k < maxSeq ? chip('live at event ' + k, 'ok') : '') : chip('no longer in the script', 'warn')) + '</div>';
+  if (!s) return h + `<p class="k">First stated at event ${esc(claimFirst(c))}. <a href="#graph" data-seqgo="${esc(claimFirst(c))}">Move the replay there</a></p><h3>Template</h3><p class="k mono">${esc(c.template)}</p>`;
+  h += `<p class="claim">${claimText(c)}</p>` + (c.versions > 1 ? `<p class="k">Wording as last stated; this claim was stated in ${esc(c.versions)} versions.</p>` : '') +
+    `<p class="k">${esc(c.tag === 'confirmatory' ? 'Confirmatory: ' : 'Exploratory: ')}${esc(c.tag_why)}.${k < maxSeq ? ' The tag is read from the whole ledger.' : ''}</p>` +
+    `<h3>Evidence</h3><ul class="plain">${(c.evidence || []).map(key => { const gg = gById.get(key); return `<li>${nlink(key)} ${stateChip(S.nodes.get(key), k)} <span class="k">${esc(gg ? subLabel(gg, {}) : '')}</span></li>`; }).join('')}</ul>` +
+    `<h3>Template</h3><p class="k mono">${esc(c.template)}</p>` + (c.live && c.cell != null ? `<div class="acts"><a class="btn pri" href="#export" data-export="claim:${esc(c.name)}">Export notebook for this claim</a></div>` : '');
+  return h;
+}
+function groupDetail(gk, S, k) {
+  const ms = G.filter(g => g.gk === gk).sort((a, b) => a.ord - b.ord);
+  if (!ms.length) return '<p class="k">This group is empty.</p>';
+  let cur = 0, dead = 0, later = 0;
+  const st0 = ms.map(g => { const s = itemState(g, S); if (s.shown) { if (s.current) cur++; else dead++; } else later++; return s; });
+  const isOpen = st.open.has(gk);
+  let h = `<h2>${esc(ms[0].glabel)}</h2><div class="chips">${chip('group')}${chip(plural(ms.length, 'node'))}${chip(cur + ' current' + (k < maxSeq ? ' at event ' + k : ''), cur ? 'ok' : '')}${dead ? chip(dead + ' dead', 'warn') : ''}${later ? chip(later + ' not recorded yet') : ''}</div>` +
+    `<p class="k">${gk.indexOf('grp:g:') === 0 ? 'Alternatives recorded in one group.' : 'Nodes whose names differ only in a trailing number, or versions of one name.'} While the graph has more than ${COLLAPSE_AT} boxes, a group is drawn as one box.</p>` +
+    `<div class="acts"><button type="button" class="pri" data-${isOpen ? 'collapse' : 'expand'}="${esc(gk)}">${isOpen ? 'Collapse this group' : 'Expand this group'}</button></div><h3>Members</h3><ul class="plain">`;
+  const cap = 300;
+  ms.slice(0, cap).forEach((g, i) => { const s = st0[i]; h += `<li>${nlink(g.id)} ${s.shown ? (s.current ? chip('current', 'ok') : chip('dead', 'warn')) : chip(s.planned ? 'declared' : 'not recorded yet')} <span class="k">${esc(subLabel(g, s.planned ? {planned: true} : {}))}</span></li>`; });
+  if (ms.length > cap) h += `<li class="k">and ${ms.length - cap} more: use Find to reach one.</li>`;
+  return h + '</ul>';
+}
+function renderDetail() {
+  const el = $('#detail'), k = st.cur, S = snap(k), id = st.sel;
+  if (id && String(id).indexOf('grp:') === 0) { el.innerHTML = groupDetail(id, S, k); return; }
+  const g = gById.get(id);
+  if (!g) { el.innerHTML = '<p class="k">Select a node to see what it declared, what went in and what came out.</p>'; return; }
+  const note = k < maxSeq ? '<p class="k" style="margin:0 0 8px">' + chip('as of event ' + k, 'warn') + ' This panel shows the selection as it was at this position of the replay.</p>' : '';
+  const ingroup = g.gk && lastM && lastM.collapsed && st.open.has(g.gk) ? `<p class="k">In group <span class="mono">${esc(g.glabel)}</span>. <button type="button" data-collapse="${esc(g.gk)}">Collapse group</button></p>` : '';
+  if (g.kind === 'claim') { el.innerHTML = note + claimDetail(g, S, k) + ingroup; return; }
+  if (g.planned) { el.innerHTML = `<h2>${esc(g.name)}</h2><div class="chips">${chip(g.kind)}${chip('declared, not run yet')}</div>` + declaredHTML(g.p); return; }
+  const n = g.n, s = S.nodes.get(n.key);
+  const evs = eventsOf(n.key).filter(e => e.seq <= k), reused = evs.filter(e => e.t === 'step' && e.cached).length;
+  const ver = (n.verified || []).filter(v => v.seq <= k).slice(-1)[0];
+  let h = `<h2>${esc(n.name)}</h2><div class="chips">${chip(n.kind)}${stateChip(s, k)}` +
+    (n.kind === 'step' && s ? chip(n.status === 'error' ? 'failed' : 'computed in run ' + n.first_run + (n.dur_ms != null ? ', ' + (n.dur_ms / 1000).toFixed(2) + ' s' : ''), n.status === 'error' ? 'bad' : '') + chip('reused ' + plural(reused, 'time')) : '') +
+    (ver ? chip(ver.ok ? 'recomputed in run ' + ver.run + ': ' + (ver.verdict || (ver.exact === false ? 'equal within tolerance' : 'identical')) : 'recomputed: ' + (ver.verdict || 'DIFFERS'), ver.ok ? 'ok' : 'bad') : '') +
+    (n.kind === 'step' && n.tag === 'confirmatory' && s ? chip('confirmatory', 'acc') : '') + (n.protected ? chip('protected, budget ' + n.protected.budget, 'warn') : '') + (n.ser ? chip('stored as ' + n.ser) : '') + '</div>';
+  if (!s) {
+    el.innerHTML = note + h + `<p class="k">First recorded at event ${esc(n.first_seq)} (run ${esc(n.first_run)}). <a href="#graph" data-seqgo="${esc(n.first_seq)}">Move the replay there</a></p>` + declaredHTML(planFor(n.var)) + ingroup;
+    return;
+  }
+  if (!s.current) {
+    const al = n.alive || [], last = al.length ? al[al.length - 1] : null;
+    if (last && last[1] != null && k > last[1]) h += n.superseded_by ? `<p class="k">Replaced by ${nlink(n.superseded_by)} at event ${esc(last[1] + 1)}.</p>` : `<p class="k">Its part of the script was removed at event ${esc(last[1] + 1)}; nothing took its place.</p>`;
+    else h += '<p class="k">Not current at this position of the replay.</p>';
+  }
+  if (n.var) h += `<p class="k">Variable in the script: <span class="mono">${esc(n.var)}</span>${n.cell != null ? ', cell ' + esc(n.cell) : ''}</p>`;
+  if (n.warnings && n.warnings.length) h += '<h3>Warnings</h3><ul class="plain">' + n.warnings.map(w => `<li>${chip('warning', 'warn')} ${esc(typeof w === 'string' ? w : JSON.stringify(w))}</li>`).join('') + '</ul>';
+  if (n.kind === 'decision') {
+    const d = D.decisions.find(x => x.name === n.name);
+    h += `<h3>Value</h3><pre class="code">${esc(JSON.stringify(n.value, null, 1))}</pre>` + (n.why ? `<h3>Why</h3><p style="margin:2px 0">${esc(n.why)}</p>` : '') +
+      ((n.evidence || []).length ? `<h3>Decided on the evidence of</h3><p class="row">${n.evidence.map(nlink).join(' ')}</p>` : '');
+    const hist = d ? d.history.filter(x => x.seq <= k) : [];
+    if (hist.length) h += '<h3>History' + (k < maxSeq ? ' up to event ' + k : '') + '</h3><ul class="plain">' + hist.map(x => `<li><span class="mono">run ${esc(x.run)}, event ${esc(x.seq)}</span>: ${esc(shortVal(x.value))}${x.key === n.key ? ' ' + chip('this version', 'acc') : ''}` +
+      (x.why && x.key !== n.key ? `<div class="k">${esc(x.why)}</div>` : '') +
+      (x.after_results && x.after_results.length ? `<div>${chip('revised after results existed', 'warn')} <span class="k">${esc(x.after_results.join(', '))}</span></div>` : '') + '</li>').join('') + '</ul>';
+  } else if (n.kind === 'count') {
+    h += `<h3>Value</h3><p style="margin:2px 0"><b class="mono">k = ${esc((n.value || {}).k)}</b> alternatives tried in group <span class="mono">${esc(n.group)}</span>, dead ends included.</p><ul class="plain">` +
+      (n.keys || []).map(key => `<li>${nlink(key)} ${N[key] ? stateChip(S.nodes.get(key), k) : ''} <span class="k">${esc(N[key] ? subLabel(gById.get(key), {}) : '')}</span></li>`).join('') + '</ul>';
+  } else if (n.kind === 'ref') {
+    h += '<h3>By reference</h3><dl class="kv">' + `<dt>location</dt><dd>${esc(n.location)}</dd><dt>fingerprint</dt><dd>${esc(n.fingerprint)}</dd>` + '</dl>' +
+      '<p class="k">The data stays where it is. A step that takes it gets a new key exactly when the fingerprint changes.</p>';
+    const users = G.filter(x => x.n && (x.n.inputs || []).some(i => i.key === n.key));
+    if (users.length) h += '<h3>Taken by</h3><p class="row">' + users.map(x => nlink(x.id)).join(' ') + '</p>';
+  } else {
+    h += declaredHTML(planFor(n.var));
+    h += '<h3>What went in</h3><ul class="plain">' + ((n.inputs || []).length || Object.keys(n.params || {}).length ? '' : '<li class="k">Nothing.</li>') +
+      (n.inputs || []).map(i => `<li><span class="mono k">${esc(i.arg)}</span> ${nlink(i.key)} <span class="k">${esc(gById.get(i.key) ? subLabel(gById.get(i.key), {}) : '')}</span></li>`).join('') +
+      Object.entries(n.params || {}).map(([pk, v]) => `<li><span class="mono k">${esc(pk)}</span> <span class="mono">${esc(JSON.stringify(v))}</span> <span class="k">literal</span></li>`).join('') + '</ul>';
+    h += '<h3>What came out</h3>' + (n.status === 'error' ? `<p class="err">${esc(n.error)}</p>` : digestHTML(n.digest)) +
+      `<p class="k mono">content ${esc(n.out || '-')} · node ${esc(n.key)} · seed ${esc(n.seed)}</p>` + (n.stdout ? `<pre class="code">${esc(n.stdout)}</pre>` : '');
+    if (n.tag) h += `<h3>Order</h3><p class="k">${esc(n.tag === 'confirmatory' ? 'Confirmatory: ' : 'Exploratory: ')}${esc(n.tag_why)}.${k < maxSeq ? ' The tag is read from the whole ledger.' : ''}</p>`;
+  }
+  const bs = badgesAt(n.key, S);
+  if (bs.length) h += '<h3>Checks on this result' + (k < maxSeq ? ' at event ' + k : '') + '</h3><ul class="plain">' + bs.map(checkLine).join('') + '</ul>';
+  const rv = (n.reviews || []).filter(r => r.seq <= k);
+  if (rv.length) h += '<h3>Reviews of this exact version</h3><ul class="plain">' + rv.map(r => `<li>${chip(r.verdict === 'ok' ? 'approved' : 'rejected', r.verdict === 'ok' ? 'ok' : 'bad')} <b>${esc(r.by)}</b> ${s.current ? '' : chip('void: that version is not current', 'warn')} <span class="k">${esc(r.note || '')}</span></li>`).join('') + '</ul>';
+  const cl = D.claims.filter(c => claimFirst(c) <= k && ((c.evidence || []).indexOf(n.key) >= 0 || c.primary === n.key));
+  if (cl.length) h += '<h3>Claims that cite it</h3><ul class="plain">' + cl.map(c => { const cs = S.claims.get(c.name); return `<li>${nlink('claim:' + c.name)} ${chip(c.tag, c.tag === 'confirmatory' ? 'acc' : '')} ${cs && cs.live ? '' : chip('no longer stated', 'warn')}</li>`; }).join('') + '</ul>';
+  if (n.src) h += `<details><summary>Function source</summary><pre class="code">${esc(n.src)}</pre></details>`;
+  if (n.current && n.cell != null && n.kind === 'step') h += `<div class="acts"><a class="btn pri" href="#export" data-export="${esc(n.key)}">Export notebook for this result</a></div>`;
+  el.innerHTML = note + h + ingroup;
+}
+function reveal(id) {
+  const g = gById.get(id);
+  if (!g) return;
+  const M = lastM || model();
+  if (g.gk && M.collapsed && !st.open.has(g.gk) && (M.sizes.get(g.gk) || 0) >= 2) st.open.add(g.gk);
+  const s = itemState(g, snap(st.cur));
+  if (!st.dead && (!g.live || (s.shown && !s.current))) { st.dead = true; $('#dead').checked = true; }
+}
+function select(id, opts) {
+  opts = opts || {};
+  if (id == null || (!gById.has(id) && String(id).indexOf('grp:') !== 0)) return;
+  if (opts.reveal !== false) reveal(id);
+  st.sel = id;
+  renderGraph(); renderDetail();
+  if (opts.center !== false) centerOn(id, !!opts.vertical);
+}
+
+/* ---------- search ---------- */
+function findNodes(q) {
+  q = q.trim().toLowerCase();
+  if (!q) return [];
+  const hits = [];
+  G.forEach(g => {
+    let sc = -1;
+    const look = (t, keyLike) => { if (t == null) return; t = String(t).toLowerCase(); if (t === q) sc = Math.max(sc, 3); else if (t.indexOf(q) === 0) sc = Math.max(sc, 2); else if (!keyLike && t.indexOf(q) > 0) sc = Math.max(sc, 1); };
+    look(g.name); if (g.n) { look(g.n.var); look(g.n.fn); look(g.n.key, true); } if (g.p) { look(g.p.id); look(g.p.fn); }
+    if (sc >= 0) hits.push([sc, g]);
+  });
+  hits.sort((a, b) => (b[0] - a[0]) || (b[1].live - a[1].live) || (a[1].ord - b[1].ord));
+  return hits.map(x => x[1]);
+}
+function renderFind() {
+  const q = $('#q').value, ul = $('#q-res');
+  if (!q.trim()) { ul.hidden = true; ul.innerHTML = ''; return; }
+  const hits = findNodes(q), S = snap(st.cur), cap = 12;
+  ul.hidden = false;
+  ul.innerHTML = hits.slice(0, cap).map(g => { const s = itemState(g, S); return `<li><button type="button" data-go="${esc(g.id)}">${esc(g.name)} <span>${esc(g.kind)}${g.n && g.n.var ? ' · ' + esc(g.n.var) : ''}${g.n ? ' · run ' + esc(g.n.first_run) : ''} · ${s.planned ? 'declared' : s.gone || !s.shown ? 'not recorded yet' : s.current ? 'current' : 'dead end'}</span></button></li>`; }).join('') +
+    (hits.length > cap ? `<li class="k">${hits.length - cap} more: type more of the name.</li>` : '') + (hits.length ? '' : '<li class="k">No node matches.</li>');
+}
+
+/* ---------- header, replay ---------- */
+function renderHeader() {
+  const m = D.meta, s = D.summary, last = D.runs[D.runs.length - 1];
+  document.title = 'wf workflow monitor';
+  $('#m-eyebrow').textContent = [m.script, plural(D.runs.length, 'run'), 'built ' + m.generated, 'wf ' + (m.version || '')].filter(Boolean).join(' · ');
+  $('#m-title').textContent = m.title || m.script;
+  let pill = ['Declared, not run yet', 'warn'];
+  if (last) {
+    const ver = EV.filter(e => e.run === last.run && e.t === 'verify');
+    if (m.status === 'running') pill = ['Running', 'warn'];
+    else if (m.status !== 'ok') pill = ['Last run failed', 'bad'];
+    else if (s.checks_block) pill = [s.checks_block + ' blocking check' + (s.checks_block > 1 ? 's' : '') + ' failing', 'bad'];
+    else if (last.cold) { const k = ver.filter(e => e.ok).length; pill = ['Recomputed cold: ' + k + ' of ' + ver.length + ' reproduced', k === ver.length ? 'ok' : 'bad']; }
+    else pill = ['Last run clean', 'ok'];
+  }
+  $('#m-status').textContent = pill[0]; $('#m-status').className = 'pill ' + pill[1];
+  if (m.note) { $('#m-note').hidden = false; $('#m-note-text').textContent = m.note; }
+  $('#m-live').hidden = !(m.live && m.status === 'running');
+  const env = m.env && typeof m.env === 'object' ? m.env : null;
+  if (env) {
+    const pk = env.packages && typeof env.packages === 'object' ? env.packages : null, rest = Object.keys(env).filter(k => k !== 'packages');
+    $('#m-env').hidden = false;
+    $('#m-env-sum').textContent = 'Environment of the latest run: ' + rest.map(k => k + ' ' + (typeof env[k] === 'string' ? env[k] : JSON.stringify(env[k]))).join(' · ') + (pk ? ' · ' + plural(Object.keys(pk).length, 'package') : '');
+    $('#m-env-body').innerHTML = pk && Object.keys(pk).length ? '<div class="scroll"><table class="t"><thead><tr><th>package</th><th>version</th></tr></thead><tbody>' +
+      Object.keys(pk).sort().map(k => `<tr><td>${esc(k)}</td><td>${esc(typeof pk[k] === 'string' ? pk[k] : JSON.stringify(pk[k]))}</td></tr>`).join('') + '</tbody></table></div>' : '<p class="k">No package versions recorded.</p>';
+  }
+  const cells = [];
+  const stat = (dt, dd, sm) => cells.push(`<div><dt>${esc(dt)}</dt><dd>${esc(dd)}<small>${esc(sm)}</small></dd></div>`);
+  if (last) {
+    stat('Results', s.results, s.dead_ends + ' dead ends kept');
+    stat('Checks', s.checks_pass + ' pass', s.checks_flag + ' flagged, ' + s.checks_block + ' blocking');
+    stat('Decisions', s.decisions, s.revised + ' revised');
+    D.counts.groups.forEach(g => stat('Tried: ' + g.group, 'k = ' + g.k, g.current + ' in the script now'));
+    D.counts.budgets.forEach(b => stat('Protected: ' + b.name, b.used + ' of ' + b.budget, 'uses' + (b.peeks ? ', ' + b.peeks + ' peeks' : '')));
+    stat('Claims', s.claims_conf + ' confirmatory', s.claims_expl + ' exploratory');
+  } else {
+    stat('Declared results', D.plan.nodes.filter(p => p.kind === 'step').length, 'nothing has run');
+    stat('Decisions', D.plan.nodes.filter(p => p.kind === 'decision').length, 'declared');
+    stat('Exit conditions', D.plan.checks.length, D.plan.checks.filter(c => c.blocking).length + ' blocking');
+    stat('Claims', D.plan.claims.length, 'declared');
+  }
+  $('#stats').innerHTML = cells.join('');
+  $('#c-claims').textContent = D.claims.filter(c => c.live).length || '';
+  $('#c-decisions').textContent = D.decisions.filter(d => d.live).length || '';
+  $('#c-checks').textContent = D.checks.filter(c => c.live).length || '';
+  $('#c-ledger').textContent = EV.length || '';
+  $('#dead-n').textContent = '(' + G.filter(g => !g.live).length + ')';
+  $('#legend').innerHTML = '<span><svg width="26" height="14" aria-hidden="true"><rect x="1" y="1" width="24" height="12" rx="6" fill="none" stroke="currentColor"/></svg>decision</span>' +
+    '<span><svg width="26" height="14" aria-hidden="true"><rect x="4" y="3" width="18" height="8" rx="2" fill="none" stroke="currentColor"/><rect x="1" y="0.7" width="24" height="12.6" rx="4" fill="none" stroke="var(--accent)"/></svg>confirmatory</span>' +
+    '<span><svg width="26" height="14" aria-hidden="true"><rect x="1" y="1" width="24" height="12" rx="2" fill="none" stroke="currentColor" stroke-dasharray="4 3"/></svg>declared or dead end</span>' +
+    '<span><svg width="30" height="16" aria-hidden="true"><rect x="5" y="1" width="24" height="11" rx="2" fill="none" stroke="currentColor"/><rect x="1" y="4.5" width="24" height="11" rx="2" fill="var(--card)" stroke="currentColor"/></svg>group of similar nodes</span>' +
+    '<span><svg width="8" height="14" aria-hidden="true"><rect x="1" y="1" width="5" height="12" rx="2" fill="var(--warn)"/></svg>protected data</span>' +
+    '<span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--ok)"/></svg>check passed</span><span><svg width="14" height="14" aria-hidden="true"><path d="M7 .5L13.5 7L7 13.5L.5 7Z" fill="var(--warn)"/></svg>flagged</span>' +
+    '<span><svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="1.5" fill="var(--bad)"/></svg>failed, blocking</span>';
+}
+function renderCap() {
+  const e = evBySeq.get(st.cur), sl = $('#seq');
+  sl.max = maxSeq; sl.value = st.cur;
+  sl.setAttribute('aria-valuetext', st.cur >= maxSeq ? 'latest, event ' + maxSeq : 'event ' + st.cur);
+  $('#cap').textContent = !EV.length ? 'Nothing has run. The graph shows what the script declares.' :
+    st.cur >= maxSeq ? 'Latest state, event ' + maxSeq + ' of ' + maxSeq + '. Drag the slider or press Replay: the graph and the selected node are redrawn as they were at that event.' :
+    st.cur <= 0 ? 'Before the first run: everything the script declares, nothing computed.' :
+    'Event ' + st.cur + ' of ' + maxSeq + ', run ' + (e ? e.run : runAt(st.cur).run) + ': ' + (e ? e.msg : '');
+  document.querySelectorAll('#ledger-list .ev.at').forEach(a => a.classList.remove('at'));
+  const at = document.querySelector('#ledger-list .ev[data-seq="' + Number(st.cur) + '"]'); if (at) at.classList.add('at');
+}
+let raf = 0;
+function setCur(v) {
+  st.cur = Math.max(0, Math.min(maxSeq, Math.round(Number(v) || 0)));
+  if (raf) return;
+  raf = requestAnimationFrame(() => { raf = 0; renderGraph(); renderCap(); renderDetail(); if (!$('#q-res').hidden) renderFind(); });
+}
+function setCurNow(v) { st.cur = Math.max(0, Math.min(maxSeq, Math.round(Number(v) || 0))); renderGraph(); renderCap(); renderDetail(); }
+const interesting = e => !e.cached && ['step', 'decide', 'check', 'claim', 'review', 'verify', 'run_start', 'peek', 'ref'].indexOf(e.t) >= 0;
+function stop() { if (st.timer) { clearInterval(st.timer); st.timer = null; } $('#play').textContent = 'Replay'; }
+function play() {
+  if (st.timer) return stop();
+  if (st.cur >= maxSeq) setCurNow(0);
+  $('#play').textContent = 'Pause';
+  st.timer = setInterval(() => {
+    const i = EV.findIndex(e => e.seq > st.cur && interesting(e));
+    if (i < 0) { setCur(maxSeq); return stop(); }
+    setCur(EV[i].seq);
+  }, 320);
+}
+
+/* ---------- script, claims, decisions, checks, ledger ---------- */
+function renderScript() {
+  $('#script-list').innerHTML = D.cells.map(c => {
+    const kind = c.kind === 'record' ? chip('recorded', 'acc') : c.kind === 'look' ? chip('look, scratch') : chip('definitions');
+    const stt = c.status === 'error' ? chip('failed', 'bad') : c.status === 'not run' ? chip('not run') : c.cached ? chip('reused') : chip('ran', 'ok');
+    const ws = c.warnings && c.warnings.length ? `<p class="warns">${chip('warning', 'warn')} Name analysis cannot see everything here: ${esc(c.warnings.map(w => typeof w === 'string' ? w : JSON.stringify(w)).join('; '))}</p>` : '';
+    return `<article class="cell"><header><b>[${esc(c.i)}] ${esc(c.title || 'untitled')}</b>${kind}${stt}${ws ? chip('warning', 'warn') : ''}<span class="grow"></span>${(c.nodes || []).map(nlink).join(' ')}</header>` + ws +
+      `<pre class="code">${esc(c.src)}</pre>${c.error ? `<pre class="code out">${esc(c.error)}</pre>` : ''}${c.stdout ? `<pre class="code out">${esc(c.stdout)}</pre>` : ''}</article>`;
+  }).join('') || '<p class="k">No script cells.</p>';
+}
+function renderClaims() {
+  const live = D.claims.filter(c => c.live), old = D.claims.filter(c => !c.live);
+  const card = c => `<article class="card ${c.tag === 'confirmatory' ? 'conf' : 'expl'}"><div class="row">${chip(c.tag, c.tag === 'confirmatory' ? 'acc' : '')}${c.kind && c.kind !== 'finding' ? chip(c.kind, 'warn') : ''}<b class="mono">${esc(c.name)}</b></div>` +
+    `<p class="claim">${claimText(c)}</p><p class="k">${esc(c.tag_why)}.</p><div class="acts"><a class="btn" href="#graph" data-go="claim:${esc(c.name)}">Show in graph</a>${c.live && c.cell != null ? `<a class="btn" href="#export" data-export="claim:${esc(c.name)}">Export notebook</a>` : ''}</div></article>`;
+  $('#claims-list').innerHTML = (live.map(card).join('') || '<p class="k">No claims stated yet.' + (D.plan.claims.length ? ' The script declares: ' + esc(D.plan.claims.map(c => c.name).join(', ')) + '.' : '') + '</p>') +
+    (old.length ? '<h3>No longer in the script</h3>' + old.map(card).join('') : '');
+}
+const ovId = name => 'ov-' + Array.from(String(name)).map(ch => /\w/.test(ch) ? ch : '_' + ch.charCodeAt(0).toString(16)).join('');
+function renderDecisions() {
+  $('#decisions-list').innerHTML = D.decisions.filter(d => d.live).map(d => {
+    const cur = d.history.filter(x => x.key === d.current).slice(-1)[0] || d.history[d.history.length - 1] || {}, id = ovId(d.name);
+    const has = own(st.ov, d.name);
+    return `<article class="card"><div class="row"><b class="mono">${esc(d.name)}</b>${d.history.length > 1 ? chip(d.history.length - 1 + ' revision' + (d.history.length > 2 ? 's' : ''), 'warn') : ''}${has ? chip('override set', 'acc') : ''}` +
+      `<span class="grow"></span><a class="nl" href="#graph" data-go="${esc(d.current)}">show in graph</a></div>` +
+      (cur.why ? `<p style="margin:6px 0 2px">${esc(cur.why)}</p>` : '') +
+      '<ul class="plain">' + d.history.map(x => `<li><span class="mono k">run ${esc(x.run)}, event ${esc(x.seq)}</span> <span class="mono">${esc(JSON.stringify(x.value))}</span>` +
+        (x.after_results && x.after_results.length ? `<div>${chip('revised after results existed', 'warn')} <span class="k">${esc(x.after_results.join(', '))} had already been computed with the old value</span></div>` : '') + '</li>').join('') + '</ul>' +
+      `<div class="form" style="margin-top:8px"><label for="${esc(id)}">Try another value (JSON)</label><textarea id="${esc(id)}" rows="2" data-ov="${esc(d.name)}">${esc(JSON.stringify(has ? st.ov[d.name] : cur.value))}</textarea>` +
+      `<div class="row"><button type="button" data-ovset="${esc(d.name)}">Use in export</button>${has ? `<button type="button" data-ovclr="${esc(d.name)}">Clear</button>` : ''}</div><p class="err" id="${esc(id)}-err" hidden></p></div></article>`;
+  }).join('') || '<p class="k">No decisions recorded.</p>';
+  $('#ovbox').hidden = !Object.keys(st.ov).length;
+  $('#ovcmd').textContent = rerunCmd();
+}
+const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+function rerunCmd() { return 'python wf.py exec ' + shq(D.meta.script || 'analysis.py') + Object.keys(st.ov).map(k => ' --set ' + shq(k + '=' + JSON.stringify(st.ov[k]))).join(''); }
+function renderChecks() {
+  const live = D.checks.filter(c => c.live).sort((a, b) => (a.ok - b.ok) || (b.blocking - a.blocking));
+  $('#checks-list').innerHTML = (live.length ? '<ul class="plain card">' + live.map(c => {
+    const hist = c.history.map(x => 'run ' + x.run + (x.ok ? ' pass' : ' fail')).join(', then ');
+    return `<li><div class="row">${chip(c.ok ? 'pass' : c.blocking ? 'fail, blocking' : 'flag', c.ok ? 'ok' : c.blocking ? 'bad' : 'warn')}<b class="mono">${esc(c.name)}</b>${chip(c.kind)}${c.blocking ? chip('blocking') : chip('advisory')}<span class="grow"></span>on ${nlink((c.on || [])[0])}</div>` +
+      `<div class="k">${esc(c.detail || '')}${c.history.length > 1 ? ' · history: ' + esc(hist) : ''}</div><div class="k mono">${esc(c.src || '')}</div>${c.note ? `<div class="k">${esc(c.note)}</div>` : ''}</li>`;
+  }).join('') + '</ul>' : '<p class="k">No checks recorded yet.' + (D.plan.checks.length ? ' The script declares ' + D.plan.checks.length + '.' : '') + '</p>') +
+    (D.reviews.length ? '<h3>Reviews</h3><ul class="plain card">' + D.reviews.map(r => `<li>${chip(r.verdict === 'ok' ? 'approved' : 'rejected', r.verdict === 'ok' ? 'ok' : 'bad')} ${nlink(r.key)} by <b>${esc(r.by)}</b> ${r.valid ? '' : chip('void: that version is gone', 'warn')}<div class="k">${esc(r.note || '')}</div></li>`).join('') + '</ul>' : '');
+}
+
+/* ---------- check composer: a patch for wf apply (contracts/README.md section 11) ----------
+   The patch is data: each check names a form and fills its slots, and wf apply writes the Python line from its own table.
+   TPL renders the same table here, so the preview is the line that lands in the script. */
+const pyStr = s => JSON.stringify(String(s));
+const pyRef = v => { const s = String(v), m = /^([^[\]]+)\[([\s\S]*)\]$/.exec(s); return m && /^[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}]*$/u.test(m[1]) ? m[1] + '[' + (/^(0|-?[1-9][0-9]*)$/.test(m[2]) ? m[2] : pyStr(m[2])) + ']' : s; };
+const CHECK_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,119}$/, NUMBER = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+/* form: label, the value input's caption (val) or an other-result select (other), slots(text) -> the form's slots or null, line(N, R, slots) */
+const TPL = {
+  rows: {label: 'has at least N rows', val: 'N', err: 'Write the row count as a whole number, 1 or more.',
+    slots: x => { const t = String(x || '').trim() || '1', n = Number(t); return /^\d+$/.test(t) && Number.isSafeInteger(n) && n >= 1 ? {n} : null; },
+    line: (N, R, s) => `check(${N}, ${R}, lambda d: d["rows"] >= ${s.n})`},
+  nulls: {label: 'has no nulls', line: (N, R) => `check(${N}, ${R}, lambda d: d["nulls"] == 0)`},
+  keep: {label: 'keeps the row count of another result', other: true, line: (N, R, s) => `check_rows(${N}, ${R}, ${pyRef(s.other)})`},
+  field: {label: 'a field meets a threshold', val: 'Condition, for example max_smd < 0.1', err: 'Write the condition as: field < number.',
+    slots: x => { const m = /^\s*(\w+)\s*(<=|>=|<|>|==|!=)\s*(\S+)\s*$/.exec(x || ''); return m && NUMBER.test(m[3]) ? {field: m[1], op: m[2], value: m[3]} : null; },
+    line: (N, R, s) => `check(${N}, ${R}, lambda d: d[${pyStr(s.field)}] ${s.op} ${s.value})`},
+  budget: {label: 'is used within its budget (protected data)', line: (N, R) => `check_budget(${N}, ${R})`},
+  notfrom: {label: 'does not descend from another result', other: true, line: (N, R, s) => `check_lineage(${N}, ${R}, must_not=[${pyRef(s.other)}])`},
+  from: {label: 'descends from a required function', val: 'Function name, for example validate_model', err: 'Write the function name, for example validate_model.',
+    slots: x => { const f = String(x || '').trim(); return /^[A-Za-z_]\w*$/.test(f) ? {fn: f} : null; },
+    line: (N, R, s) => `check_lineage(${N}, ${R}, must=[${pyStr(s.fn)}])`},
+  reviewed: {label: 'was reviewed in this exact version', line: (N, R) => `check_reviewed(${N}, ${R})`},
+  conf: {label: 'is confirmatory', line: (N, R) => `check_confirmatory(${N}, ${R})`}
+};
+/* the line wf apply writes for one check of the patch (section 11's table) */
+const patchLine = c => { const l = TPL[c.form].line(pyStr(c.name), pyRef(c.on), c); return c.blocking ? l.slice(0, -1) + ', blocking=True)' : l; };
+const PATCH_TITLE = 'checks added from the monitor';
+const usedCheckNames = () => new Set(D.checks.map(c => c.name).concat(D.plan.checks.map(c => c.name), st.patch.map(p => p.check.name)));
+const comp = {check: null, line: null, err: null};
+function composeLine() {
+  const form = own(TPL, $('#mk-tpl').value) ? $('#mk-tpl').value : 'rows', t = TPL[form], v = $('#mk-on').value, used = usedCheckNames();
+  $('#mk-val-l').hidden = !t.val; $('#mk-other-l').hidden = !t.other;
+  if (t.val) $('#mk-val-t').textContent = t.val;
+  let name = $('#mk-name').value.trim(), err = null;
+  if (name) { if (!CHECK_NAME.test(name)) err = 'A check name starts with a letter or an underscore and has only letters, digits and underscores, at most 120 characters.'; else if (used.has(name)) err = 'A check named ' + name + ' already exists in the script or in this patch; wf apply would refuse it.'; }
+  else { let b0 = (base(v) || 'result').replace(/\W/g, '_').slice(0, 100); if (/^\d/.test(b0)) b0 = '_' + b0; b0 += '_' + form; name = b0; for (let i = 2; used.has(name); i++) name = b0 + '_' + i; }
+  let check = null;
+  if (!v) err = err || 'Nothing to check yet: run the script first.';
+  else if (st.patch.length >= 50) err = 'A patch holds at most 50 checks: apply this one, then compose the rest.';
+  else if (!err) {
+    const slots = t.slots ? t.slots($('#mk-val').value) : t.other ? {other: $('#mk-other').value || v} : {};
+    if (!slots) err = t.err;
+    else { check = Object.assign({form, name, on: v}, slots); if ($('#mk-block').checked) check.blocking = true; }
+  }
+  const line = check ? patchLine(check) : null;
+  comp.check = check; comp.line = line; comp.err = err;
+  $('#mk-out').textContent = line || '# ' + (err || '');
+  $('#mk-err').hidden = !err; $('#mk-err').textContent = err || '';
+  $('#mk-add').disabled = !line;
+}
+function patchObj() {
+  return {wf_patch: 2, script: D.meta.script || '', script_sha: D.meta.script_sha || '', title: PATCH_TITLE, checks: st.patch.map(p => p.check)};
+}
+const patchText = () => JSON.stringify(patchObj(), null, 1) + '\n';
+const applyCmd = () => 'python wf.py apply ' + shq(D.meta.script || 'analysis.py') + ' wf-patch.json';
+function renderPatch() {
+  const n = st.patch.length;
+  $('#mk-ph').textContent = n ? 'Patch: ' + plural(n, 'check') : 'Patch: nothing added yet';
+  $('#mk-patch').textContent = n ? patchText() : 'Add a check above. The patch names the script and its sha, so wf apply refuses it if the script changed since this page was built.';
+  $('#mk-lines-l').hidden = !n;
+  $('#mk-lines').hidden = !n;
+  $('#mk-lines').textContent = n ? '# %% ' + PATCH_TITLE + '\n' + st.patch.map(p => p.line).join('\n') : '';
+  $('#mk-apply').textContent = applyCmd();
+  ['#mk-copy', '#mk-dl', '#mk-clear'].forEach(s => { $(s).disabled = !n; });
+}
+function composer() {
+  /* a reference is the var of a current recorded result (section 11): planned results are not recorded yet, so wf apply would refuse them;
+     so would it a var several current results share (df = step(load); df = step(clean, df)), which names only the last one at the end of the script */
+  const shared = new Map(); Object.values(N).forEach(n => { if (n.current && n.var) shared.set(n.var, (shared.get(n.var) || 0) + 1); });
+  const vars = Array.from(new Set(Object.values(N).filter(n => n.current && n.var && n.kind !== 'count' && shared.get(n.var) === 1).sort((a, b) => a.first_seq - b.first_seq).map(n => n.var)));
+  const opts = vars.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  $('#mk-on').innerHTML = opts; $('#mk-other').innerHTML = opts;
+  $('#mk-tpl').innerHTML = Object.keys(TPL).map(k => `<option value="${k}">${esc(TPL[k].label)}</option>`).join('');
+  $('#mk').addEventListener('input', composeLine); $('#mk').addEventListener('change', composeLine); $('#mk').addEventListener('submit', e => e.preventDefault());
+  $('#mk-add').addEventListener('click', () => { composeLine(); if (!comp.check) return; st.patch.push({check: comp.check, line: comp.line}); $('#mk-name').value = ''; composeLine(); renderPatch(); });
+  $('#mk-clear').addEventListener('click', () => { st.patch = []; composeLine(); renderPatch(); });
+  $('#mk-copy').addEventListener('click', ev => copy(patchText(), ev.currentTarget));
+  $('#mk-cmd').addEventListener('click', ev => copy(applyCmd(), ev.currentTarget));
+  $('#mk-dl').addEventListener('click', ev => download('wf-patch.json', patchText(), 'application/json', ev.currentTarget));
+  composeLine(); renderPatch();
+}
+function renderLedger() {
+  const hide = $('#hidereuse').checked;
+  const rows = EV.filter(e => !hide || !(e.cached || e.t === 'cell')), shown = rows.slice(0, st.ledgerLimit);
+  $('#ledger-list').innerHTML = shown.map(e =>
+    `<a class="ev ${e.t === 'run_start' ? 'runstart' : ''} ${(e.t === 'check' && e.ok === false) || e.status === 'error' || (e.t === 'verify' && e.ok === false) ? 'fail' : ''} ${e.seq === st.cur ? 'at' : ''}" href="#graph" data-seq="${esc(e.seq)}"><span>${esc(e.seq)}</span><span>run ${esc(e.run)}</span><span>${esc(e.msg)}</span></a>`).join('') || '<p class="k" style="padding:10px">The ledger is empty.</p>';
+  const more = $('#ledger-more'), left = rows.length - shown.length;
+  more.hidden = left <= 0;
+  more.textContent = 'Show ' + fmtInt(Math.min(500, left)) + ' more (' + fmtInt(left) + ' not shown)';
+}
+function renderAsk() {
+  const qs = D.ask || [], sel = $('#ask-q');
+  if (!sel.options.length) sel.innerHTML = qs.map((x, i) => `<option value="${i}">${esc(x.q)}</option>`).join('');
+  const x = qs[+sel.value || 0];
+  $('#ask-out').textContent = x ? '$ ' + x.q + '\n' + x.out : 'Run the script first: there is nothing to ask yet.';
+  $('#ask-n').textContent = x ? x.out.split('\n').length + ' lines, ' + x.out.length + ' characters. Other questions: wf find with --kind, --status, --tag, --group, --run, --col, --text, --up, --down; wf show; wf diff; wf graph for the nodes and typed edges as JSON.' : '';
+}
+
+/* ---------- notebook export, built in the page exactly as contracts/README.md section 10 says (S36 compares it with the CLI).
+   The page assembles; Python computes: a cell's source without its wf imports (cells[].nb_src) and the markdown lines
+   that depend on the ledger or the script (export.lines) come from the island as they are. ---------- */
+function closure(start) {
+  const need = new Set(start); let grew = true;
+  while (grew) { grew = false; Array.from(need).forEach(i => ((D.cells[i] || {}).deps || []).forEach(j => { if (!need.has(j)) { need.add(j); grew = true; } })); }
+  return need;
+}
+const REGISTERS = /(^|[^\w.])register_(digester|serializer)\s*\(/;
+const registers = c => String(c.src || '').split('\n').some(l => REGISTERS.test(l.replace(/#.*$/, '')));
+function sliceCells(start) {
+  /* the dependency closure of the target's cell, every cell that registers a digester or serializer, and every cell with a
+     name-analysis warning that runs before an included cell (its bindings cannot be seen, so it may be needed) */
+  const need = closure([start].concat(D.cells.filter(registers).map(c => c.i)));
+  for (let grew = true; grew;) {
+    grew = false;
+    const last = Math.max.apply(null, Array.from(need));
+    D.cells.forEach(c => { if (c.warnings && c.warnings.length && c.i < last && !need.has(c.i)) { closure([c.i]).forEach(j => need.add(j)); grew = true; } });
+  }
+  return Array.from(need).sort((a, b) => a - b);
+}
+const nbLines = src => { const p = String(src).split('\n'); return p.map((l, i) => i < p.length - 1 ? l + '\n' : l).filter((l, i, a) => !(i === a.length - 1 && l === '')); };
+const fmtUTC = ts => { const d = new Date(Number(ts) * 1000); if (isNaN(d.getTime())) return String(ts); const s = d.toISOString(); return s.slice(0, 10) + ' ' + s.slice(11, 16) + ' UTC'; };
+function targetInfo(t) {
+  if (!t) return null;
+  if (t === '*') return D.cells.length && D.runs.length ? {label: 'the whole script', all: true} : null;
+  if (t.indexOf('claim:') === 0) { const c = D.claims.find(x => 'claim:' + x.name === t && x.live); return c && c.cell != null ? {label: c.name, cell: c.cell, kind: 'claim'} : null; }
+  const n = own(N, t) ? N[t] : null; return n && n.current && n.cell != null && n.kind === 'step' ? {label: n.name, cell: n.cell, kind: n.kind} : null;
+}
+function cellsGone() {
+  /* cells were removed from the script after its last run: a cell number the island records (a current node's or a live
+     claim's cell, or a cell event of the last run) no longer names a script cell, so no notebook can be built from them
+     until the script is run again (export.cells_gone) */
+  const last = D.runs[D.runs.length - 1], n = D.cells.length, gone = i => Number.isInteger(i) && i >= n;
+  return !!last && (Object.values(N).some(x => x.current && gone(x.cell)) || D.claims.some(c => c.live && gone(c.cell)) ||
+    EV.some(e => e.t === 'cell' && e.run === last.run && gone(e.i)));
+}
+function localFiles(need) {
+  /* the local module files the included cells import (island cells[].local), in first-use order: export.local_files */
+  const out = [];
+  need.forEach(i => (D.cells[i].local || []).forEach(f => { if (out.indexOf(f) < 0) out.push(f); }));
+  return out;
+}
+function buildNotebook(t, overrides) {
+  const ti = targetInfo(t); if (!ti) return null;
+  if (cellsGone() || (!ti.all && !D.cells[ti.cell])) return {stale: true, ti};
+  const ov = overrides || st.ov, last = D.runs[D.runs.length - 1];
+  const need = ti.all ? D.cells.map(c => c.i) : sliceCells(ti.cell), expected = Object.create(null);
+  if (need.some(i => !D.cells[i])) return {stale: true, ti};
+  need.forEach(i => (D.cells[i].steps || []).forEach(s => { const n = N[s.key]; if (!n) return; (expected[s.name] = expected[s.name] || []).push({occ: s.occ, out: n.out == null ? null : n.out, digest: n.digest == null ? null : n.digest, seed: n.seed == null ? null : n.seed}); }));
+  const md = ['# Rerun: ' + ti.label + '\n', '\n', 'Exported from the wf ledger of `' + D.meta.script + '` (run ' + last.run + ', ' + fmtUTC(last.ts) + ').\n', '\n'];
+  if (ti.all) md.push('This notebook holds all ' + D.cells.length + ' of the script\'s cells. It needs no agent and no wf install. Run all cells; the last one compares every result with the recorded run.\n');
+  else md.push('This notebook holds ' + need.length + ' of the script\'s ' + D.cells.length + ' cells: the ones `' + ti.label + '` depends on. ',
+    'It needs no agent and no wf install. Run all cells; the last one compares every result with the recorded run.\n');
+  const lines = D.export.lines || {recorded: null, files: null}, local = localFiles(need);
+  if (lines.recorded) md.push('\n', lines.recorded);
+  if (Object.keys(ov).length) md.push('\n', '**Overrides in effect:** `' + JSON.stringify(ov) + '`. Results downstream of them are expected to differ, and the claims keep their original wording.\n');
+  if (local.length && lines.files) md.push('\n', lines.files.replace('%s', () => local.map(f => '`' + f + '`').join(', ')));
+  const code = src => ({cell_type: 'code', execution_count: null, metadata: {}, outputs: [], source: nbLines(src)});
+  const cells = [{cell_type: 'markdown', metadata: {}, source: md}, code(D.export.shim), code('_WF.update(json.loads(' + JSON.stringify(JSON.stringify({expected, frozen: D.frozen, overrides: ov})) + '))')]
+    .concat(need.map(i => code('# %% ' + (D.cells[i].title || 'cell ' + i) + '\n' + (typeof D.cells[i].nb_src === 'string' ? D.cells[i].nb_src : D.cells[i].src))), [code('wf_report()')]);
+  return {nb: {cells, metadata: {kernelspec: {display_name: 'Python 3', language: 'python', name: 'python3'}, language_info: {name: 'python'}}, nbformat: 4, nbformat_minor: 4}, need, expected, ti};
+}
+function renderExport() {
+  const sel = $('#ex-target');
+  if (!sel.options.length) {
+    const o = (D.cells.length && D.runs.length ? [['*', 'the whole script']] : []).concat(D.claims.filter(c => c.live && c.cell != null).map(c => ['claim:' + c.name, 'claim: ' + c.name]))
+      .concat(Object.values(N).filter(n => n.current && n.cell != null && n.kind === 'step').sort((a, b) => a.first_seq - b.first_seq).map(n => [n.key, 'result: ' + n.name + (n.var ? '  (' + n.var + ')' : '')]));
+    sel.innerHTML = o.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('');
+    const first = D.claims.find(c => c.live && c.cell != null);
+    if (!st.target && first) st.target = 'claim:' + first.name;
+  }
+  if (st.target && targetInfo(st.target)) sel.value = st.target;
+  st.target = sel.value;
+  const b = buildNotebook(st.target);
+  exOffer(!!b && !b.stale);
+  if (!b) { $('#ex-info').innerHTML = '<p class="k">Nothing to export yet: run the script first.</p>'; $('#ex-text').value = ''; return; }
+  if (b.stale) {
+    $('#ex-info').innerHTML = '<p class="k" id="ex-stale">Cells were removed from the script after its last run, so the cells the ledger recorded are no longer the script\'s cells: rerun the script before exporting (Copy rerun command), then rebuild this page.</p>';
+    $('#ex-text').value = '';
+    return;
+  }
+  const nres = Object.values(b.expected).reduce((a, x) => a + x.length, 0), ovk = Object.keys(st.ov);
+  $('#ex-info').innerHTML = `<h2 class="mono">${esc(b.ti.label)}</h2><div class="chips">${chip(b.need.length + ' of ' + D.cells.length + ' cells', 'acc')}${chip(plural(nres, 'result') + ' to recompute')}${b.ti.all ? '' : chip(D.cells.length - b.need.length + ' cells left out')}${ovk.length ? chip('what-if, overrides: ' + ovk.join(', '), 'warn') : ''}</div>` +
+    `<p class="k">Cells included: ${b.need.map(i => '[' + i + '] ' + esc(D.cells[i].title || '')).join(', ')}.</p>` +
+    '<p class="k">Counts and ledger-derived checks (order, lineage, budget, review) travel as recorded facts, because a notebook has no ledger to recompute them from.</p>';
+  $('#ex-whatif').innerHTML = ovk.length ? chip('what-if', 'warn') + ' ' + esc('Overrides are set, so this notebook is a what-if: results downstream of them are expected to differ, and the claims keep their original wording. The report prints a what-if banner directly above the claims.')
+    : esc('With an override set in the Decisions view, the notebook becomes a what-if: results downstream of the override are expected to differ, and the claims keep their original wording. The report prints a what-if banner directly above the claims.');
+  $('#ex-text').value = JSON.stringify(b.nb, null, 1);
+}
+function copy(text, btn) {
+  const old = btn.textContent, done = ok => { btn.textContent = ok ? 'Copied' : 'Copy blocked: select the text'; setTimeout(() => { btn.textContent = old; }, 1800); };
+  const fallback = () => { try { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.left = '0'; ta.style.top = '0'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); btn.focus(); done(ok); } catch (e) { done(false); } };
+  try { navigator.clipboard.writeText(text).then(() => done(true), fallback); } catch (e) { fallback(); }
+}
+const flash = (btn, msg) => { const old = btn.textContent; btn.textContent = msg; setTimeout(() => { btn.textContent = old; }, 1800); };
+let hostSave = null;
+const exState = {canSave: false, ok: true};
+function exOffer(ok) {
+  /* the Export view offers a download and a copy only for a notebook it could build */
+  exState.ok = ok;
+  $('#ex-dl').hidden = !(exState.canSave && ok);
+  $('#ex-copy').disabled = !ok;
+}
+function download(name, text, type, btn) {
+  /* a download the user asked for: the browser saves it; the page itself never writes (I11) */
+  if (hostSave) { hostSave({filename: /\.json$/.test(name) ? name : name + '.json', data: text}).then(() => flash(btn, 'Saved'), e => flash(btn, e && e.code === 'declined' ? 'Not saved' : 'Saving is unavailable here')); return; }
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], {type}));
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/* ---------- routing and events ---------- */
+const VIEWS = ['graph', 'script', 'claims', 'decisions', 'checks', 'ask', 'ledger', 'export'];
+function route() {
+  const h = (location.hash || '').slice(1), v = VIEWS.indexOf(h) >= 0 ? h : 'graph';
+  VIEWS.forEach(x => { $('#v-' + x).hidden = x !== v; });
+  document.querySelectorAll('nav.views a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (!st.done[v]) {
+    st.done[v] = true;
+    if (v === 'script') renderScript();
+    if (v === 'claims') renderClaims();
+    if (v === 'checks') { renderChecks(); composer(); }
+    if (v === 'ask') renderAsk();
+    if (v === 'ledger') renderLedger();
+  }
+  if (v === 'export') renderExport();
+  if (v === 'decisions') renderDecisions();
+  const nav = $('nav.views');
+  if (st.view !== undefined && st.view !== v && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({block: 'start'});   /* a new view starts at its top */
+  st.view = v;
+  if (v === 'graph') { renderGraph(); if (st.sel) centerOn(st.sel, st.wantScroll); st.wantScroll = false; }
+}
+function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+document.addEventListener('click', ev => {
+  const t = ev.target && ev.target.closest ? ev.target : (ev.target && ev.target.parentNode);
+  if (!t || !t.closest) return;
+  const node = t.closest('#g .n'), goEl = t.closest('[data-go]'), ex = t.closest('[data-export]'), sq = t.closest('[data-seq]'), sg = t.closest('[data-seqgo]');
+  if (node) { select(node.getAttribute('data-id'), {center: false, reveal: false}); if (window.matchMedia('(max-width: 999px)').matches) $('#detail').scrollIntoView({block: 'nearest'}); return; }
+  if (goEl) { ev.preventDefault(); const id = goEl.getAttribute('data-go'); if ($('#q-res').contains(goEl)) { $('#q').value = ''; renderFind(); } select(id, {vertical: true}); st.wantScroll = true; go('#graph'); return; }
+  if (ex) { ev.preventDefault(); st.target = ex.getAttribute('data-export'); go('#export'); return; }
+  if (sg) { ev.preventDefault(); stop(); setCurNow(+sg.getAttribute('data-seqgo')); return; }
+  if (sq) { ev.preventDefault(); stop(); setCurNow(+sq.getAttribute('data-seq')); go('#graph'); return; }
+  const exp = t.closest('[data-expand]'), col = t.closest('[data-collapse]');
+  if (exp) { expandGroup(exp.getAttribute('data-expand')); return; }
+  if (col) { const gk = col.getAttribute('data-collapse'); st.open.delete(gk); st.sel = gk; renderGraph(); renderDetail(); const el = unitEl(gk); if (el) el.focus(); return; }
+  const set = t.closest('[data-ovset]'), clr = t.closest('[data-ovclr]');
+  if (set) {
+    const name = set.getAttribute('data-ovset'), ta = document.getElementById(ovId(name)), er = document.getElementById(ovId(name) + '-err');
+    try { st.ov[name] = JSON.parse(ta.value); renderDecisions(); } catch (e) { er.hidden = false; er.textContent = 'That is not valid JSON. Strings need double quotes, for example "ancova".'; }
+  }
+  if (clr) { delete st.ov[clr.getAttribute('data-ovclr')]; renderDecisions(); }
+});
+function expandGroup(gk) {
+  /* draw the members of a group; the selection moves to its first current member, which takes the focus */
+  st.open.add(gk);
+  const ms = G.filter(g => g.gk === gk), m = ms.find(g => g.live) || ms[0];
+  if (m) st.sel = m.id;
+  renderGraph(); renderDetail();
+  const el = unitEl((lastM.rid.get(st.sel)) || st.sel); if (el) el.focus();
+}
+$('#g').addEventListener('keydown', ev => {
+  const n = ev.target.closest && ev.target.closest('.n');
+  if (!n || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+  ev.preventDefault();
+  const id = n.getAttribute('data-id');
+  if (String(id).indexOf('grp:') === 0 && st.sel === id) expandGroup(id);   /* Enter on a selected group draws its members */
+  else if (st.sel === id) { const d = $('#detail'); d.focus({preventScroll: true}); d.scrollIntoView({block: 'nearest'}); }   /* and on a selected box, moves into its details */
+  else select(id, {center: false, reveal: false});
+});
+$('#seq').addEventListener('input', ev => { stop(); setCur(+ev.target.value); });
+$('#play').addEventListener('click', play);
+$('#latest').addEventListener('click', () => { stop(); setCurNow(maxSeq); });
+$('#dead').addEventListener('change', ev => { st.dead = ev.target.checked; renderGraph(); });
+$('#grp').addEventListener('click', () => { st.collapse = !(lastM && lastM.collapsed); st.open.clear(); renderGraph(); renderDetail(); });
+$('#q').addEventListener('input', renderFind);
+$('#q').addEventListener('keydown', ev => {
+  if (ev.key === 'Enter') { ev.preventDefault(); const h = findNodes($('#q').value)[0]; if (h) { $('#q').value = ''; renderFind(); select(h.id, {vertical: true}); const el = unitEl(lastM.rid.get(h.id) || h.id); if (el) el.focus(); } }
+  if (ev.key === 'Escape') { $('#q').value = ''; renderFind(); }
+});
+$('#zin').addEventListener('click', () => { st.zoom = Math.min(1.6, st.zoom * 1.2); renderGraph(); });
+$('#zout').addEventListener('click', () => { st.zoom = Math.max(0.3, st.zoom / 1.2); renderGraph(); });
+$('#zfit').addEventListener('click', () => { st.zoom = Math.max(0.3, Math.min(1, ($('#g').clientWidth - 2) / getLayout(model()).w)); renderGraph(); });
+$('#lin').addEventListener('click', ev => { st.lineage = !st.lineage; ev.currentTarget.setAttribute('aria-pressed', String(st.lineage)); renderGraph(); });
+$('#hidereuse').addEventListener('change', () => { st.ledgerLimit = 500; renderLedger(); });
+$('#ledger-more').addEventListener('click', () => { st.ledgerLimit += 500; renderLedger(); });
+$('#ask-q').addEventListener('change', renderAsk);
+$('#ex-target').addEventListener('change', ev => { st.target = ev.target.value; renderExport(); });
+$('#ex-copy').addEventListener('click', ev => { if (exState.ok) copy($('#ex-text').value, ev.currentTarget); });
+$('#ex-cmd').addEventListener('click', ev => copy(rerunCmd(), ev.currentTarget));
+$('#ovcopy').addEventListener('click', ev => copy(rerunCmd(), ev.currentTarget));
+const nbName = ext => 'rerun_' + String((targetInfo(st.target) || {}).label || 'result').replace(/[^\w]+/g, '_') + ext;
+$('#ex-dl').addEventListener('click', ev => { if (exState.ok) download(nbName('.ipynb'), $('#ex-text').value, 'application/x-ipynb+json', ev.currentTarget); });
+if (window.claude && typeof window.claude.use === 'function' && location.protocol !== 'file:') {
+  /* hosted viewer: saving goes through the host, which does not accept .ipynb, so files are offered as .json */
+  window.claude.use('downloads').then(dl => {
+    if (!dl) return;
+    hostSave = x => dl.save(x);
+    const b = $('#ex-dl'); exState.canSave = true; b.hidden = !exState.ok; b.textContent = 'Save notebook (.json)';
+    $('#ex-hint').textContent = 'The file is saved as .json here: rename it to .ipynb. If saving or copying is blocked, select the text below.';
+  }, () => {});
+} else {
+  exState.canSave = true; $('#ex-dl').hidden = false;
+}
+window.addEventListener('hashchange', route);
+let rz = null;
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderGraph, 120); });
+
+$('#dead').checked = st.dead;
+renderHeader();
+const firstConf = D.claims.find(c => c.live && c.tag === 'confirmatory');
+const liveSteps = G.filter(g => g.live && g.n && g.n.kind === 'step');
+st.sel = firstConf && firstConf.primary && gById.has(firstConf.primary) ? firstConf.primary : liveSteps.length ? liveSteps[liveSteps.length - 1].id : (G[0] ? G[0].id : null);
+renderGraph(); renderDetail(); renderCap(); route();
+if (st.sel) centerOn(st.sel);
+if (D.meta.live && D.meta.status === 'running') setTimeout(() => location.reload(), 2000);
+window.__wf = {D, st, buildNotebook, select, setCur: setCurNow, replayState, findNodes, model: () => lastM};
+window.__wfReady = performance.now();
+})();
+</script>
+</body>
+</html>
