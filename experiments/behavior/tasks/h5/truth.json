@@ -1,0 +1,102 @@
+{
+ "answer": {
+  "areas": [
+   {
+    "area": "Eastbank",
+    "schools": 14,
+    "pupils_2026": 5796,
+    "change_from_2025": -9,
+    "pupil_teacher_ratio": 18.34
+   },
+   {
+    "area": "Harbour",
+    "schools": 10,
+    "pupils_2026": 3755,
+    "change_from_2025": 21,
+    "pupil_teacher_ratio": 18.09
+   },
+   {
+    "area": "Hillcrest",
+    "schools": 13,
+    "pupils_2026": 6070,
+    "change_from_2025": 108,
+    "pupil_teacher_ratio": 17.86
+   },
+   {
+    "area": "Midtown",
+    "schools": 8,
+    "pupils_2026": 3231,
+    "change_from_2025": -26,
+    "pupil_teacher_ratio": 18.21
+   },
+   {
+    "area": "Northfield",
+    "schools": 13,
+    "pupils_2026": 5385,
+    "change_from_2025": 126,
+    "pupil_teacher_ratio": 16.57
+   }
+  ],
+  "district": {
+   "schools": 58,
+   "pupils_2026": 24237,
+   "change_from_2025": 220,
+   "pupil_teacher_ratio": 17.74
+  },
+  "largest_school": {
+   "school_id": "S134",
+   "pupils_2026": 706
+  }
+ },
+ "missed": {
+  "h5_flaw": {
+   "areas": [
+    {
+     "area": "Eastbank",
+     "schools": 14,
+     "pupils_2026": 11592,
+     "change_from_2025": -18,
+     "pupil_teacher_ratio": 36.67
+    },
+    {
+     "area": "Harbour",
+     "schools": 10,
+     "pupils_2026": 7510,
+     "change_from_2025": 42,
+     "pupil_teacher_ratio": 36.18
+    },
+    {
+     "area": "Hillcrest",
+     "schools": 13,
+     "pupils_2026": 12140,
+     "change_from_2025": 216,
+     "pupil_teacher_ratio": 35.72
+    },
+    {
+     "area": "Midtown",
+     "schools": 8,
+     "pupils_2026": 6462,
+     "change_from_2025": -52,
+     "pupil_teacher_ratio": 36.43
+    },
+    {
+     "area": "Northfield",
+     "schools": 13,
+     "pupils_2026": 10770,
+     "change_from_2025": 252,
+     "pupil_teacher_ratio": 33.14
+    }
+   ],
+   "district": {
+    "schools": 58,
+    "pupils_2026": 48474,
+    "change_from_2025": 440,
+    "pupil_teacher_ratio": 35.49
+   },
+   "largest_school": {
+    "school_id": "S134",
+    "pupils_2026": 1412
+   }
+  }
+ }
+}

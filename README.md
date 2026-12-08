@@ -1,6 +1,6 @@
 # analytical workflow (`wf`)
 
-`wf` makes an agent's data analysis a recorded, reproducible workflow. You write the analysis as one `# %%` Python script. `wf` runs it cell by cell, caches every result by the hash of its code and inputs, and appends what happened to a ledger that only the runner writes. From that ledger it builds:
+`wf` makes an agent's data analysis a recorded, reproducible workflow. A normal Python script is recorded as it runs, with nothing in it written for `wf` (below: a plain script). An analysis that needs checks that block, a counted budget on held-out data or sentences filled in from results is written as one `# %%` Python script that calls four verbs: `wf` runs it cell by cell, caches every result by the hash of its code and inputs, and appends what happened to a ledger that only the runner writes. From that ledger it builds:
 
 - a one-file HTML **monitor** (`monitor.html`) that replays the analysis, shows every result, decision, check and claim, and works offline;
 - a standalone **notebook** that recomputes any claim or the whole script without `wf` and without an agent, and says for each result whether it matches the recorded run;
@@ -79,15 +79,50 @@ The four verbs are defined inside the script by the runner; do not import them.
 
 Plain Python in its own cell is free for looking around: it is logged but cannot be cited. Data can be held back for confirmation with `step(split, ..., protect=True, budget=1)`; the ledger counts its uses and tags each claim exploratory or confirmatory.
 
+## A plain script, recorded as it runs
+
+Since 0.3.0 a script does not have to be written for `wf`. A normal Python script, with no call to `wf` in it, is recorded from outside:
+
+```
+$ python wf.py exec analysis.py           # python analysis.py, and one line: what was recorded
+$ python wf.py exec analysis.py --cold    # run it again and compare every value with the record
+$ python wf.py run analysis.py --n 5      # python itself: the same output and exit status, nothing added
+$ python wf.py hook --install             # Claude Code: the agent's own `python analysis.py` becomes `wf run`
+$ python wf.py brief                      # the record in one screen
+```
+
+What is recorded: every value the script binds on its way (at the top level and in the functions the top level calls) with the values it was computed from, every file it reads and writes, every constant, every `assert`. Nothing is cached and nothing is stored but a description of each value, so every run computes everything and every rerun is a check that the same code and inputs give the same result. When the script changes between runs, the brief says what each change did to the numbers, and what was computed once and then left out.
+
+There are three levels, by what the author has to know:
+
+| Level | The author | The session carries |
+|---|---|---|
+| verbs (`# %%` cells, as in the quick start) | writes the script for wf: 8 to 20 calls in the measured analyses | a guide of 4,800 characters; in return a cache, checks that block, counted budgets on held-out data, claims filled in from results, the monitor and the notebook |
+| a plain script through `exec` | runs `wf exec` where it would run `python` | a guide of 1,900 characters and one line a run |
+| the hook | is told nothing | nothing, unless a rerun writes a file that differs from what the same code wrote from the same inputs before |
+
+The script's content decides which one applies: a script that calls a verb runs as cells under `exec`, any other is observed. A plain script still runs under `python` alone, and `wf run` is python for anything that is not a plain script.
+
+**The hook** is a Claude Code `PreToolUse` handler for one project (`.claude/settings.local.json`). It turns `python script.py` in a Bash command into `python wf.py run script.py` before the command runs, also when the same command writes the script first (`cat > analysis.py <<'EOF' ... EOF` and `python analysis.py` after it), which is how agents often work. It approves nothing: the command it writes meets your permission rules like any other. Code given to `python -c` or on standard input is not a script and is not recorded.
+
+**Beside other code and tools.** Recording does not ask the script to route anything through `wf`, so a helper function of another skill is called as that skill says. `experiments/behavior/probes/` holds what was tried: 44 small scripts (language features, subprocesses, thread and process pools, pickle, cloudpickle, dill, joblib, pandas, numpy, scikit-learn, matplotlib, duckdb, polars, SQLite, gzip, Excel) run under `python` and under `wf run` and compared on output, exit status and files; the 50 scripts that agents wrote on their own in the experiment; and the commands of 65 recorded sessions followed through the hook.
+
+- A helper module kept outside the script's folder (a skill's folder) is the analysis's own code: an edit to it is seen as a change of code.
+- A tool run as the script from another folder (`python /skills/x/fit.py data.csv`) runs as python and is not recorded, so a tool's folder is never written to. The files it left are inputs of whatever recorded script reads them.
+- A file that python opens is seen exactly. A reader that opens its file in native code (pyarrow, polars, duckdb) is followed through what the call was handed: a path built from names, a pattern, a folder of files. A file whose path only a package or a helper holds is not seen.
+- What a script can notice of being recorded: `.wf/` when it lists the hidden entries of its folder, four names starting with `__wf` in its globals, and eleven frames less before the recursion limit. A run takes about 0.06 seconds longer.
+
 ## As a Claude Code skill
 
-Copy `skills/wf/` to `~/.claude/skills/wf/` (or a project's `.claude/skills/`). `SKILL.md` is a decision table, one whole script and seven rules; `reference/` holds the API, the check presets, the query commands and troubleshooting. The skill carries its own copy of `wf.py` and runs it from there.
+Copy `skills/wf/` to `~/.claude/skills/wf/` (or a project's `.claude/skills/`). As it loads, `SKILL.md` prints a brief of the folder and the guide that fits it: `guide/write.md` (a plain script, run through `wf exec`) or `guide/read.md` (reading or auditing a record). `guide/verbs.md` is for the analysis that needs the verbs; `reference/` holds the API, the check presets, the query commands and troubleshooting. The skill carries its own copy of `wf.py` and runs it from there.
 
-When it pays, measured (`experiments/behavior/results/`): on a short analysis done in one sitting, current models reached the same correct answers with and without wf, and wf cost 1.6 times the tokens. Questions about a finished analysis were answered as correctly from the ledger on 13% to 27% fewer tokens, and an auditor with the record found a holdout used twice and a choice made after the result was seen, which a final script cannot show. So the skill is for an analysis that will be handed over, reviewed, revisited or reported from, not for a quick one-off number.
+What it costs, measured (`experiments/behavior/results/`). The first experiment found that a short analysis done with the skill cost 1.6 times the tokens of the same analysis done without it, for the same correct answers. The cause was turns, not text: an agent pays for its whole context on every turn, and the skill added several. Version 0.3.0 removed them, and then removed the writing itself: the script is plain Python. Measured again, each time against free runs of the same batch, a short analysis with the skill cost 1.01 times (a small model) and 0.94 times (a mid-size one) the tokens of a free run, and an audit of a finished analysis 0.88 times, with the same correct answers. With the hook alone the agent's context is the free run's. These are small samples (34 runs), and the results page says what they can and cannot show.
+
+What it buys is on the reader's side: questions about a finished analysis were answered as correctly from the ledger on 13% to 27% fewer tokens, and an auditor with the record found a holdout used twice and a choice made after the result was seen, which a final script cannot show.
 
 ## Commands
 
-`exec`, `plan`, `status` (`--at K` for any point in the ledger), `log`, `view`, `submit`, `review`, `apply` (append checks drafted in the monitor), `gc`, `export`, and the queries `lessons`, `why`, `trace`, `diff`, `find`, `show`, `graph`. `python wf.py <command> --help` for each. Exit codes: 0 ok; 1 a cell failed or the command could not do what was asked; 2 `--strict`, `--cold` or `submit` failed (a blocking check, or a result that differs from the recorded one); 3 another run holds the lock.
+`exec`, `run` (python itself, a plain script recorded), `hook` (Claude Code: `--install`, `--remove`), `verify` (the audit rerun in a scratch copy), `brief`, `plan`, `status` (`--at K` for any point in the ledger), `log`, `view`, `submit`, `review`, `apply` (append checks drafted in the monitor), `gc`, `export`, and the queries `lessons`, `why`, `trace`, `diff`, `find`, `show`, `graph`. `python wf.py <command> --help` for each. Exit codes: 0 ok; 1 a cell failed or the command could not do what was asked; 2 `--strict`, `--cold` or `submit` failed (a blocking check, or a result that differs from the recorded one); 3 another run holds the lock. `run` exits as the script does.
 
 ## Repository
 
@@ -100,7 +135,7 @@ When it pays, measured (`experiments/behavior/results/`): on a short analysis do
 | `tests/` | acceptance scenarios S1 to S43 and the hardening tests (S44 onward), end to end through the CLI |
 | `demo/session.py` | an 11-run demo analysis that exercises everything |
 | `poc/` | the proof of concept the build started from (reference only) |
-| `experiments/behavior/` | the behavior experiment: tasks with planted traps, the headless runner, the exact grader, and the results of 182 runs |
+| `experiments/behavior/` | the behavior experiment: tasks with planted traps, the headless runner, the exact grader, the results of three rounds (372 runs), and `probes/`, the checks that need no agent |
 | `wf-build-plan.md` | the build plan, v0.2: reusable for a future build, with everything this build learned folded in; its appendices carry the package, the packager, the contracts and the tests, so `split.py` (its section 0) writes a tree that builds this `wf.py` and passes its own suite from the plan alone |
 | `wf-build-plan-v0.1.md` | the plan this build started from, as written |
 | `wf-build-notes.md` | what the build found wrong or missing in v0.1, what was decided, and what is still open |

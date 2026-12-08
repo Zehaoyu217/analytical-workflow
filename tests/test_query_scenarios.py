@@ -559,8 +559,9 @@ class RealTrial(unittest.TestCase):
         self.assertTrue(ev and not ev[0].get("warnings"), ev)
         out = self.q("why", "window")
         self.assertIn("\nnumbers\n  39  <- decision origin_lo (chosen, run 1)\n  91  <- decision origin_hi (chosen, run 1)\n", out)
-        # a number typed by hand still warns
-        self.assertIn("warning: the template writes 13 by hand", run1)
+        # a typed number that repeats no cited value is a label: no warning, and `why` shows it as typed (S73)
+        self.assertNotIn("warning: the template", run1)
+        self.assertIn("\n  13  <- typed in the template, not filled from a result\n", self.q("why", "claim:typed"))
 
     def test_y4_lessons_name_a_failing_check_that_left_the_script(self):
         line = "dropped     segments_are_34 failed in run 1 (32 segments) and is no longer in the script"

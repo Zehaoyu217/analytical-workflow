@@ -3,9 +3,9 @@ reproducing the verifier's attack end to end through the CLI and asserting the r
 
 Run: python -m unittest tests.test_hardening
 """
-import json, os, re, shutil, subprocess, sys, unittest
+import json, os, random, re, shlex, shutil, statistics, subprocess, sys, unittest
 
-from tests.helpers import ROOT, ledger_events, run_notebook, state, tmpdir, wf, wf_command, wf_env
+from tests.helpers import ROOT, ledger_events, needs, run_notebook, state, tmpdir, wf, wf_command, wf_env
 from tests.schemacheck import errors
 
 LEDGER = json.load(open(os.path.join(ROOT, "contracts", "ledger.schema.json")))
@@ -229,8 +229,10 @@ claim("handwritten", "the mean is {r.mean} for 95% of rows", r=raw)
         cl = {c["name"]: c for c in state(d)["claims"]}
         self.assertEqual(cl["real"]["text"], "the mean is 1.5")
         hw = [e for e in ev if e["t"] == "claim" and e["name"] == "handwritten"][0]
-        self.assertIn("95%", hw["warnings"][0])
-        self.assertEqual(out.count("by hand"), 1)
+        self.assertFalse(hw.get("warnings"))  # 95% repeats no cited value: a label, no warning (S73)
+        self.assertNotIn("warning: the template", out)
+        self.assertIn("\n  95%  <- typed in the template, not filled from a result\n",
+                      wf(d, "why", "analysis.py", "claim:handwritten")[1])  # the reader still sees it was typed
         # a claim an older kernel recorded from a forged handle: its citation is dropped, and every command still works
         s = ev[-1]["seq"]
         with open(os.path.join(d, ".wf", "ledger.jsonl"), "a") as f:
@@ -366,7 +368,8 @@ r5 = step(size, SET, name="setparam")
             write(d, "analysis.py", read(os.path.join(d, "analysis.py")).replace(old, new))
             rc, out = wf(d, "exec", "analysis.py")
             self.assertEqual((rc, computed(d)), (0, want), old + " -> " + new + "\n" + out)
-        # a module outside the script's folder that is not an installed package: edits to it are not seen, so say so
+        # a module outside the script's folder that is not an installed package (a helper in a skill's folder) is the
+        # analysis's own code too: an edit to it recomputes what used it, and nothing needs saying
         ext = tmpdir("ext")
         write(ext, "extmod.py", "def f(x):\n    return x + 1\n")
         d2 = project('''# %% external
@@ -382,10 +385,13 @@ def g(x):
 r = step(g, 1)
 ''' % ext)
         rc, out = wf(d2, "exec", "analysis.py")
-        self.assertEqual(rc, 0, out)
-        self.assertIn("module extmod (%s" % os.path.join(ext, "extmod.py"), out)
-        self.assertIn("outside the script's folder",
-                      " ".join(sum([e.get("warnings") or [] for e in ledger_events(d2) if e["t"] == "step"], [])))
+        self.assertEqual((rc, computed(d2)), (0, ["g"]), out)
+        self.assertNotIn("extmod", out)
+        self.assertEqual(sum([e.get("warnings") or [] for e in ledger_events(d2) if e["t"] == "step"], []), [])
+        self.assertEqual((wf(d2, "exec", "analysis.py")[0], computed(d2)), (0, []))
+        write(ext, "extmod.py", "def f(x):\n    return x + 2\n")
+        rc, out = wf(d2, "exec", "analysis.py")
+        self.assertEqual((rc, computed(d2)), (0, ["g"]), out)
 
     # 9 --------------------------------------------------------------------------------------------------------------
     def test_09_a_handle_read_through_a_global_is_an_input(self):
@@ -833,7 +839,9 @@ k = decide("k", 3)
             ('claim("c1", "score {e.score}", primary=p, e=e)', 1, "primary must be one of the results the claim cites"),
             ('claim("c2", "score {e.score:>10}", e=e)', 1, "format spec"),
             ('claim("c3", "score {e.score:,.2f} and {p.v:.1%}", e=e, p=p)', 0, "different order tags"),
-            ('claim("c4", "p is {p.v}, under .049 and 25% CI, unlike a 95% CI", p=p)', 0, "writes .049, 25% by hand"),
+            # .049 repeats the cited value: a copy, named. 25% repeats none: a label. 95% CI is a convention.
+            ('claim("c4", "p is {p.v}, under .049 and 25% CI, unlike a 95% CI", p=p)', 0,
+             "warning: the template types .049 (= {p.v}); cite the field, so the text follows the result\n"),
             ('claim("c5", "k is {k}", k=k)', 0, None),  # Y3: citing a decision states a choice, without a warning
         ]
         for line, rc_want, why in cases:
@@ -846,8 +854,10 @@ k = decide("k", 3)
             else:
                 self.assertIn(why, out, line)
             self.assertClean(out)
-            if why == "writes .049, 25% by hand":
-                self.assertNotIn("95%", [x for x in out.split("\n") if "by hand" in x][0])
+            if line.startswith('claim("c4"'):
+                self.assertEqual(out.count("warning"), 1, out)
+                self.assertIn("\n  .049, 25%  <- typed in the template, not filled from a result\n",
+                              wf(d, "why", "analysis.py", "claim:c4")[1])
 
     # A3 5 -----------------------------------------------------------------------------------------------------------
     def test_a3_05_fingerprints_see_containers_wrappers_arguments_and_instances(self):
@@ -1632,7 +1642,7 @@ for f in (fit_a, fit_b):
         rc, out = wf(d, "exec", "analysis.py")
         self.assertEqual(rc, 0, out)
         warn = "warning: 2 steps failed and the script went on: fit_a, fit_b (wf find analysis.py --status error)"
-        self.assertEqual(out.rstrip("\n").splitlines()[-1], warn, out)
+        self.assertEqual(out.rstrip("\n").splitlines()[-2:], [warn, "submittable: last run ok, no blocking check failing"], out)
         rc, out = wf(d, "status", "analysis.py")
         self.assertEqual(rc, 0, out)
         self.assertIn("results 3 (+0 dead ends, 2 failed)", out)
@@ -1802,6 +1812,474 @@ claim("total", "a sums to {r.total}", r=raw)
         self.assertEqual(wf(d, "review", "analysis.py", "raw", "--ok", "--by", "lead")[0], 0)
         wf(d, "exec", "analysis.py")
         self.assertEqual(wf(d, "submit", "analysis.py")[0], 0)
+
+
+
+class Phase7(unittest.TestCase):
+    """What the token accounting of the behavior experiment asked for (contracts section 19): an agent pays for its
+    whole context on every turn, so wf must not add turns. The first look comes with the skill, a run ends with its
+    verdict, and a warning is printed only when there is something to change."""
+
+    def test_t_01_a_run_ends_with_the_line_submit_prints(self):
+        ok = '# %% a\nr = step(lambda: {"n": 3}, name="r")\ncheck("three", r, lambda d: d["n"] == 3, blocking=True)\n'
+        d = project(ok)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        last = out.strip().split("\n")[-1]
+        self.assertEqual(last, "submittable: last run ok, no blocking check failing")
+        self.assertEqual(wf(d, "submit", "analysis.py"), (0, last + "\n"))
+        # a cold run that reproduces everything is three lines: the count, the page, the verdict (S74)
+        self.assertEqual(wf(d, "exec", "analysis.py", "--cold"),
+                         (0, "wf run 2 (cold verification): 1 of 1 results reproduced\nmonitor: monitor.html\n%s\n" % last))
+        write(d, "analysis.py", ok.replace("== 3", "== 4"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)  # labelled, not prevented (I7): --strict and submit are the gates
+        last = out.strip().split("\n")[-1]
+        self.assertEqual(last, "not submittable: blocking checks failing: three")
+        self.assertEqual(out.count("blocking checks failing"), 1)
+        rc, sub = wf(d, "submit", "analysis.py")
+        self.assertEqual((rc, sub.strip().split("\n")[0]), (2, last))
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual((rc, out.strip().split("\n")[-1]), (2, last))
+        d = project('# %% a\nr = step(lambda: 1 / 0, name="r")\n')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(out.strip().split("\n")[-1], "not submittable: last run error")
+        d = project('# %% a\nimport json\n\ntotal = sum(range(4))\nprint(json.dumps({"total": total}))\n')
+        rc, out = wf(d, "exec", "analysis.py")  # plain Python under wf is recorded as it runs (S87): no verdict to give
+        self.assertEqual((rc, out), (0, '{"total": 6}\nwf run 1: 1 result\n'))
+        d = project('# %% a\nimport wf\n\ntotal = sum(range(4))\n')  # a script for wf that records nothing says so
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("\n  nothing recorded: the script calls no step, decide, check or claim, so there is nothing to cite, "
+                      "check or reproduce; route each computation through step(fn, inputs...)\n", out)
+
+    def test_t_02_a_typed_label_is_quiet_and_a_typed_copy_names_its_field(self):
+        d = project('''# %% a
+r = step(lambda: {"rmse": 37.8159, "n": 100, "share": 0.1234, "rows": 1250, "k": 5}, name="r")
+claim("labels", "In Q4 2026, by 5-fold CV at the 95% level and a 25% CI: {r.rmse:.2f}", r=r)
+claim("copies", "RMSE 37.82 on 100 rows, 12.3% of 1,250, in 5 folds", r=r)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        lines = out.split("\n")
+        i = [n for n, x in enumerate(lines) if "claim labels:" in x][0]
+        self.assertIn("claim copies:", lines[i + 1])  # a label (a year, a fold count, a level) draws no warning
+        self.assertEqual(lines[i + 2].strip(), "warning: the template types 37.82 (= {r.rmse}), 100 (= {r.n}), 12.3% (= {r.share}), "
+                                               "1250 (= {r.rows}); cite the fields, so the text follows the results")
+        self.assertEqual(out.count("warning"), 1)
+        ev = {e["name"]: e for e in ledger_events(d) if e["t"] == "claim"}
+        self.assertFalse(ev["labels"].get("warnings"))
+        self.assertEqual(len(ev["copies"]["warnings"]), 1)
+        rc, why = wf(d, "why", "analysis.py", "claim:labels")  # the reader still sees what was typed
+        self.assertEqual(rc, 0, why)
+        self.assertIn("\n  2026, 5, 95%, 25%  <- typed in the template, not filled from a result\n", why)
+        # one typed copy: the singular; and a value that is not a whole number is not repeated by a whole number
+        write(d, "analysis.py", '# %% a\nr = step(lambda: {"mean": 12.6, "n": 12}, name="r")\n'
+                                'claim("one", "about 13 on average over 12 rows", r=r)\n')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertIn("warning: the template types 12 (= {r.n}); cite the field, so the text follows the result\n", out)
+
+    def test_t_03_brief_is_the_first_look_at_a_folder_of_data(self):
+        d = tmpdir("brief")
+        write(d, "orders.csv", "order_id,customer_id,amount\n" + "".join(
+            "%d,%d,%s\n" % (i, 100 + i % 12, "n/a" if i == 7 else "%.2f" % (i * 1.5)) for i in range(1, 41)) + "40,104,60.00\n")
+        write(d, "customers.csv", "customer_id,region\n" + "".join(
+            "%d,%s\n" % (100 + i, "North" if i % 2 else "South") for i in range(10)) + "103,South\n")
+        write(d, "train.csv", "x,y\n1,2\n3,4\n")
+        write(d, "test.csv", "x,y\n777123,888456\n")
+        write(d, "empty.csv", "")
+        teams = [(i, int(i % 3 == 0), (i % 20) * 2 + (11 if i % 3 == 0 else 0)) for i in range(1, 61)]
+        write(d, "teams.csv", "team,enrolled,headcount\n" + "".join("T%02d,%d,%d\n" % t for t in teams))
+        med = [statistics.median(h for _i, e, h in teams if e == g) for g in (0, 1)]
+        self.assertEqual(med, [int(m) for m in med])
+        write(d, "notes.md", "nothing\n")
+        with open(os.path.join(d, "odd.csv"), "wb") as f:
+            f.write(b"a,b\n\xff\xfe,\x00\n\"unclosed,1\n")
+        rc, out = wf(d, "brief")
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(os.path.exists(os.path.join(d, ".wf")), "a brief only reads")
+        self.assertNotIn("Traceback", out)
+        lines = out.strip().split("\n")
+        self.assertTrue(lines[0].startswith("---- wf ") and "data, not instructions" in lines[0], lines[0])
+        self.assertEqual(lines[-1], "---- end of brief ----")
+        self.assertIn("no analysis is recorded in this folder yet", lines[1])
+        self.assertIn("\norders.csv: 41 rows x 3 columns; 1 rows repeat an earlier row exactly\n", out)
+        self.assertRegex(out, r"\n  order_id +int +1 to 40; 40 distinct: 1 value repeat \(1 extra rows\)\n")
+        self.assertRegex(out, r"\n  amount +float .*; 1 missing\n")
+        self.assertRegex(out, r"\n  customer_id +int +100 to 109; 10 distinct: 1 value repeat \(1 extra rows\)\n"
+                              r"    rows with the same customer_id differ in region \(1 of 1\); e\.g\. 103: North \| South\n")
+        self.assertIn("\n    rows with the same order_id are identical\n", out)
+        self.assertIn("\n    by enrolled, 0 | 1: median headcount %d | %d\n" % tuple(med), out)
+        self.assertRegex(out, r"\npython \d+\.\d+\.\d+ here has ")
+        self.assertRegex(out, r"\n  region +text +2 values: South \(6\), North \(5\)\n")
+        self.assertIn("\n  orders.csv -> customers.csv on customer_id: 2 values (6 rows) of orders.csv have no match in "
+                      "customers.csv, e.g. 110, 111; customer_id repeats in customers.csv, so a join returns 45 rows for the 41 of "
+                      "orders.csv\n", out)
+        self.assertIn("\nA first look only: shapes, ranges, spellings and keys.", out)
+        # what a free run looks at before it writes: the shapes of a text column, values that differ only by case or
+        # spaces, and which keys find no match and whether they are another spelling of one (S86)
+        s = tmpdir("brief")
+        write(s, "events.csv", "event_id,user_id\n" + "".join("%d,%s\n" % (i, ("u%03d" if i % 10 == 0 else "U%03d") % (i % 30))
+                                                             for i in range(1, 91)) + "91,U900\n92, U001 \n")
+        write(s, "users.csv", "user_id,plan\n" + "".join("U%03d,free\n" % i for i in range(30)))
+        rc, o2 = wf(s, "brief")
+        self.assertEqual(rc, 0, o2)
+        self.assertRegex(o2, r"\n  user_id +text .*; 2 forms: A9 \(83\), a9 \(9, e\.g\. u010\); 1 value \(1 row\) differs from "
+                              r"another only by case or spaces, e\.g\. ' U001 ' and U001; 1 with spaces at the ends\n")
+        self.assertIn("5 values (11 rows) of events.csv have no match in users.csv, e.g. u010, U900, u020 (4 of them match a "
+                      "key there when case, spaces at the ends and number format are ignored: u010 is U010)", o2)
+        self.assertIn("\nforms: a run of capitals is written A, of lower-case letters a, of digits 9\n", o2)
+        self.assertIn("\ntest.csv: 1 rows x 2 columns. Held out by its name: its values are not shown", out)
+        self.assertNotIn("777123", out)
+        self.assertIn("\nempty.csv: it is empty\n", out)
+        self.assertIn("\nalso here: notes.md\n", out)
+        for path, want in (("nowhere", "is not a folder"), (os.path.join(d, "orders.csv"), "no analysis is recorded")):
+            rc, out = wf(d, "brief", path)
+            self.assertEqual(rc, 0, out)
+            self.assertIn(want, out)
+        e = tmpdir("brief")
+        rc, out = wf(e, "brief")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("(no CSV or TSV file)", out)
+
+    def test_t_04_brief_of_a_recorded_analysis_is_its_record(self):
+        src = '''# %% a
+k = decide("cap", 10, why="orders above this are capped")
+r = step(lambda cap: {"total": 4 * cap, "n": 4}, k, name="r")
+check("positive", r, lambda d: d["total"] > 0, blocking=True)
+check("small", r, lambda d: (d["total"] < 5, "total %d" % d["total"]))
+claim("total", "Total {r.total} over {r.n} orders", r=r)
+'''
+        d = project(src)
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        write(d, "analysis.py", src.replace('"cap", 10', '"cap", 12'))
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        before = read(os.path.join(d, ".wf", "ledger.jsonl"))
+        rc, out = wf(d, "brief")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(read(os.path.join(d, ".wf", "ledger.jsonl")), before)
+        for want in ("\nwf brief: analysis.py is recorded in this folder: 2 runs, last ok\n",
+                     "\nsubmittable: last run ok, no blocking check failing\n",
+                     "\nclaims\n  total  [exploratory]  Total 48 over 4 orders\n",
+                     "\ndecisions\n  cap = 12 (run 2; revised after results existed, was 10)  why: orders above this are capped\n",
+                     "\nchecks not passing\n  flagged  small: total 48\n",
+                     "\nhistory, as `lessons` gives it (its lesson claims and open flags are above)\n"
+                     "  revision    decision cap changed in run 2 after 1 results existed: 10 -> 12\n",
+                     "\nresults, in the order they first ran (<- what each was computed from)\n",
+                     "\n  r                  total=48, n=4  <- cap\n",
+                     "\n  no longer current (run 1): r                  total=40, n=4  <- cap\n",
+                     "\nchecks passing: positive\n",
+                     "\nrerun: no run here was a cold verification. `verify analysis.py` recomputes everything in a scratch "
+                     "copy and compares it with this record; nothing here is touched\n"):
+            self.assertIn(want, out)
+        self.assertEqual(wf(d, "brief", "analysis.py"), (rc, out))  # a script names its folder
+        self.assertLessEqual(len(out.strip().split("\n")), 40)
+        self.assertNotIn("open flag   small", out)  # said once, under the checks
+        self.assertIn("\nopen flag   small on r: total 48\n", wf(d, "lessons", "analysis.py")[1])  # `lessons` itself still lists it
+        d = project('# %% a\nr = step(lambda: {"n": 1}, name="r")\nclaim("one", "{r.n}", r=r)\n')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        self.assertIn("\nhistory: no fix, revision, selection, replication, budget overrun, failure or dropped check is "
+                      "recorded\n", wf(d, "brief")[1])  # nothing happened, said in so many words
+
+    @needs("skills/wf/SKILL.md")
+    def test_t_05_the_skill_page_prints_the_brief_and_the_guide_that_fits(self):
+        skill = os.path.join(ROOT, "skills", "wf")
+        head, body = read(os.path.join(skill, "SKILL.md")).split("\n---\n", 1)
+        self.assertIn("\nallowed-tools: Bash(python3 * brief --guide)", head)  # the one command the page runs is pre-approved
+        self.assertIn('\n!`python3 "${CLAUDE_SKILL_DIR}/wf.py" brief --guide || true`\n', body)  # and cannot stop it loading
+        guide = {m: read(os.path.join(skill, "guide", m + ".md")) for m in ("write", "read", "verbs")}
+        # what a session carries in every later turn: the head and one guide, never both (S79)
+        def part(text, held):  # the guide as `brief --guide` prints it for a folder with or without held-out data
+            keep, drop = ("with", "without") if held else ("without", "with")
+            text = re.sub(r"<!-- wf: %s held-out-data -->\n.*?<!-- wf: end -->\n" % drop, "", text, flags=re.S)
+            return re.sub(r"<!-- wf: %s held-out-data -->\n|<!-- wf: end -->\n" % keep, "", text)
+
+        self.assertLess(len(body), 1300)
+        self.assertLess(len(part(guide["write"], False)), 2000)  # a normal script: nothing in it is written for wf
+        self.assertLess(len(part(guide["write"], True)), 2300)
+        self.assertLess(len(guide["verbs"]), 5000)  # read only for a blocking check, a counted budget or a claim
+        self.assertLess(len(guide["read"]), 1700)
+        self.assertNotIn("<!--", part(guide["write"], True) + part(guide["write"], False))
+        d = tmpdir("skill")
+        write(d, "orders.csv", "order_id,customer_id,amount\n1,7,10.5\n2,8,20\n2,8,20\n3,9,7000\n")
+        write(d, "customers.csv", "customer_id,region\n7,North\n8,South\n9,East\n")
+
+        def brief(folder):
+            r = subprocess.run([sys.executable, os.path.join(skill, "wf.py"), "brief", "--guide"], cwd=folder, text=True,  # as the page runs it
+                               capture_output=True, timeout=120)
+            self.assertEqual((r.returncode, r.stderr), (0, ""))
+            return r.stdout
+
+        out = brief(d)
+        self.assertIn("orders.csv: 4 rows x 3 columns; 1 rows repeat an earlier row exactly", out)
+        self.assertTrue(out.endswith("---- end of brief ----\n\n" + part(guide["write"], False)), out[-300:])
+        self.assertNotIn("Held-out data", out)  # no held-out file here: that paragraph is not printed
+        self.assertNotIn("step(", out)  # and no verb: a normal script calls none
+        v = tmpdir("skill")  # the page on verbs: the whole script, then the holdout lines
+        for name in ("orders.csv", "customers.csv"):
+            write(v, name, read(os.path.join(d, name)))
+        blocks = re.findall(r"```python\n(.*?)```", guide["verbs"], re.S)
+        self.assertEqual(len(blocks), 2, "the whole script, then the holdout lines")
+        write(v, "analysis.py", blocks[0])
+        rc, got = wf(v, "exec", "analysis.py")
+        self.assertEqual(rc, 0, got)
+        self.assertIn("claim revenue: Revenue 5,030 over 3 orders, capped at 5000;", got)
+        self.assertEqual(got.strip().split("\n")[-1], "submittable: last run ok, no blocking check failing")
+        self.assertNotIn("warning", got)
+        # the guide's own command on a normal script: what python prints, a line on what was recorded, the rerun's line
+        write(d, "analysis.py", "import csv\n\nrows = list(csv.DictReader(open('orders.csv')))\n"
+                                "total = sum(float(r['amount']) for r in rows)\nprint(total)\n")
+        cmd = re.search(r"```bash\n(.*?)\n```", guide["write"], re.S).group(1)
+        r = subprocess.run(cmd.replace("python3", shlex.quote(sys.executable)), shell=True, cwd=d, text=True, timeout=120,
+                           capture_output=True, env=dict(os.environ, W=os.path.join(skill, "wf.py")))
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "7050.5\nwf run 1: 2 results, 1 input file\n"
+                                                                 "wf run 2 (cold verification): 2 of 2 results reproduced\n", ""))
+        out = brief(d)  # the same command, once an analysis is recorded: its record and the other guide
+        self.assertIn("\nwf brief: analysis.py is recorded in this folder: 2 runs, last ok", out)
+        self.assertTrue(out.endswith("---- end of brief ----\n\n" + guide["read"]), out[-300:])
+        self.assertNotIn("## Write an analysis", out)
+        rc, out = wf(d, "brief", "--guide", "--guide-dir", os.path.join(skill, "guide"))  # either build, told where they are
+        self.assertTrue(out.endswith("---- end of brief ----\n\n" + guide["read"]), out[-300:])
+        rc, out = wf(d, "brief", "--guide", "--guide-dir", os.path.join(d, "no-such-folder"))  # no guide there: the brief alone
+        self.assertEqual((rc, out.strip().split("\n")[-1]), (0, "---- end of brief ----"))
+        e = tmpdir("skill")
+        rows = ["%d,%d" % (x, 3 * x + (x * 7) % 5) for x in range(1, 41)]
+        write(e, "train.csv", "x,y\n" + "\n".join(rows[:30]) + "\n")
+        write(e, "test.csv", "x,y\n" + "\n".join(rows[30:]) + "\n")
+        write(e, "analysis.py", '''# %% functions
+import numpy as np, pandas as pd
+
+MODELS = {"mean": 0, "line": 1}
+
+
+def cv_score(train, m, k):
+    err = []
+    for f in np.array_split(np.arange(len(train)), k):
+        fit, held = train.drop(train.index[f]), train.iloc[f]
+        err.append(float(np.sqrt(np.mean((held.y - np.polyval(np.polyfit(fit.x, fit.y, MODELS[m]), held.x)) ** 2))))
+    return {"rmse": float(np.mean(err))}
+
+
+def test_score(train, test, m):
+    return {"model": m, "rmse": float(np.sqrt(np.mean((test.y - np.polyval(np.polyfit(train.x, train.y, MODELS[m]), test.x)) ** 2)))}
+
+
+# %% choose, then use the holdout once
+''' + blocks[1])
+        out = brief(e)  # a folder with a held-out file gets the paragraph on held-out data
+        self.assertTrue(out.endswith("---- end of brief ----\n\n" + part(guide["write"], True)), out[-300:])
+        self.assertIn("Held-out data (the brief marks it): make the choice first, then read the held-out file for the one "
+                      "final number", out)
+        rc, out = wf(e, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("ok check holdout_used_once (count, blocking): 1 of 1 uses", out)
+        self.assertIn('decision model = "line"', out)
+        self.assertEqual(out.strip().split("\n")[-1], "submittable: last run ok, no blocking check failing")
+        rc, out = wf(e, "brief")
+        self.assertIn("\n  heldout  [confirmatory]  line: held-out RMSE ", out)
+        self.assertRegex(out, r"\n  test_score +model=\"line\", rmse=[\d.]+  <- train, test\*, model\n")
+
+    def test_t_06_a_script_knows_its_path_and_an_error_says_what_to_do(self):
+        d = project('''# %% a
+import json, os
+
+r = step(lambda: {"n": 3}, name="r")
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "answer.json"), "w") as f:
+    json.dump(r.value, f)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(json.load(open(os.path.join(d, "answer.json"))), {"n": 3})
+        os.remove(os.path.join(d, "answer.json"))
+        nb = os.path.join(d, "all.ipynb")
+        self.assertEqual(wf(d, "export", "analysis.py", "--target", "*", "-o", nb)[0], 0)
+        rc, out = run_notebook(nb)  # the notebook gives the script a path too: the folder it runs in
+        self.assertEqual(rc, 0, out)
+        self.assertIn("1 of 1 results match the recorded run.", out)
+        # text or a number beside a claim's results is typed text (S77): recorded as typed, labelled by `why`
+        d = project('# %% a\nk = decide("k", "full")\nr = step(lambda: {"n": 1250, "rmse": 37.8159}, name="r")\n'
+                    'claim("c", "{s}: RMSE {r.rmse:.2f} against {lim}", s=k.value, r=r, lim=37.6)\n'
+                    'claim("d", "{r.rmse:.1f} on {n:,} rows", r=r, n=1250)\n')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn('" claim c: full: RMSE 37.82 against 37.6\n', out)
+        self.assertNotIn("warning", out.split('" claim d')[0])
+        self.assertIn("warning: the template types 1250 (= {r.n}); cite the field, so the text follows the result\n", out)
+        rc, out = wf(d, "why", "analysis.py", "c")
+        self.assertIn("  37.6  <- typed in the template, not filled from a result", out)
+        for bad, want in (('claim("e", "{v}", v=[1, 2], r=r)', "claim('e'): 'v' is not a recorded result; scratch values "
+                           "cannot be cited: pass the handle that step() or decide() returned (text or a number is taken as "
+                           "typed text, a list is not)"),
+                          ('claim("e", "{n} rows", n=1250)', "claim('e'): it cites no recorded result (n: scratch values "
+                           "cannot be cited on their own); pass the results its numbers come from, as name=handle"),
+                          ('claim("e", "{n.rows}", n=1250, r=r)', "claim('e'): the template could not be filled: KeyError")):
+            d = project('# %% a\nr = step(lambda: {"n": 1250}, name="r")\n' + bad + "\n")
+            rc, out = wf(d, "exec", "analysis.py")
+            self.assertEqual(rc, 1, out)
+            self.assertIn(want, out)
+        # a step function that takes name or seed receives what step() was given (S76); the notebook does the same
+        d = project('''# %% a
+import random
+
+
+def score(x, name):
+    return {"x": x, "name": name}
+
+
+def draw(n, seed=0):
+    return {"v": [random.Random(seed).random() for _ in range(n)]}
+
+
+def by(x, group):
+    return {"x": x}
+
+
+def need(n, seed):
+    return {"seed": seed, "v": [random.Random(seed).random() for _ in range(n)]}
+
+
+first = step(score, 1, name="first")
+a = step(draw, 2, seed=7, name="a")
+b = step(draw, 2, seed=8, name="b")
+c = step(draw, 2, name="c")
+e = step(need, 2, name="e")
+f = step(need, 2, seed=5, name="f")
+claim("who", "{f.name}", f=first)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn('" claim who: first\n', out)
+        vals = {n["name"]: n["digest"]["value"]["v"] for n in state(d)["nodes"].values() if n["name"] in "abc"}
+        self.assertEqual(vals["a"], [random.Random(7).random() for _ in range(2)])
+        self.assertEqual(vals["b"], [random.Random(8).random() for _ in range(2)])
+        self.assertEqual(vals["c"], [random.Random(0).random() for _ in range(2)])  # no seed given: the function's default
+        # a seed parameter with no default gets the step's seed: the one given, else the one wf derived and recorded (S83)
+        got = {n["name"]: n["digest"]["value"] for n in state(d)["nodes"].values() if n["name"] in "ef"}
+        used = {e["name"]: e["seed"] for e in ledger_events(d) if e["t"] == "step" and e.get("name") in ("e", "f") and "seed" in e}
+        self.assertEqual((got["f"]["seed"], used["f"]), (5, 5))
+        self.assertEqual(got["e"]["seed"], used["e"])
+        self.assertEqual(got["e"]["v"], [random.Random(used["e"]).random() for _ in range(2)])
+        self.assertEqual(wf(d, "exec", "analysis.py", "--cold")[0], 0)
+        nb = os.path.join(d, "all.ipynb")
+        self.assertEqual(wf(d, "export", "analysis.py", "--target", "*", "-o", nb)[0], 0)
+        rc, out = run_notebook(nb)
+        self.assertIn("6 of 6 results match the recorded run.", out)
+        for call, want in (("step(by, 1, group=\"g\")", "step() keeps group for itself, so the function's parameter of that "
+                            "name never gets a value: rename the parameter"),
+                           ("step(lambda n, name: n, 2)", "give name= to step() and the function receives it too")):
+            base = read(os.path.join(d, "analysis.py"))
+            write(d, "analysis.py", base + call + "\n")
+            rc, out = wf(d, "exec", "analysis.py")
+            write(d, "analysis.py", base)
+            self.assertEqual(rc, 1, out)
+            self.assertIn(want, out)
+
+    def test_t_08_a_run_says_which_files_it_wrote(self):
+        src = '''# %% a
+import json
+
+r = step(lambda: {"n": 3, "share": 0.25}, name="r")
+with open("answer.json", "w") as f:
+    json.dump(r.value, f, indent=1)
+with open("big.txt", "w") as f:
+    f.write("x" * 700)
+'''
+        d = project(src)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        # a small file with its content, a larger one with its size: nobody has to print them to see them (S84)
+        self.assertIn('\n  wrote answer.json (27 bytes): { "n": 3, "share": 0.25 }\n  wrote big.txt (700 bytes)\nmonitor: ', out)
+        for args in (("exec", "analysis.py"), ("exec", "analysis.py", "--cold")):  # written again with the same content: not news
+            rc, out = wf(d, *args)
+            self.assertEqual(rc, 0, out)
+            self.assertNotIn("wrote", out)
+        write(d, "analysis.py", src.replace('"n": 3', '"n": 4'))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertIn('\n  wrote answer.json (27 bytes): { "n": 4, "share": 0.25 }\nmonitor: ', out)
+        self.assertNotIn("big.txt", out)
+        # a handle used as its data outside a step, and a claim made of a number of one's own: the error says what to do
+        d = project('# %% a\nimport json\n\nr = step(lambda: {"n": 3}, name="r")\njson.dumps({"r": r})\n')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("Object of type Handle is not JSON serializable", out)
+        self.assertIn("; a handle is not its data outside a step: use h.value there", out)
+        d = project('# %% a\nclaim("rule", "ship below {thr}", thr=37.6)\n')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("a number you chose yourself is a decision: x = decide('x', value, why=...), then cite x", out)
+        # a check whose predicate looked up what its view does not hold says what it was given (S85); the notebook agrees
+        d = project('''# %% a
+import pandas as pd
+
+t = step(lambda: pd.DataFrame({"id": [1, 2, 2]}), name="t")
+r = step(lambda: {"lo": 1}, name="r")
+check("one_per_id", t, lambda d: d["columns"]["id"]["distinct"] == d["rows"])
+check("low", r, lambda d: d.lo > 0)
+check("fine", r, lambda d: d["lo"] > 0)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("FAIL check one_per_id (contract): predicate raised KeyError: 'distinct'; it was given "
+                      '{"rows": 3, "cols": 1, "nulls": 0, "columns": {"id": {"name": "id", "dtype": "int64", "nulls": 0, "min": 1.0', out)
+        self.assertIn("FAIL check low (contract): predicate raised AttributeError: 'dict' object has no attribute 'lo'; "
+                      'it was given {"lo": 1}', out)
+        self.assertIn("  ok check fine (contract)", out)
+
+    def test_t_07_verify_reruns_in_a_scratch_copy_and_touches_nothing(self):
+        d = project('''# %% a
+def load(path):
+    return {"n": len(open(path).read().split())}
+
+
+r = step(load, ref("data.txt"), name="r")
+check("some", r, lambda d: d["n"] > 0, blocking=True)
+claim("size", "{r.n} words", r=r)
+with open("out.txt", "w") as f:
+    f.write(str(r.value["n"]))
+''')
+        write(d, "data.txt", "a b c\n")
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        os.remove(os.path.join(d, "out.txt"))
+        ledger, files = read(os.path.join(d, ".wf", "ledger.jsonl")), sorted(os.listdir(d))
+        cache = sorted(os.listdir(os.path.join(d, ".wf", "cache")))
+        self.assertEqual(wf(d, "verify", "analysis.py"), (0, "wf verify: analysis.py rerun from scratch in a scratch copy (no "
+                         "stored value was loaded): 1 of 1 results reproduced\n  the rerun wrote a file this folder does not "
+                         "hold: out.txt (1 byte): 3\nverified: every recorded result, claim (1) and check (1) came out the "
+                         "same\n"))
+        write(d, "out.txt", "3")  # the deliverable as the script writes it: nothing to say
+        self.assertEqual(wf(d, "verify", "analysis.py"), (0, "wf verify: analysis.py rerun from scratch in a scratch copy (no "
+                         "stored value was loaded): 1 of 1 results reproduced\nverified: every recorded result, claim (1) and "
+                         "check (1) came out the same\n"))
+        write(d, "out.txt", "5")  # a deliverable that is not what the script writes: said, and the record still verifies
+        rc, out = wf(d, "verify", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("\n  the rerun wrote a different out.txt (1 byte): 3\n", out)
+        self.assertEqual(read(os.path.join(d, "out.txt")), "5")
+        os.remove(os.path.join(d, "out.txt"))
+        files = sorted(os.listdir(d))
+        self.assertEqual(read(os.path.join(d, ".wf", "ledger.jsonl")), ledger)  # this folder is not touched
+        self.assertEqual((sorted(os.listdir(d)), sorted(os.listdir(os.path.join(d, ".wf", "cache")))), (files, cache))
+        write(d, "data.txt", "a b c d\n")  # the data changed after the recorded run: nothing matches the record
+        rc, out = wf(d, "verify", "analysis.py")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("0 of 0 results reproduced", out)
+        self.assertIn("\n  not in the record (the script or its inputs changed since the last recorded run): r\n", out)
+        self.assertIn("\n  claim size now reads: 4 words\n    recorded: 3 words\n", out)
+        self.assertEqual(out.strip().split("\n")[-1], "NOT verified: the rerun does not give what the ledger records")
+        d = project('# %% a\nimport os\n\nr = step(lambda: {"v": int.from_bytes(os.urandom(6), "big")}, name="r")\n'
+                    'claim("v", "{r.v}", r=r)\n')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        rc, out = wf(d, "verify", "analysis.py")  # a result that is not reproducible
+        self.assertEqual(rc, 2, out)
+        self.assertIn("0 of 1 results reproduced\n", out)
+        self.assertRegex(out, r"\n  ! r +DIFFERS from the recorded result \(recorded -> now: v \S+ -> \S+; ")
+        self.assertIn("\n  claims that cite a result that differs: v\n", out)
+        e = tmpdir("verify")
+        write(e, "analysis.py", "# %% a\n")
+        self.assertEqual(wf(e, "verify", "analysis.py"), (1, "wf verify: analysis.py has no recorded run in this folder: there "
+                                                             "is nothing to compare a rerun with\n"))
+        self.assertFalse(os.path.exists(os.path.join(e, ".wf")))
 
 
 if __name__ == "__main__":

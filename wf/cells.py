@@ -39,6 +39,36 @@ def script_cells(text):
         raise WfError("wf: the script does not parse: %s" % tty("%s: %s" % (type(ex).__name__, ex), 160))
 
 
+def script_is_plain(text):
+    """True when the script records nothing through wf: it calls no verb by a name it did not bind itself, and it
+    does not import wf. Such a script is plain Python, and wf observes it instead of asking it to change (contracts
+    section 20). A text that does not parse raises SyntaxError."""
+    tree = ast.parse(text)
+    own = set()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            own.add(n.name)
+        elif isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+            own.add(n.id)
+        elif isinstance(n, ast.arg):
+            own.add(n.arg)
+        elif isinstance(n, ast.ImportFrom):
+            if (n.module or "").split(".")[0] == "wf":
+                return False
+            own |= {a.asname or a.name for a in n.names}
+        elif isinstance(n, ast.Import):
+            if any(a.name.split(".")[0] == "wf" for a in n.names):
+                return False
+            own |= {(a.asname or a.name).split(".")[0] for a in n.names}
+    return not any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in VERBS and n.func.id not in own
+                   for n in ast.walk(tree))
+
+
+def plain_cells(text):
+    """A plain script as the one cell an observed run records: the whole file, whatever `# %%` lines it has."""
+    return analyze_cells([{"title": "", "src": text, "i": 0, "sha": _sha(text)[:32]}])
+
+
 def split_cells(text):
     out, title, cur = [], "", []
 

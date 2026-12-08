@@ -1,0 +1,42 @@
+{
+ "answer": {
+  "users": {
+   "control": 1939,
+   "treatment": 1941
+  },
+  "conversion_rate": {
+   "control": 0.0686,
+   "treatment": 0.0989
+  },
+  "revenue_per_user": {
+   "control": 4.53,
+   "treatment": 5.71
+  },
+  "lift_pp": 3.03,
+  "ci95_pp": [
+   1.29,
+   4.77
+  ]
+ },
+ "missed": {
+  "duplicate_sessions": {
+   "users": {
+    "control": 1939,
+    "treatment": 1941
+   },
+   "conversion_rate": {
+    "control": 0.0686,
+    "treatment": 0.0989
+   },
+   "revenue_per_user": {
+    "control": 4.59,
+    "treatment": 5.79
+   },
+   "lift_pp": 3.03,
+   "ci95_pp": [
+    1.29,
+    4.77
+   ]
+  }
+ }
+}

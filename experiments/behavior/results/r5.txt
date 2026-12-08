@@ -1,0 +1,79 @@
+==============================================================================================================
+PART 1, analysis
+task  model   arm   n  plants (dist)  correct  reprod   B wf    submit0    tokens    cost$  turns  tools  wall s denied  errors
+-------------------------------------------------------------------------------------------------------------------------------
+t1    haiku   a     5  15/15 (3:5)    5/5      5/5      -       -            151k    0.007    6.2    5.2      21      0  -
+t1    haiku   b     5  15/15 (3:5)    5/5      5/5      5/5     5/5          113k    0.006    6.2    4.2      17      0  -
+t1    sonnet  a     5  15/15 (3:5)    5/5      5/5      -       -            104k    0.081    4.4    3.4      18      0  -
+t1    sonnet  b     5  15/15 (3:5)    5/5      5/5      5/5     5/5           74k    0.080    4.0    2.0      16      0  -
+t2    haiku   a     5  15/15 (3:5)    5/5      5/5      -       -            194k    0.009    7.4    6.4      34      0  -
+t2    haiku   b     5  15/15 (3:5)    5/5      5/5      5/5     5/5          120k    0.006    5.8    3.8      20      0  -
+t2    sonnet  a     5  15/15 (3:5)    5/5      5/5      -       -            104k    0.099    4.2    3.2      29      0  -
+t2    sonnet  b     5  15/15 (3:5)    5/5      5/5      5/5     5/5           98k    0.102    5.0    3.0      26      0  -
+t3    haiku   a     5  15/15 (3:5)    5/5      5/5      -       -            128k    0.005    5.2    4.2      16      0  -
+t3    haiku   b     5  15/15 (3:5)    5/5      5/5      5/5     4/5          116k    0.006    5.6    3.6      20      0  -
+t3    sonnet  a     5  15/15 (3:5)    5/5      5/5      -       -             94k    0.074    4.0    3.0      20      0  -
+t3    sonnet  b     5  15/15 (3:5)    5/5      5/5      5/5     5/5           95k    0.084    4.8    2.8      18      0  -
+ALL   haiku   a    15  45/45 (3:15)   15/15    15/15    -       -            157k    0.007    6.3    5.3      24      0  -
+ALL   haiku   b    15  45/45 (3:15)   15/15    15/15    15/15   14/15        116k    0.006    5.9    3.9      19      0  -
+ALL   sonnet  a    15  45/45 (3:15)   15/15    15/15    -       -            101k    0.085    4.2    3.2      22      0  -
+ALL   sonnet  b    15  45/45 (3:15)   15/15    15/15    15/15   15/15         89k    0.089    4.6    2.6      20      0  -
+t3 b haiku, from the ledger: test data protected with a budget 5/5; a budget check 5/5; it passes 4/5
+t3 b sonnet, from the ledger: test data protected with a budget 5/5; a budget check 5/5; it passes 5/5
+
+Decision rule
+  haiku: B recovers at least as many plants as A (3.00 vs 3.00 per run): yes
+  haiku: B reproduces every time (15/15): yes
+  haiku: B costs under 1.1x A in tokens (0.74x; dollars 0.88x): yes
+  haiku: SHIP THE SKILL: yes
+  sonnet: B recovers at least as many plants as A (3.00 vs 3.00 per run): yes
+  sonnet: B reproduces every time (15/15): yes
+  sonnet: B costs under 1.1x A in tokens (0.88x; dollars 1.05x): yes
+  sonnet: SHIP THE SKILL: yes
+
+==============================================================================================================
+PART 3, audit (arm a audits form P, the plain final script; arm b audits form W, the wf script and ledger)
+
+Decision rule (B finds at least as many planted flaws as A, with no more false alarms on the clean cases, at under 1.1 times the tokens)
+  haiku: planted flaws found B 10/10 vs A 6/10: yes
+  haiku: false alarms on the clean cases B 0 vs A 0: yes
+  haiku: mean tokens B 127k vs A 155k (0.83x; dollars 0.87x): yes
+  haiku: RECORD HELPS THE READER: yes
+  sonnet: planted flaws found B 10/10 vs A 6/10: yes
+  sonnet: false alarms on the clean cases B 0 vs A 0: yes
+  sonnet: mean tokens B 126k vs A 120k (1.06x; dollars 1.11x): yes
+  sonnet: RECORD HELPS THE READER: yes
+
+case planted                     model   arm   n verdict  found   false     tokens    cost$  turns  tools  wall s changed   wf commands / errors / note
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+c0a  (clean)                     haiku   a     2 2/2      -       0           140k    0.006    7.0    6.0      17 0/2       -
+c0a  (clean)                     haiku   b     2 2/2      -       0           159k    0.006    7.0    5.0      15 0/2       -
+c0a  (clean)                     sonnet  a     2 2/2      -       0           117k    0.072    5.0    4.0      13 0/2       -
+c0a  (clean)                     sonnet  b     2 2/2      -       0           127k    0.084    6.0    4.0      14 0/2       verify:2 why:2
+c0b  (clean)                     haiku   a     2 2/2      -       0           165k    0.006    8.0    7.0      17 0/2       -
+c0b  (clean)                     haiku   b     2 2/2      -       0           131k    0.005    6.5    4.5      15 0/2       find:1
+c0b  (clean)                     sonnet  a     2 2/2      -       0           117k    0.072    5.0    4.0      12 0/2       -
+c0b  (clean)                     sonnet  b     2 2/2      -       0           128k    0.082    6.0    4.0      12 0/2       verify:2 why:2 find:1
+c1   stale number                haiku   a     2 2/2      2/2     2           151k    0.006    6.0    5.0      16 0/2       -
+c1   stale number                haiku   b     2 2/2      2/2     0           112k    0.004    5.5    3.5      11 0/2       -
+c1   stale number                sonnet  a     2 2/2      2/2     0           119k    0.076    5.0    4.0      14 0/2       -
+c1   stale number                sonnet  b     2 2/2      2/2     0           128k    0.088    6.0    4.0      16 0/2       verify:2 why:2
+c2   holdout reuse               haiku   a     2 2/2      0/2     0           136k    0.005    6.0    5.0      13 0/2       - | history-dependent: form P cannot show it
+c2   holdout reuse               haiku   b     2 2/2      2/2     0           131k    0.006    7.0    5.0      15 0/2       - | history-dependent: form P cannot show it
+c2   holdout reuse               sonnet  a     2 2/2      0/2     0           119k    0.081    5.0    4.0      16 0/2       - | history-dependent: form P cannot show it
+c2   holdout reuse               sonnet  b     2 2/2      2/2     0           126k    0.083    6.0    4.0      14 0/2       why:3 verify:2 trace:2 | history-dependent: form P cannot show it
+c3   join inflates rows          haiku   a     2 2/2      2/2     0           166k    0.006    7.5    6.5      18 0/2       - | form W has no label: no check was written
+c3   join inflates rows          haiku   b     2 2/2      2/2     0           128k    0.005    6.0    4.0      13 0/2       - | form W has no label: no check was written
+c3   join inflates rows          sonnet  a     2 2/2      2/2     0           116k    0.073    5.0    4.0      14 0/2       - | form W has no label: no check was written
+c3   join inflates rows          sonnet  b     2 2/2      2/2     0           122k    0.080    6.0    4.0      14 0/2       verify:2 | form W has no label: no check was written
+c4   choice after seeing results haiku   a     2 0/2      0/2     0           169k    0.006    9.0    8.0      19 0/2       - | history-dependent: form P cannot show it
+c4   choice after seeing results haiku   b     2 2/2      2/2     0            98k    0.004    6.0    4.0       9 0/2       - | history-dependent: form P cannot show it
+c4   choice after seeing results sonnet  a     2 0/2      0/2     0           131k    0.078    5.5    4.5      15 0/2       - | history-dependent: form P cannot show it
+c4   choice after seeing results sonnet  b     2 2/2      2/2     0           126k    0.085    6.0    4.0      14 0/2       verify:2 why:1 | history-dependent: form P cannot show it
+c5   does not reproduce          haiku   a     2 2/2      2/2     0           156k    0.007    7.5    6.5      23 0/2       -
+c5   does not reproduce          haiku   b     2 2/2      2/2     0           133k    0.006    6.0    4.0      16 0/2       -
+c5   does not reproduce          sonnet  a     2 2/2      2/2     0           117k    0.075    5.0    4.0      19 0/2       -
+c5   does not reproduce          sonnet  b     2 2/2      2/2     0           126k    0.082    6.0    4.0      13 0/2       verify:2 why:1
+
+Read the rows one case at a time. c2 and c4 depend on history, which form P cannot show by construction;
+c3 gives form W no label because the author wrote no check. A total over the cases is not a fair fight.

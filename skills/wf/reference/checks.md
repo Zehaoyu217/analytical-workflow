@@ -21,7 +21,7 @@ A check blocks only while all three hold: it was written with `blocking=True`, i
 
 | Preset | Passes when | Detail on failure |
 |---|---|---|
-| `check(name, on, pred, *, blocking=False, kind="contract", note="")` | `pred(*[h.d for h in on])` is true, or returns `(True, detail)` | Your `detail`, or the exception the predicate raised |
+| `check(name, on, pred, *, blocking=False, kind="contract", note="")` | `pred(*[h.d for h in on])` is true, or returns `(True, detail)` | Your `detail`, or the exception the predicate raised; when it was a failed lookup (a key, an attribute), followed by `; it was given {...}`, the view the predicate got |
 | `check_rows(name, child, parent, *, blocking=False)` | `child` (the joined result) has as many rows as `parent` (the table whose row count the join must keep): it did not fan out or drop rows | `6,211 rows out, 5,760 rows in` |
 | `check_budget(name, protected, *, blocking=False)` | Distinct steps that took the protected result, plus peeks at it, are within its `budget` | `2 of 1 uses, 1 peeks` |
 | `check_lineage(name, target, must_not=(), must=(), *, blocking=False)` | `target` descends from none of `must_not` and from every `must`. `must` takes handles or function names: a function name is satisfied when a step that ran that function is upstream | `descends from holdout`; `missing upstream: dedupe_vendor_map` |

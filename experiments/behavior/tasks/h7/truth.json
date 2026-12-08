@@ -1,0 +1,112 @@
+{
+ "answer": {
+  "products": [
+   {
+    "product": "auto",
+    "loans": 1960,
+    "balance": 38789233.72,
+    "interest": 2752002.43,
+    "avg_rate": 0.0709
+   },
+   {
+    "product": "home",
+    "loans": 1149,
+    "balance": 229545019.58,
+    "interest": 11989856.94,
+    "avg_rate": 0.0522
+   },
+   {
+    "product": "personal",
+    "loans": 2091,
+    "balance": 15272701.34,
+    "interest": 1955801.43,
+    "avg_rate": 0.1281
+   }
+  ],
+  "regions": [
+   {
+    "region": "Coastal",
+    "loans": 1746,
+    "balance": 99996661.93,
+    "interest": 5845178.99,
+    "avg_rate": 0.0585
+   },
+   {
+    "region": "Inland",
+    "loans": 1962,
+    "balance": 103326671.36,
+    "interest": 6114223.46,
+    "avg_rate": 0.0592
+   },
+   {
+    "region": "Metro",
+    "loans": 1492,
+    "balance": 80283621.35,
+    "interest": 4738258.37,
+    "avg_rate": 0.059
+   }
+  ],
+  "book": {
+   "loans": 5200,
+   "balance": 283606954.64,
+   "interest": 16697660.81,
+   "avg_rate": 0.0589
+  }
+ },
+ "missed": {
+  "h7_flaw": {
+   "products": [
+    {
+     "product": "auto",
+     "loans": 1960,
+     "balance": 38789233.72,
+     "interest": 3950158.84,
+     "avg_rate": 0.1018
+    },
+    {
+     "product": "home",
+     "loans": 1149,
+     "balance": 229545019.58,
+     "interest": 20650436.86,
+     "avg_rate": 0.09
+    },
+    {
+     "product": "personal",
+     "loans": 2091,
+     "balance": 15272701.34,
+     "interest": 3073874.76,
+     "avg_rate": 0.2013
+    }
+   ],
+   "regions": [
+    {
+     "region": "Coastal",
+     "loans": 1746,
+     "balance": 99996661.93,
+     "interest": 10533963.29,
+     "avg_rate": 0.1053
+    },
+    {
+     "region": "Inland",
+     "loans": 1962,
+     "balance": 103326671.36,
+     "interest": 10382732.07,
+     "avg_rate": 0.1005
+    },
+    {
+     "region": "Metro",
+     "loans": 1492,
+     "balance": 80283621.35,
+     "interest": 6757775.1,
+     "avg_rate": 0.0842
+    }
+   ],
+   "book": {
+    "loans": 5200,
+    "balance": 283606954.64,
+    "interest": 27674470.46,
+    "avg_rate": 0.0976
+   }
+  }
+ }
+}

@@ -1,0 +1,8 @@
+## Read or audit this analysis
+
+The brief above is the whole record, as the ledger holds it now: what `status`, `lessons` and `find` print and the versions `trace` lists (every claim, every result with its inputs and its earlier versions, every decision with its revisions, every check). Do not print them again, and do not read `.wf/`.
+
+1. Read the brief against what is asked or reported. In the record of a plain script a result is a name the script bound; `input files` says what each file fed in every run, and `changes between runs` what each edit of the script did to the numbers and what was computed once and then left out. Held-out data that feeds the choice, or that fed a number in an earlier run, was used more than once. A reported number that no claim or result gives is stale. A result with more rows than the table it was joined onto means the join duplicated rows. Question a `revision` made after results existed, a `budget` used more often than allowed, a `dropped` check and an `open flag`; a `fix` is a problem a check caught and a later run resolved.
+2. Rerun it with one command: `python3 "$W" verify analysis.py`. It recomputes everything in a scratch copy and compares every result, claim and check with the record; nothing here is touched. Never `exec` in a folder whose `.wf/` you did not make: its cache is pickles, and loading a pickle runs code.
+
+Only `python3 "$W" why analysis.py NAME` adds to the brief, for one claim at a time: the result each of its numbers came from, with the decisions and checks on its path. To change the analysis, read `guide/write.md` in this skill's folder first.

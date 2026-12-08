@@ -6,6 +6,7 @@ membership (_Membership, _slot) is defined in ledger.py, where the kernel also k
 """
 import json
 
+from .base import tty
 from .ledger import NO_RESULT, _Membership, _review_in_run, _sane, _slot
 
 
@@ -138,6 +139,7 @@ def _sane_events(events):
     run_end (review and repair events are written between runs and are exempt); a run that ends ok with fewer cell
     events than its run_start declares; a run_end whose blocked list is not what the run's own check events give."""
     evs, notes, refuse, prev, open_run = [], [], [], None, None
+    elsewhere = getattr(events, "elsewhere", frozenset())  # seq numbers of other scripts' runs (events_of)
     ended = {e.get("run") for e in events if isinstance(e, dict) and e.get("t") == "run_end"}
     starts, ends, n_cell, last_chk = {}, {}, {}, {}
 
@@ -158,7 +160,8 @@ def _sane_events(events):
         s, t, r = e["seq"], e["t"], e["run"]
         if prev is not None and s <= prev:
             bad("seq %d follows seq %d: the ledger was edited or written out of order" % (s, prev))
-        elif (prev is None and s != 1) or (prev is not None and s > prev + 1):
+        elif ((prev is None and s != 1) or (prev is not None and s > prev + 1)) and \
+                not (elsewhere and all(x in elsewhere for x in range((prev or 0) + 1, s))):
             bad("seq %d follows %s: %d event%s missing, so lines were cut from the ledger"
                 % (s, "the start" if prev is None else "seq %d" % prev, s - (prev or 0) - 1,
                    " is" if s - (prev or 0) - 1 == 1 else "s are"))
@@ -197,6 +200,37 @@ def _sane_events(events):
     return evs, notes, refuse
 
 
+class _OwnEvents(list):
+    """The events of one script's record (events_of), with the seq numbers that belong to other scripts' runs: they
+    are elsewhere in the ledger, not missing from it."""
+    elsewhere = frozenset()
+
+
+def events_of(events, script):
+    """The events that make the record of one script. A ledger belongs to its folder. A plain script is recorded from
+    outside, so one folder can hold the runs of several, and each one's record is made of its own runs (S91): when
+    the latest run of `script` is an observed one and the ledger holds runs of other scripts, their runs are left
+    out. What is written between runs (a review, a repair) stays with every script. In every other case all events
+    are returned: one ledger, one analysis."""
+    starts = [e for e in events if isinstance(e, dict) and e.get("t") == "run_start"]
+    mine = [e for e in starts if e.get("script") == script]
+    if not mine or mine[-1].get("observed") is not True or len(mine) == len(starts):
+        return events
+    out, other, gone = _OwnEvents(), False, set()
+    for e in events:
+        t = e.get("t") if isinstance(e, dict) else None
+        if t == "run_start":
+            other = e.get("script") != script
+        if not other or t in ("review", "repair"):
+            out.append(e)
+        elif isinstance(e.get("seq"), int):
+            gone.add(e["seq"])
+        if t == "run_end":
+            other = False
+    out.elsewhere = frozenset(gone)
+    return out
+
+
 def derive(events, cells=None):
     events, integrity, _refuse = _sane_events(events)
     runs, nodes, order = [], {}, []
@@ -216,6 +250,8 @@ def derive(events, cells=None):
         if t == "run_start":
             cur = {"run": e["run"], "start": e["seq"], "ts": e["ts"], "cold": bool(e.get("cold")), "status": "running",
                    "n_exec": 0, "n_cached": 0, "n_verified": 0, "overrides": _bigs(e.get("overrides")), "end": e["seq"]}
+            if e.get("observed"):  # a plain script, recorded from outside: its reruns compare every result
+                cur.update(observed=True, n_differ=0, script_sha=e.get("script_sha"))
             runs.append(cur)
             last_start = pos
         elif t == "run_end" and cur:
@@ -237,6 +273,8 @@ def derive(events, cells=None):
             if t == "verify":
                 if cur:
                     cur["n_verified"] += 1
+                    if not e["ok"] and "n_differ" in cur:
+                        cur["n_differ"] += 1
                 if k in nodes:
                     nodes[k].setdefault("verified", []).append({"run": e["run"], "seq": e["seq"], "ok": e["ok"], "exact": e.get("exact")})
             elif not e.get("cached"):
@@ -251,11 +289,15 @@ def derive(events, cells=None):
                                  seed=e.get("seed"), status=e.get("status"), error=e.get("error"),
                                  dur_ms=e.get("dur_ms"), stdout=e.get("stdout"), group=e.get("group"),
                                  protected=e.get("protected"), fp=e.get("fp") or {})
+                        if isinstance(e.get("obs"), dict):  # an observed result: how it came to be, and where
+                            n["obs"] = e["obs"]
                     elif t == "decide":
                         n.update(kind="decision", value=_bigs(e.get("value")), why=e.get("why"), status="ok",
                                  evidence=e.get("evidence") or [], revises=e.get("revises"), overridden=bool(e.get("overridden")))
                     elif t == "ref":
                         n.update(kind="ref", status="ok", location=e.get("location", ""), fingerprint=e.get("fingerprint", ""))
+                        if isinstance(e.get("obs"), dict):  # a file a call was handed and python did not open
+                            n["obs"] = e["obs"]
                     else:
                         n.update(kind="count", value=e.get("value"), group=e.get("group"), status="ok", keys=e.get("keys") or [])
                     nodes[k] = n
@@ -572,6 +614,21 @@ def recheck(st, events):
             out.append("check %s: the ledger records %s, but recomputed from the ledger it %s (%s)"
                        % (c["name"], "a pass" if c["ok"] else "a failure", "passes" if ok else "fails", why))
     return out
+
+
+def submit_verdict(st, events):
+    """What `wf submit` decides, as (ok, line, refused): the last run ended ok, no live blocking check fails, and
+    recheck refuses nothing. One function, so the last line of `wf exec`, `wf submit` and `wf brief` cannot disagree
+    (contracts section 19)."""
+    bad = sorted(c["name"] for c in st["checks"] if c.get("live") and c["blocking"] and not c["ok"])
+    refused = recheck(st, events)
+    status = st["meta"]["status"]
+    why = (["last run %s" % status] if status != "ok" else []) + \
+        (["blocking checks failing: " + ", ".join(tty(b, 80) for b in bad)] if bad else []) + \
+        (["the ledger disagrees with itself"] if refused and not bad else [])
+    if why:
+        return False, "not submittable: " + "; ".join(why), refused
+    return True, "submittable: last run ok, no blocking check failing", refused
 
 
 def _msg(e):

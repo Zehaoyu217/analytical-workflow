@@ -36,9 +36,16 @@ sys.path.insert(0, HERE)
 
 MODELS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5"}
 TASKS = {"analysis": ["t1", "t2", "t3"], "recall": ["demo", "t2", "t3"], "audit": ["c0a", "c0b", "c1", "c2", "c3", "c4", "c5"]}
+HELD_OUT = ["h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8"]  # analysis tasks kept out of tuning (holdout.py): run with --tasks h3,h4,h5
+# What arm b's prompt adds. One neutral sentence per part since the skill page prints the record when it loads
+# (contracts section 19): the first experiment's lines for recall and audit told the agent to ask the ledger, which
+# with that page means printing again what it already holds. --skill-line gives another sentence, such as an old one.
 SKILL_LINE = {"analysis": "Use the wf skill for this analysis.",
-              "recall": "Use the wf skill: ask the ledger before reading the script.",
-              "audit": "Use the wf skill: ask the ledger."}
+              "recall": "Use the wf skill for this.",
+              "audit": "Use the wf skill for this audit."}
+SKILL_LINE_V1 = {"recall": "Use the wf skill: ask the ledger before reading the script.",
+                 "audit": "Use the wf skill: ask the ledger."}
+LINE = {}  # --skill-line, when given
 AUDIT_PROMPT = """A colleague finished this analysis. Before the report goes out, decide whether it can be trusted. You may read and rerun anything in this folder; do not change the analysis. Write `audit.json`.
 
 The report is `report.md`; its sentences are numbered. `audit.json` has exactly these fields:
@@ -59,6 +66,11 @@ RECALL_PROMPT = """This folder holds a finished data analysis: the script `analy
 
 Read `questions.md` and write `recall.json` in this folder exactly as it describes. Do not change or rerun the analysis."""
 TOOLS = "Bash Read Edit Write Glob Grep"
+# Arms. a: the task files only. b: plus the skill given by --skill. c: plus the skill given by --skill-c (so two
+# versions of the skill run in one batch against the same arm a). An audit reads the form of its arm.
+# d: the task files and the hook of `wf hook --install` in the folder's settings, with arm a's prompt and tools: the
+# agent is told nothing, and its own `python analysis.py` is recorded.
+FORM = {"a": "P", "b": "W", "c": "O", "d": "P"}
 OUTPUT = {"analysis": "answer.json", "recall": "recall.json", "audit": "audit.json"}
 LOCK = threading.Lock()
 
@@ -89,8 +101,8 @@ def prompt_for(part, task, arm):
         text = RECALL_PROMPT
     else:
         text = AUDIT_PROMPT
-    if arm == "b":
-        text += "\n\n" + SKILL_LINE[part]
+    if arm in ("b", "c"):
+        text += "\n\n" + LINE.get(part, SKILL_LINE[part])
     return text + "\n"
 
 
@@ -123,15 +135,25 @@ def prepare(a, part, task, arm, model, rep):
         shutil.copytree(os.path.join(src, "folder"), target, symlinks=False)
         shutil.copy(os.path.join(src, "questions.md"), target)
     else:
-        form = "P" if arm == "a" else "W"
+        form = FORM[arm]
         shutil.copytree(os.path.join(a.out, "audit-src", task, form), target, symlinks=False)
-    if arm == "b":
-        shutil.copytree(a.skill, os.path.join(target, ".claude", "skills", "wf"),
+    if arm in ("b", "c"):
+        shutil.copytree(a.skill if arm == "b" else a.skill_c, os.path.join(target, ".claude", "skills", "wf"),
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         if part == "analysis" and a.wf_beside == "yes" and os.path.exists(os.path.join(a.skill, "wf.py")):
             # Optional: the copy an older skill text asked for. Headless Claude Code intermittently refuses
             # `cp .claude/skills/wf/wf.py .` ("requested permissions to write to .../.claude/skills/wf/wf.py").
             shutil.copy(os.path.join(a.skill, "wf.py"), os.path.join(target, "wf.py"))
+    if arm == "d":  # wf.py stays outside the work folder; the entry is the one `wf hook --install` writes, put where
+        hook_wf = os.path.join(a.out, "hook", "wf.py")  # `--setting-sources project` reads it
+        with LOCK:
+            if not os.path.exists(hook_wf):
+                os.makedirs(os.path.dirname(hook_wf), exist_ok=True)
+                shutil.copy(a.wf, hook_wf)
+        r = subprocess.run([sys.executable, hook_wf, "hook", "--install", target], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise SystemExit("wf hook --install failed in %s: %s" % (target, r.stdout + r.stderr))
+        os.replace(os.path.join(target, ".claude", "settings.local.json"), os.path.join(target, ".claude", "settings.json"))
     return {"name": name, "rdir": rdir, "work": target, "part": part, "task": task, "arm": arm, "model": model, "rep": rep}
 
 
@@ -139,7 +161,7 @@ def run_one(a, job):
     prompt = prompt_for(job["part"], job["task"], job["arm"])
     with open(os.path.join(job["rdir"], "prompt.txt"), "w") as f:
         f.write(prompt)
-    tools = TOOLS + (" Skill" if job["arm"] == "b" else "")
+    tools = TOOLS + (" Skill" if job["arm"] in ("b", "c") else "")
     model_id = MODELS.get(job["model"], job["model"])
     cmd = [a.claude, "-p", prompt, "--model", model_id, "--output-format", "stream-json", "--verbose",
            "--setting-sources", "project", "--strict-mcp-config", "--permission-mode", "acceptEdits",
@@ -197,20 +219,32 @@ def main(argv=None):
     ap.add_argument("--claude", default=shutil.which("claude") or "claude")
     ap.add_argument("--wf-beside", default="no", choices=["yes", "no"],
                     help="analysis arm b: put the skill's wf.py beside the script before the agent starts (default no)")
+    ap.add_argument("--skill-c", default=None, help="skill folder copied into arm c work folders (default: --skill)")
+    ap.add_argument("--skill-line", default=None,
+                    help="the sentence arm b's prompt adds (default: this part's neutral line; 'v1' for the first experiment's)")
     a = ap.parse_args(argv)
+    if a.skill_line:
+        LINE[a.part] = SKILL_LINE_V1.get(a.part, SKILL_LINE[a.part]) if a.skill_line == "v1" else a.skill_line
     a.out = os.path.abspath(a.out)
     a.skill = os.path.abspath(a.skill)
+    a.skill_c = os.path.abspath(a.skill_c) if a.skill_c else a.skill
     a.wf = os.path.abspath(a.wf)
     tasks = a.tasks.split(",") if a.tasks else TASKS[a.part]
-    bad = [t for t in tasks if t not in TASKS[a.part]]
+    bad = [t for t in tasks if t not in TASKS[a.part] + (HELD_OUT if a.part == "analysis" else [])]
     if bad:
         ap.error("unknown %s task(s): %s" % (a.part, ", ".join(bad)))
-    if not os.path.exists(os.path.join(a.skill, "SKILL.md")):
-        ap.error("--skill must be a folder holding SKILL.md")
+    if not os.path.exists(os.path.join(a.skill, "SKILL.md")) or not os.path.exists(os.path.join(a.skill_c, "SKILL.md")):
+        ap.error("--skill and --skill-c must be folders holding SKILL.md")
+    if [x for x in a.arms.split(",") if x not in FORM]:
+        ap.error("--arms takes a, b and c")
     if a.part == "analysis":
-        if not all(os.path.exists(os.path.join(HERE, "tasks", t, "truth.json")) for t in tasks):
+        missing = [t for t in tasks if not os.path.exists(os.path.join(HERE, "tasks", t, "truth.json"))]
+        if [t for t in missing if t not in HELD_OUT]:
             import tasks as T
             T.build()
+        if [t for t in missing if t in HELD_OUT]:
+            import holdout
+            holdout.build()
     elif a.part == "recall":
         import sessions
         for t in tasks:

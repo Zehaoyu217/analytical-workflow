@@ -26,7 +26,8 @@ class POCScenarios(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("0 computed", out.splitlines()[0])
         self.assertIn("nothing new", out)
-        self.assertLessEqual(len(out.strip().splitlines()), 3, out)
+        self.assertLessEqual(len(out.strip().splitlines()), 4, out)
+        self.assertEqual(out.strip().splitlines()[-1], "submittable: last run ok, no blocking check failing")  # the line `wf submit` prints (S72)
 
     def test_S02_blocking_check_stops_strict_and_submit(self):
         d = fresh(2)

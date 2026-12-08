@@ -1,0 +1,66 @@
+{
+ "answer": {
+  "lines": [
+   {
+    "line": "home",
+    "claims": 1716,
+    "open": 479,
+    "open_reserve": 3233796.29,
+    "paid": 6735843.46
+   },
+   {
+    "line": "motor",
+    "claims": 2799,
+    "open": 776,
+    "open_reserve": 3046083.43,
+    "paid": 6411875.86
+   },
+   {
+    "line": "travel",
+    "claims": 1085,
+    "open": 274,
+    "open_reserve": 309480.6,
+    "paid": 647084.47
+   }
+  ],
+  "all": {
+   "claims": 5600,
+   "open": 1529,
+   "open_reserve": 6589360.32,
+   "paid": 13794803.79
+  }
+ },
+ "missed": {
+  "h8_flaw": {
+   "lines": [
+    {
+     "line": "home",
+     "claims": 1789,
+     "open": 552,
+     "open_reserve": 3711995.54,
+     "paid": 6765938.0
+    },
+    {
+     "line": "motor",
+     "claims": 2910,
+     "open": 887,
+     "open_reserve": 3491066.5,
+     "paid": 6452607.9
+    },
+    {
+     "line": "travel",
+     "claims": 1131,
+     "open": 320,
+     "open_reserve": 380092.68,
+     "paid": 652183.86
+    }
+   ],
+   "all": {
+    "claims": 5830,
+    "open": 1759,
+    "open_reserve": 7583154.72,
+    "paid": 13870729.76
+   }
+  }
+ }
+}
