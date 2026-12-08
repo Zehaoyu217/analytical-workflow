@@ -1,0 +1,33 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [package, dist]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # wf itself needs only the standard library; these are what the tests' sample analyses and the notebook export use
+      - run: python -m pip install "numpy==2.0.2" "pandas==2.3.3" "duckdb==1.4.4" nbformat nbclient ipykernel
+      - name: The single file is current
+        run: python tools/package.py && git diff --exit-code
+      - name: Suite on the package
+        if: matrix.build == 'package'
+        run: python -m unittest discover -s tests -t .
+      - name: Suite on the single file
+        if: matrix.build == 'dist'
+        run: WF_CMD=dist python -m unittest discover -s tests -t .

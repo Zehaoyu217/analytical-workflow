@@ -2,8 +2,11 @@
 
 Which wf is under test is chosen by WF_CMD: pkg (default, `python -m wf` from this repo), poc (poc/wf.py),
 dist (the single-file dist/wf.py), or a path to any wf.py. Tests never import wf when they can drive the CLI.
+
+A test that reads a file the build plan does not carry (the frozen fixtures, the skill folder) is marked with
+@needs(path, ...): it skips, naming the file, in a tree regenerated from the plan (plan section 0 and Appendix C).
 """
-import json, os, re, shlex, shutil, subprocess, sys, tempfile
+import json, os, re, shlex, shutil, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -13,6 +16,13 @@ _TMP = tempfile.mkdtemp(prefix="wftest_")
 _DEMO = {}
 
 
+def needs(*rel):
+    """For a test or a test class: skip it, naming the files, when the tree lacks any of these paths (relative to
+    the repository root). tools/plan_appendix.py reads these marks to count what a regenerated tree skips."""
+    gone = [r for r in rel if not os.path.exists(os.path.join(ROOT, r))]
+    return unittest.skipIf(gone, "needs %s, which the plan does not carry" % ", ".join(gone))
+
+
 def wf_command():
     if SEL == "pkg":
         return [sys.executable, "-m", "wf"]
@@ -20,7 +30,9 @@ def wf_command():
         return [sys.executable, os.path.join(ROOT, "poc", "wf.py")]
     if SEL == "dist":
         return [sys.executable, os.path.join(ROOT, "dist", "wf.py")]
-    return [sys.executable] + shlex.split(SEL)
+    if os.path.exists(SEL):  # a path, taken whole: it may hold spaces
+        return [sys.executable, SEL]
+    return [sys.executable] + shlex.split(SEL)  # a command line, such as `-I /path/to/wf.py`
 
 
 def wf_env():

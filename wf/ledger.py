@@ -100,8 +100,12 @@ _EV_TYPES = {
     "check": {"ok": bool, "blocking": bool, "src": str, "detail": str, "note": str, "args": dict, "cached": bool},
     "claim": {"warnings": "strs", "cached": bool},
     "review": {"verdict": str, "by": str, "note": str},
+    "peek": {},
     "repair": {"dropped_bytes": "int", "dropped": str},
 }
+# Every event type, in the order of the table in plan 4.3. This is the one list: the keys of the table above, so a
+# type cannot be added without saying what its fields hold. `wf log --kind` checks against it and prints it (S69).
+EVENT_TYPES = tuple(_EV_TYPES)
 
 
 def _typed(v, want):
@@ -236,6 +240,8 @@ class _State:
         self.peeks = {}      # protected key -> positions of peeks
         self.slot_keys = {}  # step slot (name, occ) -> {key: position of its first fill}, dead keys included (V)
         self.key_slots = {}  # step key -> {slot (name, occ): position of its first fill}
+        self.alias = {}      # alias key -> the protected key it copies (W3, derive._alias_roots)
+        self.aliases_of = {} # protected key -> {alias key: position of its first event}
         self.rev = {}        # node key -> review events
         self.prot = []       # protected node keys, in order of first appearance
         self.pdesc = {}      # protected key -> keys of nodes that descend from it
@@ -320,6 +326,14 @@ def _index(e):
                 c = S.cons.setdefault(i, [])
                 if k not in c:
                     c.append(k)
+            if e.get("status") == "ok" and k not in S.alias:  # W3: the same rule as derive._alias_roots
+                for i in ins:
+                    ie = S.idx.get(i) or {}
+                    r = S.alias.get(i, i if ie.get("protected") else None)
+                    if r is not None and ie.get("t") == "step" and ie.get("status") == "ok" and ie.get("out") == S.idx[k].get("out"):
+                        S.alias[k] = r
+                        S.aliases_of.setdefault(r, {})[k] = S.first[k]
+                        break
         else:
             S.inp.setdefault(k, [])
         if new:

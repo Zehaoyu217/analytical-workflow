@@ -81,7 +81,9 @@ Plain Python in its own cell is free for looking around: it is logged but cannot
 
 ## As a Claude Code skill
 
-Copy `skills/wf/` to `~/.claude/skills/wf/` (or a project's `.claude/skills/`). `SKILL.md` is a decision table and seven rules; `reference/` holds the API, the check presets, the query commands and troubleshooting. The skill carries its own copy of `wf.py`.
+Copy `skills/wf/` to `~/.claude/skills/wf/` (or a project's `.claude/skills/`). `SKILL.md` is a decision table, one whole script and seven rules; `reference/` holds the API, the check presets, the query commands and troubleshooting. The skill carries its own copy of `wf.py` and runs it from there.
+
+When it pays, measured (`experiments/behavior/results/`): on a short analysis done in one sitting, current models reached the same correct answers with and without wf, and wf cost 1.6 times the tokens. Questions about a finished analysis were answered as correctly from the ledger on 13% to 27% fewer tokens, and an auditor with the record found a holdout used twice and a choice made after the result was seen, which a final script cannot show. So the skill is for an analysis that will be handed over, reviewed, revisited or reported from, not for a quick one-off number.
 
 ## Commands
 
@@ -98,7 +100,8 @@ Copy `skills/wf/` to `~/.claude/skills/wf/` (or a project's `.claude/skills/`). 
 | `tests/` | acceptance scenarios S1 to S43 and the hardening tests (S44 onward), end to end through the CLI |
 | `demo/session.py` | an 11-run demo analysis that exercises everything |
 | `poc/` | the proof of concept the build started from (reference only) |
-| `wf-build-plan.md` | the build plan, v0.2: reusable for a future build, with everything this build learned folded in; its Appendix A is this tool, so `split.py` (its section 0) regenerates `wf.py` and the demo from the plan alone |
+| `experiments/behavior/` | the behavior experiment: tasks with planted traps, the headless runner, the exact grader, and the results of 182 runs |
+| `wf-build-plan.md` | the build plan, v0.2: reusable for a future build, with everything this build learned folded in; its appendices carry the package, the packager, the contracts and the tests, so `split.py` (its section 0) writes a tree that builds this `wf.py` and passes its own suite from the plan alone |
 | `wf-build-plan-v0.1.md` | the plan this build started from, as written |
 | `wf-build-notes.md` | what the build found wrong or missing in v0.1, what was decided, and what is still open |
 

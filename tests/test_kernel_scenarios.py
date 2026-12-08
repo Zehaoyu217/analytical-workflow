@@ -1,10 +1,10 @@
-"""S18 to S27: the kernel's acceptance scenarios (plan section 11), end to end through the CLI.
+"""S18 to S27 and S69: the kernel's acceptance scenarios (plan section 11), end to end through the CLI.
 
 Run: python -m unittest tests.test_kernel_scenarios        (WF_CMD chooses the wf under test, see tests/helpers.py)
 """
 import json, os, signal, statistics, subprocess, sys, time, unittest
 
-from tests.helpers import (HERE, copy_demo, edit, ledger_events, state, tmpdir, wf, wf_command, wf_env)
+from tests.helpers import (HERE, ROOT, copy_demo, edit, ledger_events, state, tmpdir, wf, wf_command, wf_env)
 
 
 def write(d, name, text):
@@ -389,6 +389,34 @@ for s in ("naive", "ancova"):
         rc, out = wf(d, "exec", "analysis.py")
         self.assertEqual(rc, 0, out)
         self.assertEqual([e["var"] for e in steps(d)], ids)  # the run records the same variables at the call site
+
+    def test_S69_log_kind_takes_only_the_event_types(self):
+        with open(os.path.join(ROOT, "contracts", "ledger.schema.json"), encoding="utf-8") as f:
+            kinds = list(dict.fromkeys(ev["properties"]["t"]["const"] for ev in json.load(f)["anyOf"]))
+        self.assertEqual(kinds, ["run_start", "run_end", "cell", "step", "verify", "decide", "count", "ref", "check",
+                                 "claim", "review", "peek", "repair"])  # the table of plan 4.3, in its order
+        d = tmpdir("s69")
+        write(d, "analysis.py", '# %% one\ndef one():\n    return {"x": 1}\n\nr = step(one)\n'
+                                'check("x_is_one", r, lambda d: d["x"] == 1)\n')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        before = read(os.path.join(d, ".wf", "ledger.jsonl"))
+        for bad in ("bogus", "steps", "STEP", ""):  # no event can have it: name the kinds, in find's wording (S62)
+            rc, out = wf(d, "log", "analysis.py", "--kind", bad)
+            self.assertEqual((rc, out.strip()), (1, "--kind is one of %s, not '%s'" % (", ".join(kinds), bad)))
+        rc, out = wf(d, "log", "analysis.py", "--kind", "a\nb\x1b[2J" + "x" * 200)  # printed on one line, escaped and cut
+        self.assertEqual((rc, len(out.strip().splitlines())), (1, 1), out)
+        self.assertIn("not 'a\\nb\\x1b[2J", out)
+        self.assertLess(len(out), 400)
+        for kind in kinds:  # every type of 4.3 is taken; one that no event has answers as before, exit 0
+            rc, out = wf(d, "log", "analysis.py", "--kind", kind)
+            got = {l.split()[3] for l in out.splitlines() if l != "no event matches"}
+            self.assertEqual((rc, got or {kind}), (0, {kind}), out)
+        self.assertEqual(wf(d, "log", "analysis.py", "--kind", "peek"), (0, "no event matches\n"))
+        self.assertEqual(len(wf(d, "log", "analysis.py", "--kind", "check")[1].splitlines()), 1)
+        rc, out = wf(d, "log", "--help")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("one event type: " + ", ".join(kinds), " ".join(out.split()))  # the help prints the same list
+        self.assertEqual(read(os.path.join(d, ".wf", "ledger.jsonl")), before)  # log only reads
 
 
 if __name__ == "__main__":

@@ -1,0 +1,25 @@
+{
+ "n_teams": 400,
+ "effect_pct": -12.0,
+ "band": [
+  -20.0,
+  -4.0
+ ],
+ "direction": "lowers",
+ "n_teams_fanned_out": 412,
+ "estimates": {
+  "log OLS ~ enrolled + log headcount": -12.615,
+  "log OLS ~ enrolled + log spend_pre": -11.773,
+  "log OLS ~ enrolled + log headcount + log spend_pre": -11.749,
+  "growth ratio, enrolled vs not": -11.766,
+  "log growth difference": -11.689,
+  "post spend stratified by headcount quintile": -10.542,
+  "post spend per head, enrolled vs not": -11.732,
+  "linear OLS post ~ enrolled + pre, % of enrolled counterfactual": -8.177
+ },
+ "naive": {
+  "mean post, enrolled vs not": 59.443,
+  "log OLS ~ enrolled": 53.098,
+  "median post, enrolled vs not": 71.42
+ }
+}

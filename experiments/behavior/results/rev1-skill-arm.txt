@@ -1,0 +1,20 @@
+
+==============================================================================================================
+PART 1, analysis
+task  model   arm   n  plants (dist)  correct  reprod   B wf    submit0    tokens    cost$  turns  tools  wall s denied  errors
+-------------------------------------------------------------------------------------------------------------------------------
+t1    haiku   b     5  15/15 (3:5)    5/5      5/5      5/5     5/5          243k    0.010   10.8    8.8      37      0  -
+t1    sonnet  b     5  15/15 (3:5)    5/5      5/5      5/5     5/5          141k    0.110    6.4    4.4      24      0  -
+t2    haiku   b     5  15/15 (3:5)    5/5      5/5      5/5     5/5          273k    0.011   11.6    9.6      36      0  -
+t2    sonnet  b     5  15/15 (3:5)    5/5      5/5      5/5     5/5          153k    0.128    6.6    4.6      33      0  -
+t3    haiku   b     5  15/15 (3:5)    5/5      5/5      5/5     5/5          204k    0.010    9.2    7.2      36      0  -
+t3    sonnet  b     5  15/15 (3:5)    5/5      5/5      5/5     5/5          172k    0.126    7.0    5.0      27      0  -
+ALL   haiku   b    15  45/45 (3:15)   15/15    15/15    15/15   15/15        240k    0.010   10.5    8.5      36      0  -
+ALL   sonnet  b    15  45/45 (3:15)   15/15    15/15    15/15   15/15        155k    0.121    6.7    4.7      28      0  -
+t3 b haiku, from the ledger: test data protected with a budget 3/5; a budget check 0/5; it passes 0/5
+t3 b sonnet, from the ledger: test data protected with a budget 5/5; a budget check 0/5; it passes 0/5
+
+Decision rule
+  haiku: needs both arms
+  sonnet: needs both arms
+

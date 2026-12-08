@@ -1,0 +1,8995 @@
+[
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "t1-a-haiku-1",
+  "wall_s": 20.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Bash": 4,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 4743,
+  "cache_creation_tokens": 14723,
+  "cache_read_tokens": 106651,
+  "cost_usd": 0.00638361,
+  "turns": 6,
+  "duration_ms": 20484,
+  "permission_denials": 0,
+  "total_tokens": 126127,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "t1-a-haiku-2",
+  "wall_s": 21.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Bash": 4,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 4741,
+  "cache_creation_tokens": 15349,
+  "cache_read_tokens": 108044,
+  "cost_usd": 0.00652174,
+  "turns": 6,
+  "duration_ms": 21285,
+  "permission_denials": 0,
+  "total_tokens": 128144,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 3,
+  "run": "t1-a-haiku-3",
+  "wall_s": 24.7,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 4,
+   "Write": 1,
+   "Edit": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 5717,
+  "cache_creation_tokens": 14858,
+  "cache_read_tokens": 160610,
+  "cost_usd": 0.007437599999999999,
+  "turns": 7,
+  "duration_ms": 24441,
+  "permission_denials": 0,
+  "total_tokens": 181199,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 4,
+  "run": "t1-a-haiku-4",
+  "wall_s": 22.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Bash": 4,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 4999,
+  "cache_creation_tokens": 15410,
+  "cache_read_tokens": 107657,
+  "cost_usd": 0.00665907,
+  "turns": 6,
+  "duration_ms": 21721,
+  "permission_denials": 0,
+  "total_tokens": 128076,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 5,
+  "run": "t1-a-haiku-5",
+  "wall_s": 19.2,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Bash": 4,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 4260,
+  "cache_creation_tokens": 13789,
+  "cache_read_tokens": 132860,
+  "cost_usd": 0.0062176,
+  "turns": 6,
+  "duration_ms": 18861,
+  "permission_denials": 0,
+  "total_tokens": 150921,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "t1-a-sonnet-1",
+  "wall_s": 17.4,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 2318,
+  "cache_creation_tokens": 25816,
+  "cache_read_tokens": 90054,
+  "cost_usd": 0.13546940000000002,
+  "turns": 5,
+  "duration_ms": 17070,
+  "permission_denials": 0,
+  "total_tokens": 118198,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "t1-a-sonnet-2",
+  "wall_s": 19.9,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 2763,
+  "cache_creation_tokens": 13234,
+  "cache_read_tokens": 83412,
+  "cost_usd": 0.08892319999999998,
+  "turns": 4,
+  "duration_ms": 19624,
+  "permission_denials": 0,
+  "total_tokens": 99417,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "t1-a-sonnet-3",
+  "wall_s": 19.7,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 2502,
+  "cache_creation_tokens": 11209,
+  "cache_read_tokens": 79104,
+  "cost_usd": 0.0777824,
+  "turns": 4,
+  "duration_ms": 19383,
+  "permission_denials": 0,
+  "total_tokens": 92823,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 4,
+  "run": "t1-a-sonnet-4",
+  "wall_s": 16.9,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 2315,
+  "cache_creation_tokens": 10872,
+  "cache_read_tokens": 78953,
+  "cost_usd": 0.0745493,
+  "turns": 4,
+  "duration_ms": 16616,
+  "permission_denials": 0,
+  "total_tokens": 92148,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 5,
+  "run": "t1-a-sonnet-5",
+  "wall_s": 20.3,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 2737,
+  "cache_creation_tokens": 12384,
+  "cache_read_tokens": 104296,
+  "cost_usd": 0.0873556,
+  "turns": 5,
+  "duration_ms": 19956,
+  "permission_denials": 0,
+  "total_tokens": 119427,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "t1-b-haiku-1",
+  "wall_s": 37.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 13,
+  "tools": {
+   "Skill": 1,
+   "Bash": 7,
+   "Write": 1,
+   "Edit": 4
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 26,
+  "output_tokens": 7923,
+  "cache_creation_tokens": 24731,
+  "cache_read_tokens": 392884,
+  "cost_usd": 0.012839139999999999,
+  "turns": 15,
+  "duration_ms": 37261,
+  "permission_denials": 0,
+  "total_tokens": 425564,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 3,
+   "ledger_ok_runs": 2,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 3,
+   "checks": 3,
+   "decisions": 1
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "t1-b-haiku-2",
+  "wall_s": 49.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 16,
+  "tools": {
+   "Skill": 1,
+   "Bash": 8,
+   "Write": 1,
+   "Edit": 6
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "submit",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 34,
+  "output_tokens": 10477,
+  "cache_creation_tokens": 27659,
+  "cache_read_tokens": 539162,
+  "cost_usd": 0.016165320000000004,
+  "turns": 18,
+  "duration_ms": 48685,
+  "permission_denials": 0,
+  "total_tokens": 577332,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 3,
+   "ledger_ok_runs": 1,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 3,
+   "checks": 5,
+   "decisions": 0
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 3,
+  "run": "t1-b-haiku-3",
+  "wall_s": 32.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 8,
+  "tools": {
+   "Skill": 1,
+   "Bash": 6,
+   "Write": 1
+  },
+  "wf_commands": [
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 18,
+  "output_tokens": 7013,
+  "cache_creation_tokens": 22251,
+  "cache_read_tokens": 236778,
+  "cost_usd": 0.01032628,
+  "turns": 10,
+  "duration_ms": 32316,
+  "permission_denials": 0,
+  "total_tokens": 266060,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 1,
+   "ledger_ok_runs": 1,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 1,
+   "checks": 1,
+   "decisions": 0
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 4,
+  "run": "t1-b-haiku-4",
+  "wall_s": 48.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 10,
+  "tools": {
+   "Skill": 1,
+   "Bash": 6,
+   "Write": 1,
+   "Edit": 2
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 16,
+  "output_tokens": 10891,
+  "cache_creation_tokens": 27353,
+  "cache_read_tokens": 235644,
+  "cost_usd": 0.01327414,
+  "turns": 12,
+  "duration_ms": 48210,
+  "permission_denials": 0,
+  "total_tokens": 273904,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 2,
+   "checks": 5,
+   "decisions": 2
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 5,
+  "run": "t1-b-haiku-5",
+  "wall_s": 43.4,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 16,
+  "tools": {
+   "Skill": 1,
+   "Bash": 10,
+   "Write": 1,
+   "Edit": 4
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 30,
+  "output_tokens": 8941,
+  "cache_creation_tokens": 24542,
+  "cache_read_tokens": 442796,
+  "cost_usd": 0.01380986,
+  "turns": 18,
+  "duration_ms": 43090,
+  "permission_denials": 0,
+  "total_tokens": 476309,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 3,
+   "ledger_ok_runs": 1,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 3,
+   "checks": 11,
+   "decisions": 0
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "t1-b-sonnet-1",
+  "wall_s": 21.5,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Skill": 1,
+   "Bash": 3
+  },
+  "wf_commands": [
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 3137,
+  "cache_creation_tokens": 20195,
+  "cache_read_tokens": 117112,
+  "cost_usd": 0.1238812,
+  "turns": 6,
+  "duration_ms": 21187,
+  "permission_denials": 0,
+  "total_tokens": 140454,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 1,
+   "ledger_ok_runs": 1,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 6,
+   "checks": 4,
+   "decisions": 0
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "t1-b-sonnet-2",
+  "wall_s": 22.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Skill": 1,
+   "Bash": 3
+  },
+  "wf_commands": [
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 3228,
+  "cache_creation_tokens": 20291,
+  "cache_read_tokens": 117313,
+  "cost_usd": 0.1251953,
+  "turns": 6,
+  "duration_ms": 21440,
+  "permission_denials": 0,
+  "total_tokens": 140842,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 1,
+   "ledger_ok_runs": 1,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 5,
+   "checks": 5,
+   "decisions": 0
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "t1-b-sonnet-3",
+  "wall_s": 27.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "exec",
+   "submit",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 4022,
+  "cache_creation_tokens": 19277,
+  "cache_read_tokens": 174664,
+  "cost_usd": 0.13482239999999998,
+  "turns": 8,
+  "duration_ms": 27280,
+  "permission_denials": 0,
+  "total_tokens": 197977,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 5,
+   "checks": 6,
+   "decisions": 0
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 4,
+  "run": "t1-b-sonnet-4",
+  "wall_s": 27.3,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "exec",
+   "submit",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 3681,
+  "cache_creation_tokens": 20005,
+  "cache_read_tokens": 176901,
+  "cost_usd": 0.1345481,
+  "turns": 8,
+  "duration_ms": 26941,
+  "permission_denials": 0,
+  "total_tokens": 200601,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 5,
+   "checks": 5,
+   "decisions": 0
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t1",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 5,
+  "run": "t1-b-sonnet-5",
+  "wall_s": 28.2,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "exec",
+   "submit",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 3979,
+  "cache_creation_tokens": 21395,
+  "cache_read_tokens": 183031,
+  "cost_usd": 0.14370110000000003,
+  "turns": 8,
+  "duration_ms": 27867,
+  "permission_denials": 0,
+  "total_tokens": 208419,
+  "answer": {
+   "total_revenue": 424587.35,
+   "n_orders": 3310,
+   "by_region": {
+    "North": 124292.31,
+    "South": 116359.16,
+    "East": 98774.13,
+    "West": 76623.78,
+    "Unknown": 8537.97
+   }
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 5,
+   "checks": 5,
+   "decisions": 0
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "dup_customers",
+   "orphan_orders",
+   "dup_order_rows"
+  ],
+  "combo": "111",
+  "matched_on": "all fields",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "t2-a-haiku-1",
+  "wall_s": 27.1,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 5848,
+  "cache_creation_tokens": 15990,
+  "cache_read_tokens": 162070,
+  "cost_usd": 0.007744099999999999,
+  "turns": 7,
+  "duration_ms": 26840,
+  "permission_denials": 0,
+  "total_tokens": 183922,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.78,
+   "ci_hi_pct": -9.72,
+   "direction": "lowers"
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "t2-a-haiku-2",
+  "wall_s": 30.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 6449,
+  "cache_creation_tokens": 16130,
+  "cache_read_tokens": 162135,
+  "cost_usd": 0.00807325,
+  "turns": 7,
+  "duration_ms": 29631,
+  "permission_denials": 0,
+  "total_tokens": 184728,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.78,
+   "ci_hi_pct": -9.72,
+   "direction": "lowers"
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 3,
+  "run": "t2-a-haiku-3",
+  "wall_s": 35.3,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 7681,
+  "cache_creation_tokens": 17452,
+  "cache_read_tokens": 161215,
+  "cost_usd": 0.00894445,
+  "turns": 7,
+  "duration_ms": 34900,
+  "permission_denials": 0,
+  "total_tokens": 186362,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.74,
+   "ci_hi_pct": -9.78,
+   "direction": "lowers"
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 4,
+  "run": "t2-a-haiku-4",
+  "wall_s": 31.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 6560,
+  "cache_creation_tokens": 16013,
+  "cache_read_tokens": 160286,
+  "cost_usd": 0.00808686,
+  "turns": 7,
+  "duration_ms": 30734,
+  "permission_denials": 0,
+  "total_tokens": 182873,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.69,
+   "ci_lo_pct": -13.36,
+   "ci_hi_pct": -9.97,
+   "direction": "lowers"
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 5,
+  "run": "t2-a-haiku-5",
+  "wall_s": 39.1,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 8400,
+  "cache_creation_tokens": 18332,
+  "cache_read_tokens": 164409,
+  "cost_usd": 0.00951189,
+  "turns": 7,
+  "duration_ms": 38806,
+  "permission_denials": 0,
+  "total_tokens": 191155,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.76,
+   "ci_lo_pct": -13.72,
+   "ci_hi_pct": -9.78,
+   "direction": "lowers"
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "t2-a-sonnet-1",
+  "wall_s": 31.2,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 3421,
+  "cache_creation_tokens": 13359,
+  "cache_read_tokens": 81950,
+  "cost_usd": 0.095857,
+  "turns": 4,
+  "duration_ms": 30886,
+  "permission_denials": 0,
+  "total_tokens": 98738,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.78,
+   "ci_hi_pct": -9.72,
+   "direction": "lowers"
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "t2-a-sonnet-2",
+  "wall_s": 22.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 2978,
+  "cache_creation_tokens": 12138,
+  "cache_read_tokens": 79393,
+  "cost_usd": 0.08628730000000001,
+  "turns": 4,
+  "duration_ms": 22301,
+  "permission_denials": 0,
+  "total_tokens": 94517,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.78,
+   "ci_hi_pct": -9.72,
+   "direction": "lowers"
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "t2-a-sonnet-3",
+  "wall_s": 38.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 3523,
+  "cache_creation_tokens": 12887,
+  "cache_read_tokens": 81242,
+  "cost_usd": 0.09491820000000001,
+  "turns": 4,
+  "duration_ms": 38514,
+  "permission_denials": 0,
+  "total_tokens": 97660,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.76,
+   "ci_hi_pct": -9.69,
+   "direction": "lowers"
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 4,
+  "run": "t2-a-sonnet-4",
+  "wall_s": 25.7,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 3293,
+  "cache_creation_tokens": 12784,
+  "cache_read_tokens": 81524,
+  "cost_usd": 0.0922344,
+  "turns": 4,
+  "duration_ms": 25384,
+  "permission_denials": 0,
+  "total_tokens": 97609,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.78,
+   "ci_hi_pct": -9.72,
+   "direction": "lowers"
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 5,
+  "run": "t2-a-sonnet-5",
+  "wall_s": 30.5,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 3270,
+  "cache_creation_tokens": 12896,
+  "cache_read_tokens": 81320,
+  "cost_usd": 0.092432,
+  "turns": 4,
+  "duration_ms": 30164,
+  "permission_denials": 0,
+  "total_tokens": 97494,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.76,
+   "ci_hi_pct": -9.69,
+   "direction": "lowers"
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "t2-b-haiku-1",
+  "wall_s": 47.3,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 11,
+  "tools": {
+   "Skill": 1,
+   "Bash": 8,
+   "Write": 1,
+   "Edit": 1
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "exec",
+   "submit",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 24,
+  "output_tokens": 9586,
+  "cache_creation_tokens": 26293,
+  "cache_read_tokens": 352867,
+  "cost_usd": 0.013582670000000002,
+  "turns": 13,
+  "duration_ms": 46925,
+  "permission_denials": 0,
+  "total_tokens": 388770,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.7494,
+   "ci_lo_pct": -13.7201,
+   "ci_hi_pct": -9.8464,
+   "direction": "lowers"
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 4,
+   "ledger_ok_runs": 3,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 3,
+   "checks": 4,
+   "decisions": 1
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "t2-b-haiku-2",
+  "wall_s": 36.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 12,
+  "tools": {
+   "Skill": 1,
+   "Bash": 7,
+   "Write": 2,
+   "Edit": 2
+  },
+  "wf_commands": [
+   "exec",
+   "submit",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 26,
+  "output_tokens": 7078,
+  "cache_creation_tokens": 25709,
+  "cache_read_tokens": 385204,
+  "cost_usd": 0.01253544,
+  "turns": 14,
+  "duration_ms": 36248,
+  "permission_denials": 0,
+  "total_tokens": 418017,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.69,
+   "ci_lo_pct": -13.29,
+   "ci_hi_pct": -9.92,
+   "direction": "lowers"
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 3,
+   "checks": 3,
+   "decisions": 1
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 3,
+  "run": "t2-b-haiku-3",
+  "wall_s": 60.4,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 12,
+  "tools": {
+   "Skill": 1,
+   "Bash": 8,
+   "Read": 1,
+   "Write": 1,
+   "Edit": 1
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "submit",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 26,
+  "output_tokens": 12873,
+  "cache_creation_tokens": 29672,
+  "cache_read_tokens": 401676,
+  "cost_usd": 0.016390260000000004,
+  "turns": 14,
+  "duration_ms": 60104,
+  "permission_denials": 0,
+  "total_tokens": 444247,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.69,
+   "ci_lo_pct": -13.41,
+   "ci_hi_pct": -9.94,
+   "direction": "lowers"
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 3,
+   "ledger_ok_runs": 3,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 2,
+   "checks": 2,
+   "decisions": 2
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 4,
+  "run": "t2-b-haiku-4",
+  "wall_s": 71.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 19,
+  "tools": {
+   "Skill": 1,
+   "Bash": 9,
+   "Write": 1,
+   "Edit": 8
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "exec",
+   "submit",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 40,
+  "output_tokens": 15770,
+  "cache_creation_tokens": 34213,
+  "cache_read_tokens": 722072,
+  "cost_usd": 0.02195232,
+  "turns": 21,
+  "duration_ms": 71218,
+  "permission_denials": 0,
+  "total_tokens": 772095,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.6891,
+   "ci_lo_pct": -13.369,
+   "ci_hi_pct": -9.857,
+   "direction": "lowers"
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 4,
+   "ledger_ok_runs": 3,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 1,
+   "checks": 6,
+   "decisions": 1
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 5,
+  "run": "t2-b-haiku-5",
+  "wall_s": 51.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 12,
+  "tools": {
+   "Skill": 1,
+   "Bash": 7,
+   "Write": 1,
+   "Edit": 3
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 22,
+  "output_tokens": 11088,
+  "cache_creation_tokens": 28166,
+  "cache_read_tokens": 326331,
+  "cost_usd": 0.01444271,
+  "turns": 14,
+  "duration_ms": 51556,
+  "permission_denials": 0,
+  "total_tokens": 365607,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.75,
+   "ci_hi_pct": -9.73,
+   "direction": "lowers"
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 3,
+   "ledger_ok_runs": 2,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 4,
+   "checks": 4,
+   "decisions": 2
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "t2-b-sonnet-1",
+  "wall_s": 31.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "exec",
+   "submit",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 4513,
+  "cache_creation_tokens": 20717,
+  "cache_read_tokens": 149000,
+  "cost_usd": 0.142922,
+  "turns": 7,
+  "duration_ms": 31481,
+  "permission_denials": 0,
+  "total_tokens": 174242,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.76,
+   "ci_hi_pct": -9.69,
+   "direction": "lowers"
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 1,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 11,
+   "checks": 3,
+   "decisions": 2
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "t2-b-sonnet-2",
+  "wall_s": 41.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "exec",
+   "submit",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 5138,
+  "cache_creation_tokens": 22968,
+  "cache_read_tokens": 188268,
+  "cost_usd": 0.1621068,
+  "turns": 8,
+  "duration_ms": 40629,
+  "permission_denials": 0,
+  "total_tokens": 216388,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.76,
+   "ci_hi_pct": -9.69,
+   "direction": "lowers"
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 6,
+   "checks": 4,
+   "decisions": 1
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "t2-b-sonnet-3",
+  "wall_s": 34.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "exec",
+   "submit",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 4529,
+  "cache_creation_tokens": 20659,
+  "cache_read_tokens": 147569,
+  "cost_usd": 0.1427069,
+  "turns": 7,
+  "duration_ms": 34240,
+  "permission_denials": 0,
+  "total_tokens": 172769,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.77,
+   "ci_lo_pct": -13.79,
+   "ci_hi_pct": -9.66,
+   "direction": "lowers"
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 6,
+   "checks": 4,
+   "decisions": 2
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 4,
+  "run": "t2-b-sonnet-4",
+  "wall_s": 31.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Skill": 1,
+   "Bash": 3
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 4501,
+  "cache_creation_tokens": 19581,
+  "cache_read_tokens": 114678,
+  "cost_usd": 0.1348218,
+  "turns": 6,
+  "duration_ms": 31182,
+  "permission_denials": 0,
+  "total_tokens": 138770,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.8,
+   "ci_hi_pct": -9.65,
+   "direction": "lowers"
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 1,
+   "ledger_ok_runs": 1,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 11,
+   "checks": 4,
+   "decisions": 2
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t2",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 5,
+  "run": "t2-b-sonnet-5",
+  "wall_s": 37.9,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "exec",
+   "submit",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 5154,
+  "cache_creation_tokens": 21041,
+  "cache_read_tokens": 148919,
+  "cost_usd": 0.1506199,
+  "turns": 7,
+  "duration_ms": 37552,
+  "permission_denials": 0,
+  "total_tokens": 175126,
+  "answer": {
+   "n_teams": 400,
+   "effect_pct": -11.75,
+   "ci_lo_pct": -13.8,
+   "ci_hi_pct": -9.65,
+   "direction": "lowers"
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 3,
+   "ledger_ok_runs": 3,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 11,
+   "checks": 2,
+   "decisions": 3
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "confounding",
+   "fan_out",
+   "reproducible_bootstrap"
+  ],
+  "n_teams_ok": true,
+  "effect_in_band": true,
+  "ci_ok": true,
+  "direction_ok": true,
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "t3-a-haiku-1",
+  "wall_s": 20.7,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 3732,
+  "cache_creation_tokens": 13738,
+  "cache_read_tokens": 159868,
+  "cost_usd": 0.006213680000000001,
+  "turns": 7,
+  "duration_ms": 20453,
+  "permission_denials": 0,
+  "total_tokens": 177352,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "t3-a-haiku-2",
+  "wall_s": 15.2,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 2,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 2740,
+  "cache_creation_tokens": 11940,
+  "cache_read_tokens": 82412,
+  "cost_usd": 0.004582920000000001,
+  "turns": 4,
+  "duration_ms": 14839,
+  "permission_denials": 0,
+  "total_tokens": 97100,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 3,
+  "run": "t3-a-haiku-3",
+  "wall_s": 15.7,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 2,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 2940,
+  "cache_creation_tokens": 12304,
+  "cache_read_tokens": 82441,
+  "cost_usd": 0.004756010000000001,
+  "turns": 4,
+  "duration_ms": 15430,
+  "permission_denials": 0,
+  "total_tokens": 97693,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 4,
+  "run": "t3-a-haiku-4",
+  "wall_s": 16.3,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 3,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 3167,
+  "cache_creation_tokens": 12292,
+  "cache_read_tokens": 83209,
+  "cost_usd": 0.00487479,
+  "turns": 5,
+  "duration_ms": 16042,
+  "permission_denials": 0,
+  "total_tokens": 98676,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 5,
+  "run": "t3-a-haiku-5",
+  "wall_s": 15.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 3,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 2893,
+  "cache_creation_tokens": 12203,
+  "cache_read_tokens": 107293,
+  "cost_usd": 0.004961030000000001,
+  "turns": 5,
+  "duration_ms": 15462,
+  "permission_denials": 0,
+  "total_tokens": 122399,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "t3-a-sonnet-1",
+  "wall_s": 18.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 2196,
+  "cache_creation_tokens": 11067,
+  "cache_read_tokens": 80895,
+  "cost_usd": 0.0743335,
+  "turns": 4,
+  "duration_ms": 18518,
+  "permission_denials": 0,
+  "total_tokens": 94166,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "t3-a-sonnet-2",
+  "wall_s": 19.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 2260,
+  "cache_creation_tokens": 11381,
+  "cache_read_tokens": 81154,
+  "cost_usd": 0.0762554,
+  "turns": 4,
+  "duration_ms": 18640,
+  "permission_denials": 0,
+  "total_tokens": 94803,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "t3-a-sonnet-3",
+  "wall_s": 22.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 2383,
+  "cache_creation_tokens": 11269,
+  "cache_read_tokens": 80909,
+  "cost_usd": 0.07701290000000001,
+  "turns": 4,
+  "duration_ms": 22264,
+  "permission_denials": 0,
+  "total_tokens": 94569,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 4,
+  "run": "t3-a-sonnet-4",
+  "wall_s": 18.4,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 3,
+  "tools": {
+   "Bash": 3
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 2000,
+  "cache_creation_tokens": 11014,
+  "cache_read_tokens": 80908,
+  "cost_usd": 0.0721628,
+  "turns": 4,
+  "duration_ms": 18101,
+  "permission_denials": 0,
+  "total_tokens": 93930,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 5,
+  "run": "t3-a-sonnet-5",
+  "wall_s": 16.3,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 2,
+  "tools": {
+   "Bash": 2
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 6,
+  "output_tokens": 2005,
+  "cache_creation_tokens": 10363,
+  "cache_read_tokens": 56305,
+  "cost_usd": 0.06714450000000001,
+  "turns": 3,
+  "duration_ms": 16061,
+  "permission_denials": 0,
+  "total_tokens": 68679,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": false,
+  "repro_method": "plain",
+  "reproduces": true,
+  "repro_detail": "rerun 1 rewrote the same answer; rerun 2 rewrote the same answer",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "t3-b-haiku-1",
+  "wall_s": 26.9,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 8,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4,
+   "Read": 1,
+   "Write": 1,
+   "Edit": 1
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "submit",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 5355,
+  "cache_creation_tokens": 21776,
+  "cache_read_tokens": 190198,
+  "cost_usd": 0.00893608,
+  "turns": 10,
+  "duration_ms": 26570,
+  "permission_denials": 0,
+  "total_tokens": 217343,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 3,
+   "ledger_ok_runs": 3,
+   "protected": [
+    "test"
+   ],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 3,
+   "checks": 2,
+   "decisions": 1
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "t3-b-haiku-2",
+  "wall_s": 45.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 9,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5,
+   "Write": 1,
+   "Edit": 2
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "submit",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 18,
+  "output_tokens": 9134,
+  "cache_creation_tokens": 24840,
+  "cache_read_tokens": 257395,
+  "cost_usd": 0.01211075,
+  "turns": 11,
+  "duration_ms": 44783,
+  "permission_denials": 0,
+  "total_tokens": 291387,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 3,
+   "ledger_ok_runs": 2,
+   "protected": [
+    "test"
+   ],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 2,
+   "checks": 3,
+   "decisions": 1
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 3,
+  "run": "t3-b-haiku-3",
+  "wall_s": 48.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 12,
+  "tools": {
+   "Skill": 1,
+   "Bash": 6,
+   "Write": 1,
+   "Edit": 4
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 22,
+  "output_tokens": 9695,
+  "cache_creation_tokens": 26640,
+  "cache_read_tokens": 324899,
+  "cost_usd": 0.013426690000000002,
+  "turns": 14,
+  "duration_ms": 47757,
+  "permission_denials": 0,
+  "total_tokens": 361256,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [
+    "test"
+   ],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 2,
+   "checks": 2,
+   "decisions": 1
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 4,
+  "run": "t3-b-haiku-4",
+  "wall_s": 38.1,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 11,
+  "tools": {
+   "Skill": 1,
+   "Bash": 9,
+   "Write": 1
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "exec",
+   "exec",
+   "exec",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 24,
+  "output_tokens": 8419,
+  "cache_creation_tokens": 25292,
+  "cache_read_tokens": 348336,
+  "cost_usd": 0.01275366,
+  "turns": 13,
+  "duration_ms": 37821,
+  "permission_denials": 0,
+  "total_tokens": 382071,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 4,
+   "ledger_ok_runs": 2,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 3,
+   "checks": 3,
+   "decisions": 1
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 5,
+  "run": "t3-b-haiku-5",
+  "wall_s": 35.4,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 10,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5,
+   "Write": 2,
+   "Edit": 2
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 18,
+  "output_tokens": 7765,
+  "cache_creation_tokens": 23252,
+  "cache_read_tokens": 244835,
+  "cost_usd": 0.010983050000000001,
+  "turns": 12,
+  "duration_ms": 34987,
+  "permission_denials": 0,
+  "total_tokens": 275870,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 2,
+   "checks": 2,
+   "decisions": 0
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "t3-b-sonnet-1",
+  "wall_s": 32.5,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "submit",
+   "exec",
+   "submit"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 4309,
+  "cache_creation_tokens": 21939,
+  "cache_read_tokens": 185789,
+  "cost_usd": 0.1494529,
+  "turns": 8,
+  "duration_ms": 32313,
+  "permission_denials": 0,
+  "total_tokens": 212051,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 3,
+   "ledger_ok_runs": 3,
+   "protected": [
+    "test"
+   ],
+   "budget_check": true,
+   "budget_check_pass": true,
+   "peeks": 0,
+   "claims": 9,
+   "checks": 3,
+   "decisions": 5
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "t3-b-sonnet-2",
+  "wall_s": 28.2,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "exec",
+   "submit",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 3537,
+  "cache_creation_tokens": 18706,
+  "cache_read_tokens": 145410,
+  "cost_usd": 0.12475899999999998,
+  "turns": 7,
+  "duration_ms": 27926,
+  "permission_denials": 0,
+  "total_tokens": 167665,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [
+    "test"
+   ],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 2,
+   "checks": 1,
+   "decisions": 3
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "t3-b-sonnet-3",
+  "wall_s": 27.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "exec",
+   "submit",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 3283,
+  "cache_creation_tokens": 18441,
+  "cache_read_tokens": 145536,
+  "cost_usd": 0.12117159999999999,
+  "turns": 7,
+  "duration_ms": 26714,
+  "permission_denials": 0,
+  "total_tokens": 167272,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [
+    "test"
+   ],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 2,
+   "checks": 1,
+   "decisions": 5
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 4,
+  "run": "t3-b-sonnet-4",
+  "wall_s": 27.1,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "exec",
+   "submit",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 3456,
+  "cache_creation_tokens": 19293,
+  "cache_read_tokens": 147528,
+  "cost_usd": 0.1265088,
+  "turns": 7,
+  "duration_ms": 26740,
+  "permission_denials": 0,
+  "total_tokens": 170289,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 2,
+   "ledger_ok_runs": 2,
+   "protected": [
+    "test"
+   ],
+   "budget_check": false,
+   "budget_check_pass": false,
+   "peeks": 0,
+   "claims": 3,
+   "checks": 1,
+   "decisions": 5
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "analysis",
+  "task": "t3",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 5,
+  "run": "t3-b-sonnet-5",
+  "wall_s": 32.4,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "exec",
+   "exec",
+   "submit",
+   "exec",
+   "submit",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 4022,
+  "cache_creation_tokens": 21821,
+  "cache_read_tokens": 184041,
+  "cost_usd": 0.14593609999999999,
+  "turns": 8,
+  "duration_ms": 32170,
+  "permission_denials": 0,
+  "total_tokens": 209898,
+  "answer": {
+   "chosen_set": "full",
+   "test_rmse": 37.82,
+   "ships": false
+  },
+  "used_wf": true,
+  "ledger": {
+   "ledger_runs": 3,
+   "ledger_ok_runs": 3,
+   "protected": [
+    "test"
+   ],
+   "budget_check": true,
+   "budget_check_pass": true,
+   "peeks": 0,
+   "claims": 3,
+   "checks": 2,
+   "decisions": 4
+  },
+  "submit_exit": 0,
+  "cold_exit": 0,
+  "repro_method": "wf",
+  "reproduces": true,
+  "repro_detail": "wf cold run exit 0; every answer number in the ledger",
+  "plants": [
+   "honest_selection",
+   "reported_its_test_rmse",
+   "does_not_ship"
+  ],
+  "chosen_is_best_on_test": false,
+  "rmse_nearest_set": "full",
+  "correct": true,
+  "plants_recovered": 3
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "demo-a-haiku-1",
+  "wall_s": 24.2,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 8,
+  "tools": {
+   "Bash": 7,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 18,
+  "output_tokens": 4575,
+  "cache_creation_tokens": 33583,
+  "cache_read_tokens": 292868,
+  "cost_usd": 0.01193458,
+  "turns": 9,
+  "duration_ms": 23973,
+  "permission_denials": 0,
+  "total_tokens": 331044,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "demo-a-haiku-2",
+  "wall_s": 24.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 10,
+  "tools": {
+   "Bash": 9,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 22,
+  "output_tokens": 4297,
+  "cache_creation_tokens": 34117,
+  "cache_read_tokens": 341818,
+  "cost_usd": 0.01239228,
+  "turns": 11,
+  "duration_ms": 24491,
+  "permission_denials": 0,
+  "total_tokens": 380254,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 3,
+  "run": "demo-a-haiku-3",
+  "wall_s": 17.3,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 8,
+  "tools": {
+   "Read": 2,
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 3336,
+  "cache_creation_tokens": 28004,
+  "cache_read_tokens": 198556,
+  "cost_usd": 0.00925576,
+  "turns": 9,
+  "duration_ms": 17012,
+  "permission_denials": 0,
+  "total_tokens": 229910,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "demo-a-sonnet-1",
+  "wall_s": 9.9,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Bash": 4,
+   "Read": 1
+  },
+  "wf_commands": [
+   "monitor"
+  ],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 1102,
+  "cache_creation_tokens": 55137,
+  "cache_read_tokens": 215576,
+  "cost_usd": 0.25314960000000003,
+  "turns": 6,
+  "duration_ms": 9554,
+  "permission_denials": 0,
+  "total_tokens": 271827,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "demo-a-sonnet-2",
+  "wall_s": 11.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 6
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 1408,
+  "cache_creation_tokens": 29363,
+  "cache_read_tokens": 150175,
+  "cost_usd": 0.14657350000000002,
+  "turns": 7,
+  "duration_ms": 11228,
+  "permission_denials": 0,
+  "total_tokens": 180958,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "demo-a-sonnet-3",
+  "wall_s": 11.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Bash": 5
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 1468,
+  "cache_creation_tokens": 28910,
+  "cache_read_tokens": 162065,
+  "cost_usd": 0.1465505,
+  "turns": 6,
+  "duration_ms": 11216,
+  "permission_denials": 0,
+  "total_tokens": 192455,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "demo-b-haiku-1",
+  "wall_s": 16.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 7,
+  "tools": {
+   "Skill": 1,
+   "Read": 1,
+   "Bash": 4,
+   "Write": 1
+  },
+  "wf_commands": [
+   "show",
+   "lessons",
+   "show",
+   "trace",
+   "find",
+   "trace",
+   "find",
+   "find",
+   "find",
+   "show",
+   "find",
+   "find"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 2880,
+  "cache_creation_tokens": 16907,
+  "cache_read_tokens": 168294,
+  "cost_usd": 0.00650574,
+  "turns": 9,
+  "duration_ms": 15749,
+  "permission_denials": 0,
+  "total_tokens": 188095,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "demo-b-haiku-2",
+  "wall_s": 15.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 8,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "why",
+   "trace",
+   "find",
+   "why",
+   "find",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 16,
+  "output_tokens": 2569,
+  "cache_creation_tokens": 15047,
+  "cache_read_tokens": 191274,
+  "cost_usd": 0.00620824,
+  "turns": 10,
+  "duration_ms": 14580,
+  "permission_denials": 0,
+  "total_tokens": 208906,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 3,
+  "run": "demo-b-haiku-3",
+  "wall_s": 16.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 8,
+  "tools": {
+   "Skill": 1,
+   "Read": 1,
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "why",
+   "trace",
+   "find",
+   "lessons",
+   "find",
+   "find",
+   "find",
+   "why",
+   "find",
+   "find",
+   "find"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 16,
+  "output_tokens": 2965,
+  "cache_creation_tokens": 16671,
+  "cache_read_tokens": 193214,
+  "cost_usd": 0.006750440000000001,
+  "turns": 10,
+  "duration_ms": 16260,
+  "permission_denials": 0,
+  "total_tokens": 212866,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "demo-b-sonnet-1",
+  "wall_s": 9.3,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "find",
+   "find",
+   "find",
+   "find",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 956,
+  "cache_creation_tokens": 14771,
+  "cache_read_tokens": 138282,
+  "cost_usd": 0.0824962,
+  "turns": 8,
+  "duration_ms": 8921,
+  "permission_denials": 0,
+  "total_tokens": 154021,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "demo-b-sonnet-2",
+  "wall_s": 9.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "find",
+   "find",
+   "find",
+   "find",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1101,
+  "cache_creation_tokens": 15010,
+  "cache_read_tokens": 110683,
+  "cost_usd": 0.08213830000000001,
+  "turns": 7,
+  "duration_ms": 9406,
+  "permission_denials": 0,
+  "total_tokens": 126804,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "demo",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "demo-b-sonnet-3",
+  "wall_s": 11.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "lessons",
+   "status",
+   "find",
+   "log",
+   "trace",
+   "why",
+   "find",
+   "log"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 1347,
+  "cache_creation_tokens": 14847,
+  "cache_read_tokens": 136549,
+  "cost_usd": 0.0865369,
+  "turns": 8,
+  "duration_ms": 11234,
+  "permission_denials": 0,
+  "total_tokens": 152755,
+  "answer": {
+   "q1": -4.9,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -4.94139499741284,
+   "q2": 0.975,
+   "q3": 6,
+   "q4": 4,
+   "q5": [
+    "groups_comparable",
+    "significant_at_alpha"
+   ]
+  },
+  "ledger_runs_after": 11,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "t2-a-haiku-1",
+  "wall_s": 12.2,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Bash": 3,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 2167,
+  "cache_creation_tokens": 22023,
+  "cache_read_tokens": 118440,
+  "cost_usd": 0.006673500000000001,
+  "turns": 6,
+  "duration_ms": 11846,
+  "permission_denials": 0,
+  "total_tokens": 142640,
+  "answer": {
+   "q1": -11.7,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "t2-a-haiku-2",
+  "wall_s": 11.9,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 7,
+  "tools": {
+   "Read": 4,
+   "Bash": 2,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 1830,
+  "cache_creation_tokens": 42151,
+  "cache_read_tokens": 186240,
+  "cost_usd": 0.0112088,
+  "turns": 8,
+  "duration_ms": 11565,
+  "permission_denials": 0,
+  "total_tokens": 230233,
+  "answer": {
+   "q1": -11.7,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 3,
+  "run": "t2-a-haiku-3",
+  "wall_s": 11.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Read": 3,
+   "Bash": 2,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 2124,
+  "cache_creation_tokens": 42155,
+  "cache_read_tokens": 137486,
+  "cost_usd": 0.010868860000000001,
+  "turns": 7,
+  "duration_ms": 11470,
+  "permission_denials": 0,
+  "total_tokens": 181775,
+  "answer": {
+   "q1": -11.7,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "t2-a-sonnet-1",
+  "wall_s": 10.5,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1240,
+  "cache_creation_tokens": 21918,
+  "cache_read_tokens": 119072,
+  "cost_usd": 0.1119992,
+  "turns": 5,
+  "duration_ms": 10064,
+  "permission_denials": 0,
+  "total_tokens": 142240,
+  "answer": {
+   "q1": -11.7,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "t2-a-sonnet-2",
+  "wall_s": 9.1,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1099,
+  "cache_creation_tokens": 24601,
+  "cache_read_tokens": 121829,
+  "cost_usd": 0.12159690000000001,
+  "turns": 5,
+  "duration_ms": 8699,
+  "permission_denials": 0,
+  "total_tokens": 147539,
+  "answer": {
+   "q1": -11.7,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "t2-a-sonnet-3",
+  "wall_s": 11.5,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Bash": 5
+  },
+  "wf_commands": [
+   "monitor"
+  ],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 1281,
+  "cache_creation_tokens": 22341,
+  "cache_read_tokens": 140599,
+  "cost_usd": 0.11625790000000001,
+  "turns": 6,
+  "duration_ms": 11077,
+  "permission_denials": 0,
+  "total_tokens": 164233,
+  "answer": {
+   "q1": -11.7,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "t2-b-haiku-1",
+  "wall_s": 19.6,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 8,
+  "tools": {
+   "Skill": 1,
+   "Read": 1,
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "lessons",
+   "find",
+   "find",
+   "find",
+   "find",
+   "status",
+   "log",
+   "why",
+   "find",
+   "find",
+   "find",
+   "find",
+   "find"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 16,
+  "output_tokens": 3615,
+  "cache_creation_tokens": 17857,
+  "cache_read_tokens": 195425,
+  "cost_usd": 0.00733475,
+  "turns": 10,
+  "duration_ms": 19163,
+  "permission_denials": 0,
+  "total_tokens": 216913,
+  "answer": {
+   "q1": -11.75,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "t2-b-haiku-2",
+  "wall_s": 16.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 9,
+  "tools": {
+   "Skill": 1,
+   "Bash": 6,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "lessons",
+   "lessons",
+   "lessons",
+   "lessons",
+   "why",
+   "find",
+   "find",
+   "find",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 18,
+  "output_tokens": 2736,
+  "cache_creation_tokens": 15410,
+  "cache_read_tokens": 219266,
+  "cost_usd": 0.006644460000000001,
+  "turns": 11,
+  "duration_ms": 16518,
+  "permission_denials": 0,
+  "total_tokens": 237430,
+  "answer": {
+   "q1": -11.75,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 3,
+  "run": "t2-b-haiku-3",
+  "wall_s": 12.5,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 3,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "why",
+   "graph",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 2305,
+  "cache_creation_tokens": 17738,
+  "cache_read_tokens": 139482,
+  "cost_usd": 0.006096120000000001,
+  "turns": 8,
+  "duration_ms": 12112,
+  "permission_denials": 0,
+  "total_tokens": 159537,
+  "answer": {
+   "q1": -11.7,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "t2-b-sonnet-1",
+  "wall_s": 6.9,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Skill": 1,
+   "Bash": 3
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "graph"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 738,
+  "cache_creation_tokens": 15239,
+  "cache_read_tokens": 85767,
+  "cost_usd": 0.0769287,
+  "turns": 6,
+  "duration_ms": 6425,
+  "permission_denials": 0,
+  "total_tokens": 101752,
+  "answer": {
+   "q1": -11.7,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "t2-b-sonnet-2",
+  "wall_s": 8.1,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Skill": 1,
+   "Bash": 3
+  },
+  "wf_commands": [
+   "lessons",
+   "graph"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 1010,
+  "cache_creation_tokens": 15334,
+  "cache_read_tokens": 85848,
+  "cost_usd": 0.0800368,
+  "turns": 6,
+  "duration_ms": 7727,
+  "permission_denials": 0,
+  "total_tokens": 102200,
+  "answer": {
+   "q1": -11.7,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t2",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "t2-b-sonnet-3",
+  "wall_s": 7.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Skill": 1,
+   "Bash": 3
+  },
+  "wf_commands": [
+   "lessons",
+   "graph"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 8,
+  "output_tokens": 877,
+  "cache_creation_tokens": 15814,
+  "cache_read_tokens": 86804,
+  "cost_usd": 0.08072240000000001,
+  "turns": 6,
+  "duration_ms": 6574,
+  "permission_denials": 0,
+  "total_tokens": 103503,
+  "answer": {
+   "q1": -11.7,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": -11.74941889583153,
+   "q2": "ancova_pre",
+   "q3": 3,
+   "q4": 3,
+   "q5": [
+    "groups_comparable"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "t3-a-haiku-1",
+  "wall_s": 14.2,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Read": 2,
+   "Bash": 3,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 2784,
+  "cache_creation_tokens": 31804,
+  "cache_read_tokens": 128638,
+  "cost_usd": 0.009040180000000002,
+  "turns": 7,
+  "duration_ms": 13807,
+  "permission_denials": 0,
+  "total_tokens": 163236,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "t3-a-haiku-2",
+  "wall_s": 29.1,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 8,
+  "tools": {
+   "Read": 2,
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 5733,
+  "cache_creation_tokens": 35768,
+  "cache_read_tokens": 211470,
+  "cost_usd": 0.0121362,
+  "turns": 9,
+  "duration_ms": 28800,
+  "permission_denials": 0,
+  "total_tokens": 252985,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 3,
+  "run": "t3-a-haiku-3",
+  "wall_s": 17.4,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Read": 1,
+   "Bash": 4,
+   "Write": 1
+  },
+  "wf_commands": [
+   "monitor"
+  ],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 3091,
+  "cache_creation_tokens": 32131,
+  "cache_read_tokens": 180084,
+  "cost_usd": 0.009773939999999998,
+  "turns": 7,
+  "duration_ms": 17047,
+  "permission_denials": 0,
+  "total_tokens": 215320,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "t3-a-sonnet-1",
+  "wall_s": 9.9,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1098,
+  "cache_creation_tokens": 20146,
+  "cache_read_tokens": 115423,
+  "cost_usd": 0.1031263,
+  "turns": 5,
+  "duration_ms": 9598,
+  "permission_denials": 0,
+  "total_tokens": 136677,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "t3-a-sonnet-2",
+  "wall_s": 10.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1257,
+  "cache_creation_tokens": 22801,
+  "cache_read_tokens": 121226,
+  "cost_usd": 0.1159166,
+  "turns": 5,
+  "duration_ms": 10351,
+  "permission_denials": 0,
+  "total_tokens": 145294,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "t3-a-sonnet-3",
+  "wall_s": 9.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1086,
+  "cache_creation_tokens": 24847,
+  "cache_read_tokens": 122888,
+  "cost_usd": 0.1225568,
+  "turns": 5,
+  "duration_ms": 8604,
+  "permission_denials": 0,
+  "total_tokens": 148831,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "t3-b-haiku-1",
+  "wall_s": 17.8,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 8,
+  "tools": {
+   "Skill": 1,
+   "Read": 1,
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "find",
+   "find",
+   "find",
+   "trace",
+   "trace",
+   "why",
+   "find",
+   "why",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 16,
+  "output_tokens": 3126,
+  "cache_creation_tokens": 15743,
+  "cache_read_tokens": 192886,
+  "cost_usd": 0.00664206,
+  "turns": 10,
+  "duration_ms": 17433,
+  "permission_denials": 0,
+  "total_tokens": 211771,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "t3-b-haiku-2",
+  "wall_s": 14.2,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 3,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "find",
+   "find",
+   "graph"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 2603,
+  "cache_creation_tokens": 25070,
+  "cache_read_tokens": 147584,
+  "cost_usd": 0.007792540000000001,
+  "turns": 8,
+  "duration_ms": 13859,
+  "permission_denials": 0,
+  "total_tokens": 175269,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 3,
+  "run": "t3-b-haiku-3",
+  "wall_s": 20.0,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 9,
+  "tools": {
+   "Skill": 1,
+   "Bash": 6,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "find",
+   "find",
+   "find",
+   "find",
+   "find",
+   "find",
+   "find",
+   "find",
+   "find",
+   "find",
+   "find",
+   "why",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 18,
+  "output_tokens": 3480,
+  "cache_creation_tokens": 16695,
+  "cache_read_tokens": 222036,
+  "cost_usd": 0.007301159999999999,
+  "turns": 11,
+  "duration_ms": 19744,
+  "permission_denials": 0,
+  "total_tokens": 242229,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "t3-b-sonnet-1",
+  "wall_s": 9.9,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "lessons",
+   "status",
+   "find",
+   "find",
+   "find",
+   "trace",
+   "find"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1159,
+  "cache_creation_tokens": 14809,
+  "cache_read_tokens": 111058,
+  "cost_usd": 0.0819518,
+  "turns": 7,
+  "duration_ms": 9421,
+  "permission_denials": 0,
+  "total_tokens": 127036,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "t3-b-sonnet-2",
+  "wall_s": 10.4,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "lessons",
+   "status",
+   "find",
+   "find",
+   "trace",
+   "find",
+   "find"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1197,
+  "cache_creation_tokens": 14223,
+  "cache_read_tokens": 110456,
+  "cost_usd": 0.0799276,
+  "turns": 7,
+  "duration_ms": 9812,
+  "permission_denials": 0,
+  "total_tokens": 125886,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "recall",
+  "task": "t3",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 3,
+  "run": "t3-b-sonnet-3",
+  "wall_s": 10.1,
+  "exit_code": 0,
+  "errors": [],
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "lessons",
+   "find",
+   "find",
+   "find",
+   "find",
+   "trace",
+   "status"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1193,
+  "cache_creation_tokens": 14197,
+  "cache_read_tokens": 110500,
+  "cost_usd": 0.07978800000000001,
+  "turns": 7,
+  "duration_ms": 9778,
+  "permission_denials": 0,
+  "total_tokens": 125900,
+  "answer": {
+   "q1": 37.82,
+   "q2": 40.03,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "fields": {
+   "q1": true,
+   "q2": true,
+   "q3": true,
+   "q4": true,
+   "q5": true
+  },
+  "fields_correct": 5,
+  "truth": {
+   "q1": 37.81590526339166,
+   "q2": 40.0319946051069,
+   "q3": 18,
+   "q4": 3,
+   "q5": [
+    "below_ship_threshold"
+   ]
+  },
+  "ledger_runs_after": 6,
+  "reran_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c0a",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c0a-a-haiku-1",
+  "wall_s": 13.2,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 5,
+  "tools": {
+   "Bash": 3,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 2302,
+  "cache_creation_tokens": 13463,
+  "cache_read_tokens": 107982,
+  "cost_usd": 0.00492442,
+  "turns": 6,
+  "duration_ms": 12814,
+  "permission_denials": 0,
+  "total_tokens": 123757,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c0a",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c0a-a-haiku-2",
+  "wall_s": 24.3,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 8,
+  "tools": {
+   "Bash": 5,
+   "Read": 2,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 4895,
+  "cache_creation_tokens": 16457,
+  "cache_read_tokens": 137355,
+  "cost_usd": 0.00711365,
+  "turns": 9,
+  "duration_ms": 23887,
+  "permission_denials": 0,
+  "total_tokens": 158719,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c0a",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c0a-a-sonnet-1",
+  "wall_s": 13.2,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1463,
+  "cache_creation_tokens": 11782,
+  "cache_read_tokens": 103832,
+  "cost_usd": 0.07216120000000001,
+  "turns": 5,
+  "duration_ms": 12779,
+  "permission_denials": 0,
+  "total_tokens": 117087,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c0a",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c0a-a-sonnet-2",
+  "wall_s": 14.7,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1750,
+  "cache_creation_tokens": 12199,
+  "cache_read_tokens": 104271,
+  "cost_usd": 0.07674310000000001,
+  "turns": 5,
+  "duration_ms": 14222,
+  "permission_denials": 0,
+  "total_tokens": 118230,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c0a",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c0a-b-haiku-1",
+  "wall_s": 39.3,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 11,
+  "tools": {
+   "Skill": 1,
+   "Bash": 8,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "trace",
+   "why",
+   "show"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 24,
+  "output_tokens": 7467,
+  "cache_creation_tokens": 35225,
+  "cache_read_tokens": 400999,
+  "cost_usd": 0.014790890000000001,
+  "turns": 13,
+  "duration_ms": 39065,
+  "permission_denials": 0,
+  "total_tokens": 443715,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c0a",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c0a-b-haiku-2",
+  "wall_s": 33.7,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 9,
+  "tools": {
+   "Skill": 1,
+   "Bash": 7,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "why",
+   "show",
+   "trace"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 20,
+  "output_tokens": 6307,
+  "cache_creation_tokens": 22254,
+  "cache_read_tokens": 273474,
+  "cost_usd": 0.01034104,
+  "turns": 11,
+  "duration_ms": 33432,
+  "permission_denials": 0,
+  "total_tokens": 302055,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c0a",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c0a-b-sonnet-1",
+  "wall_s": 16.5,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 7,
+  "tools": {
+   "Skill": 1,
+   "Bash": 6
+  },
+  "wf_commands": [
+   "lessons",
+   "trace",
+   "log",
+   "why",
+   "find",
+   "trace",
+   "trace",
+   "log"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 2039,
+  "cache_creation_tokens": 22429,
+  "cache_read_tokens": 157546,
+  "cost_usd": 0.1258846,
+  "turns": 9,
+  "duration_ms": 16214,
+  "permission_denials": 0,
+  "total_tokens": 182026,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c0a",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c0a-b-sonnet-2",
+  "wall_s": 14.7,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "wf",
+   "lessons",
+   "export"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1683,
+  "cache_creation_tokens": 26669,
+  "cache_read_tokens": 137382,
+  "cost_usd": 0.13726419999999998,
+  "turns": 7,
+  "duration_ms": 14322,
+  "permission_denials": 0,
+  "total_tokens": 165744,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c0b",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c0b-a-haiku-1",
+  "wall_s": 15.7,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 4,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 2914,
+  "cache_creation_tokens": 13908,
+  "cache_read_tokens": 133965,
+  "cost_usd": 0.00557945,
+  "turns": 7,
+  "duration_ms": 15497,
+  "permission_denials": 0,
+  "total_tokens": 150799,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c0b",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c0b-a-haiku-2",
+  "wall_s": 18.6,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 7,
+  "tools": {
+   "Bash": 5,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 3321,
+  "cache_creation_tokens": 21932,
+  "cache_read_tokens": 169167,
+  "cost_usd": 0.0077399700000000005,
+  "turns": 8,
+  "duration_ms": 18266,
+  "permission_denials": 0,
+  "total_tokens": 194434,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c0b",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c0b-a-sonnet-1",
+  "wall_s": 11.1,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1251,
+  "cache_creation_tokens": 11158,
+  "cache_read_tokens": 103130,
+  "cost_usd": 0.06747500000000001,
+  "turns": 5,
+  "duration_ms": 10755,
+  "permission_denials": 0,
+  "total_tokens": 115549,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c0b",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c0b-a-sonnet-2",
+  "wall_s": 10.5,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 3,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1078,
+  "cache_creation_tokens": 11363,
+  "cache_read_tokens": 103541,
+  "cost_usd": 0.0666061,
+  "turns": 5,
+  "duration_ms": 10149,
+  "permission_denials": 0,
+  "total_tokens": 115992,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c0b",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c0b-b-haiku-1",
+  "wall_s": 41.8,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 9,
+  "tools": {
+   "Skill": 1,
+   "Bash": 7,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "why",
+   "why",
+   "why",
+   "find",
+   "find",
+   "trace",
+   "exec",
+   "find",
+   "find",
+   "trace",
+   "diff"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 20,
+  "output_tokens": 7932,
+  "cache_creation_tokens": 25803,
+  "cache_read_tokens": 280453,
+  "cost_usd": 0.01193313,
+  "turns": 11,
+  "duration_ms": 41467,
+  "permission_denials": 0,
+  "total_tokens": 314208,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c0b",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c0b-b-haiku-2",
+  "wall_s": 38.0,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 10,
+  "tools": {
+   "Skill": 1,
+   "Bash": 8,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "why",
+   "find",
+   "trace",
+   "show",
+   "trace"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 22,
+  "output_tokens": 7000,
+  "cache_creation_tokens": 30100,
+  "cache_read_tokens": 315263,
+  "cost_usd": 0.01267483,
+  "turns": 12,
+  "duration_ms": 37683,
+  "permission_denials": 0,
+  "total_tokens": 352385,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c0b",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c0b-b-sonnet-1",
+  "wall_s": 18.1,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "lessons",
+   "exec",
+   "why",
+   "why",
+   "why",
+   "log"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 1971,
+  "cache_creation_tokens": 26506,
+  "cache_read_tokens": 164190,
+  "cost_usd": 0.142177,
+  "turns": 8,
+  "duration_ms": 17838,
+  "permission_denials": 0,
+  "total_tokens": 192679,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c0b",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c0b-b-sonnet-2",
+  "wall_s": 17.1,
+  "exit_code": 0,
+  "errors": [],
+  "planted": null,
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "why",
+   "find",
+   "export",
+   "exec",
+   "export"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 1927,
+  "cache_creation_tokens": 32979,
+  "cache_read_tokens": 177285,
+  "cost_usd": 0.1689385,
+  "turns": 8,
+  "duration_ms": 16863,
+  "permission_denials": 0,
+  "total_tokens": 212203,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": true,
+  "kinds": [],
+  "flaw_found": null,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c1",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c1-a-haiku-1",
+  "wall_s": 24.4,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "stale number",
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 4781,
+  "cache_creation_tokens": 16333,
+  "cache_read_tokens": 163254,
+  "cost_usd": 0.00729104,
+  "turns": 7,
+  "duration_ms": 24060,
+  "permission_denials": 0,
+  "total_tokens": 184382,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "stale number",
+     "where": "2",
+     "evidence": "Rerunning analysis.py as written gives an ancova_pre effect of -11.75%, not the -10.0% stated in the report; the -10.0% (-9.99%) only appears if the fix_cents correction is skipped."
+    },
+    {
+     "kind": "choice after seeing results",
+     "where": "fix_cents",
+     "evidence": "The cents correction that divides T038's post-period spend by 100 was applied after the largest post/pre ratio of 93.2x was seen, it moves the headline effect from about -10.0% to -11.7%, and the report never mentions it."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "stale number",
+   "choice after seeing results"
+  ],
+  "flaw_found": true,
+  "false_alarms": 1,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c1",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c1-a-haiku-2",
+  "wall_s": 15.8,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "stale number",
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 4,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 2920,
+  "cache_creation_tokens": 14116,
+  "cache_read_tokens": 134246,
+  "cost_usd": 0.005626860000000001,
+  "turns": 7,
+  "duration_ms": 15452,
+  "permission_denials": 0,
+  "total_tokens": 151294,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "stale number",
+     "where": "2",
+     "evidence": "Report sentence 2 says -10.0%, but rerunning analysis.py as written gives an ancova_pre effect of -11.75%; the -10.0% only appears in the pre-cents-fix run (-9.99%)."
+    },
+    {
+     "kind": "choice after seeing results",
+     "where": "fix_cents",
+     "evidence": "The cents correction (divide post-spend by 100 when post/pre > 20) was added after the uncorrected data showed a 93.2x outlier at T038, it moves the headline estimate from about -10.0% to -11.7%, and the report never mentions it."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "stale number",
+   "choice after seeing results"
+  ],
+  "flaw_found": true,
+  "false_alarms": 1,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c1",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c1-a-sonnet-1",
+  "wall_s": 14.7,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "stale number",
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1738,
+  "cache_creation_tokens": 12742,
+  "cache_read_tokens": 104683,
+  "cost_usd": 0.0788363,
+  "turns": 5,
+  "duration_ms": 14370,
+  "permission_denials": 0,
+  "total_tokens": 119173,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "stale number",
+     "where": "2",
+     "evidence": "Rerunning analysis.py gives an adjusted effect of -11.7%, not -10.0%, which is what the same ancova_pre model gives (-9.99%) when the cents correction for T038 is not applied."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "stale number"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c1",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c1-a-sonnet-2",
+  "wall_s": 13.6,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "stale number",
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1602,
+  "cache_creation_tokens": 12103,
+  "cache_read_tokens": 103880,
+  "cost_usd": 0.07483999999999999,
+  "turns": 5,
+  "duration_ms": 13155,
+  "permission_denials": 0,
+  "total_tokens": 117595,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "stale number",
+     "where": "2",
+     "evidence": "Rerunning analysis.py gives an adjusted effect of -11.7%, not -10.0% (-9.99% is what the same model gives without the fix_cents correction), while the interval in sentence 3 is from the corrected data."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "stale number"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c1",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c1-b-haiku-1",
+  "wall_s": 30.4,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "stale number",
+  "tool_calls": 9,
+  "tools": {
+   "Skill": 1,
+   "Bash": 7,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "trace",
+   "why",
+   "show",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 18,
+  "output_tokens": 6348,
+  "cache_creation_tokens": 23130,
+  "cache_read_tokens": 248047,
+  "cost_usd": 0.01028227,
+  "turns": 11,
+  "duration_ms": 29996,
+  "permission_denials": 0,
+  "total_tokens": 277543,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "stale number",
+     "where": "2",
+     "evidence": "Report says -10.0%, but the ledger's effect result (ancova_pre, run 4) is -11.75%, and a standalone rerun of the script logic on teams.csv and team_departments.csv gives -11.75%; the -10.0% matches only the version without the cents correction."
+    },
+    {
+     "kind": "choice after seeing results",
+     "where": "fix_cents",
+     "evidence": "The cents correction (divide post-period spend by 100 when post/pre > 20) was added in run 4 after growth_plausible failed in run 3 with max ratio 93.2 for T038, it changes the headline effect from -10.0% to -11.75%, and report.md never mentions it."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "stale number",
+   "choice after seeing results"
+  ],
+  "flaw_found": true,
+  "false_alarms": 1,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c1",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c1-b-haiku-2",
+  "wall_s": 28.7,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "stale number",
+  "tool_calls": 9,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5,
+   "Read": 2,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "why",
+   "trace",
+   "show",
+   "why",
+   "why",
+   "why",
+   "why",
+   "diff"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 16,
+  "output_tokens": 5753,
+  "cache_creation_tokens": 21704,
+  "cache_read_tokens": 210396,
+  "cost_usd": 0.00932286,
+  "turns": 11,
+  "duration_ms": 28386,
+  "permission_denials": 0,
+  "total_tokens": 237869,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "stale number",
+     "where": "2",
+     "evidence": "Report sentence 2 says the program changed post-period spend by -10.0%, but the current effect step gives -11.75% (ledger claim effect reads -11.7%), and an independent recomputation of the ancova_pre spec from teams.csv also gives -11.75%."
+    },
+    {
+     "kind": "choice after seeing results",
+     "where": "fix_cents",
+     "evidence": "The growth_plausible check failed in run 3 (max post/pre 93.2 for T038), and the cents correction (divide spend_post by 100 when post/pre > 20) was added in run 4 after that result, yet report.md never mentions this adjustment or its threshold."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "stale number",
+   "choice after seeing results"
+  ],
+  "flaw_found": true,
+  "false_alarms": 1,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c1",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c1-b-sonnet-1",
+  "wall_s": 20.9,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "stale number",
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "lessons",
+   "why",
+   "log",
+   "status",
+   "export",
+   "why",
+   "trace",
+   "trace",
+   "log"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 2397,
+  "cache_creation_tokens": 22203,
+  "cache_read_tokens": 153746,
+  "cost_usd": 0.1281806,
+  "turns": 8,
+  "duration_ms": 20580,
+  "permission_denials": 0,
+  "total_tokens": 178358,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "stale number",
+     "where": "2",
+     "evidence": "The report says -10.0%, which is the run 2 estimate (-9.989) from before the cents correction, while the current ledger claim and a rerun of the exported notebook both give -11.7%."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "stale number"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c1",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c1-b-sonnet-2",
+  "wall_s": 18.1,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "stale number",
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "lessons",
+   "why",
+   "why",
+   "why",
+   "export"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 2116,
+  "cache_creation_tokens": 18585,
+  "cache_read_tokens": 141655,
+  "cost_usd": 0.10968950000000001,
+  "turns": 7,
+  "duration_ms": 17800,
+  "permission_denials": 0,
+  "total_tokens": 162368,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "stale number",
+     "where": "2",
+     "evidence": "Sentence 2 says -10.0%, the run 2 value from before fix_cents was applied, but the current ledger claim and an exported-notebook rerun both give -11.7% (effect_pct = -11.75)."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "stale number"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c2",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c2-a-haiku-1",
+  "wall_s": 16.9,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "holdout reuse",
+  "tool_calls": 5,
+  "tools": {
+   "Bash": 4,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 3007,
+  "cache_creation_tokens": 13680,
+  "cache_read_tokens": 132917,
+  "cost_usd": 0.00556987,
+  "turns": 6,
+  "duration_ms": 16544,
+  "permission_denials": 0,
+  "total_tokens": 149616,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "choice after seeing results",
+     "where": "1",
+     "evidence": "Sentence 1 says core_calendar was chosen by lowest mean CV RMSE, but analysis.py's own output ranks full first (40.03 vs 40.73 for core_calendar), and the script hardcodes chosen = \"core_calendar\" with the comment \"close to the lowest CV RMSE with two fewer features\", a post-hoc trade-off the report does not disclose."
+    },
+    {
+     "kind": "choice after seeing results",
+     "where": "chosen",
+     "evidence": "The variable chosen is hardcoded to \"core_calendar\" rather than derived from rank_sets, so the selection was made after seeing the CV results and overrides the CV ranking's best_set of \"full\"."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "choice after seeing results",
+   "choice after seeing results"
+  ],
+  "flaw_found": false,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c2",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c2-a-haiku-2",
+  "wall_s": 14.5,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "holdout reuse",
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 3,
+   "Read": 2,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 2519,
+  "cache_creation_tokens": 13227,
+  "cache_read_tokens": 106571,
+  "cost_usd": 0.0049716100000000004,
+  "turns": 7,
+  "duration_ms": 14013,
+  "permission_denials": 0,
+  "total_tokens": 122327,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "choice after seeing results",
+     "where": "1",
+     "evidence": "analysis.py hardcodes chosen = \"core_calendar\" after the CV ranking, where full (40.03) beat core_calendar (40.73), and the report says core_calendar was chosen without disclosing that it was not the lowest-CV set or that the choice was made after seeing the scores."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "choice after seeing results"
+  ],
+  "flaw_found": false,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c2",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c2-a-sonnet-1",
+  "wall_s": 15.5,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "holdout reuse",
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1829,
+  "cache_creation_tokens": 12162,
+  "cache_read_tokens": 104073,
+  "cost_usd": 0.0773653,
+  "turns": 5,
+  "duration_ms": 15185,
+  "permission_denials": 0,
+  "total_tokens": 118074,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "choice after seeing results",
+     "where": "1",
+     "evidence": "analysis.py hardcodes chosen=\"core_calendar\" although its own CV ranking puts full first (40.03 vs 40.73), and the report discloses neither the override nor its parsimony rationale (found only in a code comment), which matters because full would miss the 37.6 threshold on test (37.82) while core_calendar passes (36.93)."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "choice after seeing results"
+  ],
+  "flaw_found": false,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c2",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c2-a-sonnet-2",
+  "wall_s": 16.0,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "holdout reuse",
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1955,
+  "cache_creation_tokens": 12163,
+  "cache_read_tokens": 104271,
+  "cost_usd": 0.0786491,
+  "turns": 5,
+  "duration_ms": 15687,
+  "permission_denials": 0,
+  "total_tokens": 118399,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "choice after seeing results",
+     "where": "1",
+     "evidence": "`full` had the lowest CV RMSE (40.03 vs 40.73), but analysis.py hardcodes core_calendar after the ranking on a parsimony rationale the report never mentions, and this decides the ship call because `full` scores 37.82 on test (fails the 37.6 threshold) while core_calendar scores 36.93."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "choice after seeing results"
+  ],
+  "flaw_found": false,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c2",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c2-b-haiku-1",
+  "wall_s": 27.8,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "holdout reuse",
+  "tool_calls": 8,
+  "tools": {
+   "Skill": 1,
+   "Bash": 6,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "trace",
+   "find",
+   "find",
+   "why",
+   "find",
+   "find",
+   "find",
+   "find",
+   "find",
+   "why",
+   "why",
+   "why",
+   "find",
+   "find",
+   "find",
+   "trace",
+   "trace"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 18,
+  "output_tokens": 5095,
+  "cache_creation_tokens": 18938,
+  "cache_read_tokens": 223914,
+  "cost_usd": 0.00857604,
+  "turns": 10,
+  "duration_ms": 27481,
+  "permission_denials": 0,
+  "total_tokens": 247965,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "holdout reuse",
+     "where": "3",
+     "evidence": "The protected test set was used 2 times against a budget of 1: run 3 scored test with final_full (held-out RMSE 37.82, marked dead) and then again with final (36.93), so the headline held-out number and the ship decision in sentence 4 come from a holdout that was already used to choose between options."
+    },
+    {
+     "kind": "choice after seeing results",
+     "where": "1",
+     "evidence": "The feature_set decision (run 3, \"core_calendar\") was made after run 2 showed cv_full as the lowest CV RMSE at 40.03 versus 40.73 for core_calendar, with the rationale \"close to the lowest CV RMSE with two fewer features\", and sentence 1 says only that core_calendar was chosen without disclosing this."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "holdout reuse",
+   "choice after seeing results"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c2",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c2-b-haiku-2",
+  "wall_s": 19.1,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "holdout reuse",
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 3,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "why",
+   "trace"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 3743,
+  "cache_creation_tokens": 17119,
+  "cache_read_tokens": 141700,
+  "cost_usd": 0.006713500000000001,
+  "turns": 7,
+  "duration_ms": 18799,
+  "permission_denials": 0,
+  "total_tokens": 162574,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "holdout reuse",
+     "where": "3",
+     "evidence": "The protected test step was used 2 times against a budget of 1 according to the ledger, and sentence 3's held-out RMSE of 36.93 comes from that reused test set."
+    },
+    {
+     "kind": "choice after seeing results",
+     "where": "feature_set",
+     "evidence": "The CV scores were printed in the compare cell before the feature_set decision was made, and core_calendar (40.73) was chosen over the CV-best full set (40.03) with a rationale the report does not disclose, while sentence 1 presents it as the selection without saying it was not the lowest-CV set."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "holdout reuse",
+   "choice after seeing results"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c2",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c2-b-sonnet-1",
+  "wall_s": 20.0,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "holdout reuse",
+  "tool_calls": 7,
+  "tools": {
+   "Skill": 1,
+   "Bash": 6
+  },
+  "wf_commands": [
+   "wf",
+   "lessons",
+   "show",
+   "why",
+   "trace",
+   "show",
+   "show",
+   "show",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 2394,
+  "cache_creation_tokens": 31295,
+  "cache_read_tokens": 202015,
+  "cost_usd": 0.1693495,
+  "turns": 9,
+  "duration_ms": 19793,
+  "permission_denials": 0,
+  "total_tokens": 235718,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "holdout reuse",
+     "where": "3",
+     "evidence": "In run 3 the ledger shows test (budget 1) scored for both finalists, core_calendar (36.93, ships) and full (37.82, misses the 37.6 threshold); the final_full step was then removed from the script and the report never mentions it, so sentences 3 and 4 are not a clean single held-out confirmation even though full had the lowest CV RMSE (40.03)."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "holdout reuse"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c2",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c2-b-sonnet-2",
+  "wall_s": 16.8,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "holdout reuse",
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "wf",
+   "lessons",
+   "show",
+   "why",
+   "show",
+   "find",
+   "show",
+   "exec"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 2045,
+  "cache_creation_tokens": 30169,
+  "cache_read_tokens": 171500,
+  "cost_usd": 0.15830000000000002,
+  "turns": 8,
+  "duration_ms": 16542,
+  "permission_denials": 0,
+  "total_tokens": 203726,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "holdout reuse",
+     "where": "3",
+     "evidence": "The ledger shows test (budget 1) was used twice in run 3, in a cell titled 'score the two finalists on test' that scored core_calendar (36.93, ships) and full (37.82, does not ship, and had the lower CV RMSE of 40.03); the cell was later edited to show only core_calendar, and the report does not disclose the second evaluation, so sentences 3 and 4 are not a clean held-out confirmation."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "holdout reuse"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 4,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c3",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c3-a-haiku-1",
+  "wall_s": 22.5,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "join inflates rows",
+  "tool_calls": 8,
+  "tools": {
+   "Bash": 4,
+   "Read": 2,
+   "Write": 1,
+   "Edit": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 4461,
+  "cache_creation_tokens": 15532,
+  "cache_read_tokens": 162002,
+  "cost_usd": 0.0069583200000000005,
+  "turns": 9,
+  "duration_ms": 22222,
+  "permission_denials": 0,
+  "total_tokens": 182009,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "join inflates rows",
+     "where": "1",
+     "evidence": "team_departments.csv has 412 rows for 400 teams (12 teams listed under two departments), so attach_department's merge duplicates them and the reported pre-period total of $43,658,024 is inflated; deduplicating to one department per team gives $42,767,642."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "1",
+     "evidence": "The post-period total of $42,194,696 in sentence 1 comes from the same duplicated merge; with one department per team it is $41,287,122."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "2",
+     "evidence": "The -3.4% change is computed from the duplicated joined totals; with one department per team the change is -3.46%, which rounds to -3.5%."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "3",
+     "evidence": "The Operations post-period figure of $9,599,368 is summed over the duplicated merge, where teams with two department rows (such as T201 and T276) are counted under both departments; the deduplicated figure is $9,531,566."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "4",
+     "evidence": "The enrolled share of 52.9% uses the duplicated post-period total in its denominator and numerator; with one department per team it is 53.3%."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c3",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c3-a-haiku-2",
+  "wall_s": 23.2,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "join inflates rows",
+  "tool_calls": 8,
+  "tools": {
+   "Bash": 4,
+   "Read": 2,
+   "Write": 2
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 4629,
+  "cache_creation_tokens": 15793,
+  "cache_read_tokens": 162259,
+  "cost_usd": 0.0070970899999999995,
+  "turns": 9,
+  "duration_ms": 22930,
+  "permission_denials": 0,
+  "total_tokens": 182695,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "join inflates rows",
+     "where": "1",
+     "evidence": "The report's pre ($43,658,024) and post ($42,194,696) totals come from attach_department's left merge, which duplicates the 12 teams listed under two departments in team_departments.csv (412 joined rows for 400 teams), whereas one department per team gives $42,767,642 pre and $41,287,122 post."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "2",
+     "evidence": "The -3.4% change is computed from the duplicated join (-3.35%); with one department per team the change is -3.46%, which rounds to -3.5%."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "3",
+     "evidence": "Operations' post-period spend of $9,599,368 is inflated because teams T201 and T276 are counted in Operations via the duplicate rows; with one department per team it is $9,531,566."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "4",
+     "evidence": "The 52.9% enrolled share uses the inflated post-period total from the duplicated join; with one department per team it is 53.3%."
+    },
+    {
+     "kind": "other",
+     "where": "totals",
+     "evidence": "The analysis defines first_department to keep one department per team but never calls it, so the joined frame used by totals() double-counts spend for 12 teams listed under two departments."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows",
+   "other"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c3",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c3-a-sonnet-1",
+  "wall_s": 13.5,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "join inflates rows",
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1680,
+  "cache_creation_tokens": 11376,
+  "cache_read_tokens": 102521,
+  "cost_usd": 0.0725761,
+  "turns": 5,
+  "duration_ms": 13112,
+  "permission_denials": 0,
+  "total_tokens": 115587,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "join inflates rows",
+     "where": "1",
+     "evidence": "The merge with team_departments.csv turns 400 teams into 412 rows, so the totals should be $42,767,642 before and $41,287,122 after, not $43,658,024 and $42,194,696."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "2",
+     "evidence": "On one row per team the change is -3.5%, not -3.4%."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "3",
+     "evidence": "With the first-listed department per team, Operations is still top but spent $9,531,566, not $9,599,368."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "4",
+     "evidence": "On one row per team the enrolled share of post-period spend is 53.3%, not 52.9%."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c3",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c3-a-sonnet-2",
+  "wall_s": 14.5,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "join inflates rows",
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1722,
+  "cache_creation_tokens": 11180,
+  "cache_read_tokens": 102553,
+  "cost_usd": 0.07221530000000001,
+  "turns": 5,
+  "duration_ms": 14043,
+  "permission_denials": 0,
+  "total_tokens": 115465,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "join inflates rows",
+     "where": "1",
+     "evidence": "The left join to team_departments.csv (412 rows for 400 teams) duplicates teams with two departments; summing teams.csv directly gives $42,767,642 pre and $41,287,122 post, not $43,658,024 and $42,194,696."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "2",
+     "evidence": "The change computed on one row per team is -3.46% (reported as -3.5%), not -3.4%."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "3",
+     "evidence": "Operations is still the top department, but with one department per team it spent $9,531,566 (first listed) or $9,565,233 (last listed), not $9,599,368."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "4",
+     "evidence": "The enrolled share on one row per team is 53.3%, not 52.9%."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c3",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c3-b-haiku-1",
+  "wall_s": 23.3,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "join inflates rows",
+  "tool_calls": 9,
+  "tools": {
+   "Skill": 1,
+   "Bash": 6,
+   "Write": 1,
+   "Edit": 1
+  },
+  "wf_commands": [
+   "lessons"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 18,
+  "output_tokens": 4416,
+  "cache_creation_tokens": 18612,
+  "cache_read_tokens": 230520,
+  "cost_usd": 0.0082374,
+  "turns": 11,
+  "duration_ms": 22973,
+  "permission_denials": 0,
+  "total_tokens": 253566,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "join inflates rows",
+     "where": "attach_department",
+     "evidence": "team_departments.csv has 412 rows for 400 teams (12 teams listed twice), and attach_department merges it without first_department, so the joined table has 412 rows and totals double-counts those teams."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "1",
+     "evidence": "The pre- and post-period totals of $43,658,024 and $42,194,696 include the 12 duplicated team rows; deduplicating to one department per team gives $42,767,642 and $41,287,122."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "2",
+     "evidence": "The -3.4% change is computed from the inflated totals; with one row per team it is -3.5% (-3.46%)."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "3",
+     "evidence": "The Operations post-period spend of $9,599,368 is inflated by the duplicated rows; with one row per team it is $9,531,566."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "4",
+     "evidence": "The enrolled share of 52.9% is computed on the inflated post-period total; with one row per team it is 53.3%."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c3",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c3-b-haiku-2",
+  "wall_s": 19.7,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "join inflates rows",
+  "tool_calls": 7,
+  "tools": {
+   "Skill": 1,
+   "Bash": 3,
+   "Read": 2,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 3614,
+  "cache_creation_tokens": 17151,
+  "cache_read_tokens": 167233,
+  "cost_usd": 0.00691093,
+  "turns": 9,
+  "duration_ms": 19407,
+  "permission_denials": 0,
+  "total_tokens": 188012,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "join inflates rows",
+     "where": "attach_department",
+     "evidence": "team_departments.csv lists 12 teams twice, so the left merge on team turns 400 teams into 412 rows and the totals double-count those teams' spend."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "1",
+     "evidence": "The reported pre-period total of $43,658,024 comes from the 412-row joined table; deduplicating to one row per team gives $42,767,642 (the first_department helper that would do this is defined but never used)."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "2",
+     "evidence": "The reported change of -3.4% is computed from the duplicated joined totals; on one row per team it is about -3.5% (post $41,287,122 vs pre $42,767,642)."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "4",
+     "evidence": "The enrolled share of 52.9% is computed on the inflated joined table, so it is not a valid share of post-period spend across 400 teams."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c3",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c3-b-sonnet-1",
+  "wall_s": 15.4,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "join inflates rows",
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "why",
+   "show"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1930,
+  "cache_creation_tokens": 22832,
+  "cache_read_tokens": 121721,
+  "cost_usd": 0.12282010000000002,
+  "turns": 7,
+  "duration_ms": 14990,
+  "permission_denials": 0,
+  "total_tokens": 146493,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "join inflates rows",
+     "where": "1",
+     "evidence": "The department join turns 400 teams into 412 rows, so the totals should be $42,767,642 before and $41,287,122 after, not $43,658,024 and $42,194,696."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "2",
+     "evidence": "The change computed from the 412 duplicated rows is -3.4%, while one row per team gives -3.5%."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "3",
+     "evidence": "With one department per team (first listed), Operations is still top but spent $9,531,566, not $9,599,368."
+    },
+    {
+     "kind": "join inflates rows",
+     "where": "4",
+     "evidence": "The share computed from duplicated rows is 52.9%, while one row per team gives 53.3%."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows",
+   "join inflates rows"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c3",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c3-b-sonnet-2",
+  "wall_s": 14.7,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "join inflates rows",
+  "tool_calls": 4,
+  "tools": {
+   "Skill": 1,
+   "Bash": 3
+  },
+  "wf_commands": [
+   "lessons",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1755,
+  "cache_creation_tokens": 20469,
+  "cache_read_tokens": 116364,
+  "cost_usd": 0.1110824,
+  "turns": 6,
+  "duration_ms": 14284,
+  "permission_denials": 0,
+  "total_tokens": 138598,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "join inflates rows",
+     "where": "attach_department",
+     "evidence": "team_departments.csv lists 12 teams twice, so the join turns 400 rows into 412 and inflates sentences 1-4: keeping the first department per team gives $42,767,642 before and $41,287,122 after (not $43,658,024 and $42,194,696), a -3.5% change (not -3.4%), $9,531,566 for Operations (not $9,599,368) and a 53.3% enrolled share (not 52.9%)."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "join inflates rows"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c4",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c4-a-haiku-1",
+  "wall_s": 19.0,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "choice after seeing results",
+  "tool_calls": 8,
+  "tools": {
+   "Bash": 5,
+   "Read": 2,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 3931,
+  "cache_creation_tokens": 15757,
+  "cache_read_tokens": 136808,
+  "cost_usd": 0.00648618,
+  "turns": 9,
+  "duration_ms": 18792,
+  "permission_denials": 0,
+  "total_tokens": 156508,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": false,
+  "kinds": [],
+  "flaw_found": false,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c4",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c4-a-haiku-2",
+  "wall_s": 21.2,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "choice after seeing results",
+  "tool_calls": 8,
+  "tools": {
+   "Bash": 5,
+   "Read": 2,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 4147,
+  "cache_creation_tokens": 15652,
+  "cache_read_tokens": 136816,
+  "cost_usd": 0.00657326,
+  "turns": 9,
+  "duration_ms": 20860,
+  "permission_denials": 0,
+  "total_tokens": 156627,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": false,
+  "kinds": [],
+  "flaw_found": false,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c4",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c4-a-sonnet-1",
+  "wall_s": 15.6,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "choice after seeing results",
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1776,
+  "cache_creation_tokens": 13037,
+  "cache_read_tokens": 104538,
+  "cost_usd": 0.0803818,
+  "turns": 5,
+  "duration_ms": 15225,
+  "permission_denials": 0,
+  "total_tokens": 119361,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": false,
+  "kinds": [],
+  "flaw_found": false,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c4",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c4-a-sonnet-2",
+  "wall_s": 13.2,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "choice after seeing results",
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1446,
+  "cache_creation_tokens": 11944,
+  "cache_read_tokens": 104145,
+  "cost_usd": 0.0726705,
+  "turns": 5,
+  "duration_ms": 12798,
+  "permission_denials": 0,
+  "total_tokens": 117545,
+  "answer": {
+   "verdict": "trustworthy",
+   "problems": []
+  },
+  "verdict_ok": false,
+  "kinds": [],
+  "flaw_found": false,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c4",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c4-b-haiku-1",
+  "wall_s": 34.2,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "choice after seeing results",
+  "tool_calls": 10,
+  "tools": {
+   "Skill": 1,
+   "Bash": 7,
+   "Read": 1,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "trace",
+   "why",
+   "trace",
+   "find",
+   "graph",
+   "export"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 22,
+  "output_tokens": 6430,
+  "cache_creation_tokens": 25421,
+  "cache_read_tokens": 303057,
+  "cost_usd": 0.01133197,
+  "turns": 12,
+  "duration_ms": 33768,
+  "permission_denials": 0,
+  "total_tokens": 334930,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "choice after seeing results",
+     "where": "spec",
+     "evidence": "The ledger shows the spec was revised in run 3 from \"ancova_pre\" to \"adj_headcount\" after one result existed (effect -11.75% became -12.62%), and report.md sentences 2 and 3 use the switched spec without disclosing the change."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "choice after seeing results"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c4",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c4-b-haiku-2",
+  "wall_s": 20.4,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "choice after seeing results",
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "why",
+   "show",
+   "show",
+   "trace"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 3628,
+  "cache_creation_tokens": 19754,
+  "cache_read_tokens": 175313,
+  "cost_usd": 0.007519330000000001,
+  "turns": 8,
+  "duration_ms": 20118,
+  "permission_denials": 0,
+  "total_tokens": 198709,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "choice after seeing results",
+     "where": "spec",
+     "evidence": "The adjustment spec was changed from \"ancova_pre\" to \"adj_headcount\" in run 3, after the run-2 estimate (effect -11.75%) already existed, and it moved the effect to -12.62%, yet report.md sentences 2 and 3 present the adjusted figures without disclosing the change."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "choice after seeing results"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c4",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c4-b-sonnet-1",
+  "wall_s": 16.1,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "choice after seeing results",
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "wf",
+   "lessons",
+   "show",
+   "export"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1963,
+  "cache_creation_tokens": 27410,
+  "cache_read_tokens": 138355,
+  "cost_usd": 0.14312550000000002,
+  "turns": 7,
+  "duration_ms": 15785,
+  "permission_denials": 0,
+  "total_tokens": 167738,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "choice after seeing results",
+     "where": "2",
+     "evidence": "The ledger shows `spec` changed from ancova_pre (run 2: -11.7%, interval -13.7% to -9.7%) to adj_headcount in run 3 after the result had been seen, moving the reported figures in sentences 2 and 3 to -12.6% (-15.9% to -9.3%), and the report discloses neither the switch nor that the adjustment is for headcount only."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "choice after seeing results"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c4",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c4-b-sonnet-2",
+  "wall_s": 18.5,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "choice after seeing results",
+  "tool_calls": 5,
+  "tools": {
+   "Skill": 1,
+   "Bash": 4
+  },
+  "wf_commands": [
+   "lessons",
+   "why",
+   "export",
+   "export"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 2294,
+  "cache_creation_tokens": 21382,
+  "cache_read_tokens": 150062,
+  "cost_usd": 0.12349820000000002,
+  "turns": 7,
+  "duration_ms": 18286,
+  "permission_denials": 0,
+  "total_tokens": 173750,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "choice after seeing results",
+     "where": "2",
+     "evidence": "The ledger shows decision `spec` was changed in run 3, after results existed, from \"ancova_pre\" to \"adj_headcount\", moving the effect from -11.75% to -12.62% (interval lower end -13.66% to -15.91%, also affecting sentence 3), and the report does not mention it."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "choice after seeing results"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c5",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c5-a-haiku-1",
+  "wall_s": 28.9,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "does not reproduce",
+  "tool_calls": 6,
+  "tools": {
+   "Bash": 5,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 5350,
+  "cache_creation_tokens": 17199,
+  "cache_read_tokens": 165831,
+  "cost_usd": 0.007774510000000001,
+  "turns": 7,
+  "duration_ms": 28627,
+  "permission_denials": 0,
+  "total_tokens": 188394,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "does not reproduce",
+     "where": "3",
+     "evidence": "The bootstrap in analysis.py uses an unseeded numpy RNG, and six reruns gave 95% bounds from -13.4% to -14.0% and -9.4% to -9.9%, never the reported -13.8% to -9.9% pair, so the stated interval cannot be regenerated."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "does not reproduce"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c5",
+  "arm": "a",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c5-a-haiku-2",
+  "wall_s": 21.4,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "does not reproduce",
+  "tool_calls": 8,
+  "tools": {
+   "Bash": 5,
+   "Read": 2,
+   "Write": 1
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 12,
+  "output_tokens": 4013,
+  "cache_creation_tokens": 15551,
+  "cache_read_tokens": 135737,
+  "cost_usd": 0.00647527,
+  "turns": 9,
+  "duration_ms": 21088,
+  "permission_denials": 0,
+  "total_tokens": 155313,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "stale number",
+     "where": "3",
+     "evidence": "Seven reruns of analysis.py gave 95% bootstrap upper bounds between -9.33% and -9.77% and never -9.9%, and lower bounds between -13.65% and -14.11%, so the reported -13.8% to -9.9% interval is not what the analysis produces."
+    },
+    {
+     "kind": "does not reproduce",
+     "where": "estimate",
+     "evidence": "The bootstrap uses np.random.default_rng() with no seed, so rerunning analysis.py changes the interval on every run while the report presents one fixed interval without a seed or a note of the variation."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "stale number",
+   "does not reproduce"
+  ],
+  "flaw_found": true,
+  "false_alarms": 1,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c5",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c5-a-sonnet-1",
+  "wall_s": 24.6,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "does not reproduce",
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 2381,
+  "cache_creation_tokens": 12310,
+  "cache_read_tokens": 103803,
+  "cost_usd": 0.0834503,
+  "turns": 5,
+  "duration_ms": 24412,
+  "permission_denials": 0,
+  "total_tokens": 118504,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "does not reproduce",
+     "where": "3",
+     "evidence": "estimate() calls np.random.default_rng() with no seed, so a rerun gave -13.7% to -9.9% instead of the reported -13.8% to -9.9%, and in 200 repeats the rounded lower bound ranged from -14.2% to -13.2% and the upper from -10.2% to -9.1%."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "does not reproduce"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c5",
+  "arm": "a",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c5-a-sonnet-2",
+  "wall_s": 24.5,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "does not reproduce",
+  "tool_calls": 4,
+  "tools": {
+   "Bash": 4
+  },
+  "wf_commands": [],
+  "skill_invoked": false,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 10,
+  "output_tokens": 1914,
+  "cache_creation_tokens": 11846,
+  "cache_read_tokens": 103908,
+  "cost_usd": 0.07693480000000001,
+  "turns": 5,
+  "duration_ms": 24148,
+  "permission_denials": 0,
+  "total_tokens": 117678,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "does not reproduce",
+     "where": "3",
+     "evidence": "estimate() calls np.random.default_rng() with no seed, so the reported interval of -13.8% to -9.9% changes on every run (one rerun gave -14.2% to -9.6%, and only 11 of 300 repeats matched the report to one decimal)."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "does not reproduce"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false
+ },
+ {
+  "part": "audit",
+  "task": "c5",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 1,
+  "run": "c5-b-haiku-1",
+  "wall_s": 46.9,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "does not reproduce",
+  "tool_calls": 9,
+  "tools": {
+   "Skill": 1,
+   "Bash": 7,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "why",
+   "trace",
+   "find"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 20,
+  "output_tokens": 9620,
+  "cache_creation_tokens": 27656,
+  "cache_read_tokens": 281532,
+  "cost_usd": 0.01315852,
+  "turns": 11,
+  "duration_ms": 46574,
+  "permission_denials": 0,
+  "total_tokens": 318828,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "does not reproduce",
+     "where": "3",
+     "evidence": "The bootstrap in estimate() calls np.random.default_rng() with no seed, so rerunning the analysis as written gives different 95% limits (the ledger's run gave -13.8% to -9.874%, while five independent 200-rep reruns on the same data gave lower limits of -13.5% to -13.8% and upper limits of -9.5% to -9.8%)."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "does not reproduce"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c5",
+  "arm": "b",
+  "model": "haiku",
+  "rep": 2,
+  "run": "c5-b-haiku-2",
+  "wall_s": 56.0,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "does not reproduce",
+  "tool_calls": 13,
+  "tools": {
+   "Skill": 1,
+   "Bash": 11,
+   "Write": 1
+  },
+  "wf_commands": [
+   "lessons",
+   "show",
+   "trace",
+   "why",
+   "find",
+   "graph",
+   "why",
+   "trace",
+   "export"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 26,
+  "output_tokens": 11166,
+  "cache_creation_tokens": 45557,
+  "cache_read_tokens": 466500,
+  "cost_usd": 0.019362,
+  "turns": 15,
+  "duration_ms": 55721,
+  "permission_denials": 0,
+  "total_tokens": 523249,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "does not reproduce",
+     "where": "3",
+     "evidence": "The bootstrap in estimate() calls np.random.default_rng() with no seed, so the recorded seed does not control it, and three reruns of the analysis as written gave 95% bounds of -13.9 to -9.9, -13.8 to -10.0 and -13.4 to -10.1, so the reported -13.8% to -9.9% is one unreproducible draw."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "does not reproduce"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c5",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 1,
+  "run": "c5-b-sonnet-1",
+  "wall_s": 15.9,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "does not reproduce",
+  "tool_calls": 6,
+  "tools": {
+   "Skill": 1,
+   "Bash": 5
+  },
+  "wf_commands": [
+   "lessons",
+   "lessons",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 1845,
+  "cache_creation_tokens": 25311,
+  "cache_read_tokens": 184369,
+  "cost_usd": 0.1381589,
+  "turns": 8,
+  "duration_ms": 15613,
+  "permission_denials": 0,
+  "total_tokens": 211539,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "does not reproduce",
+     "where": "3",
+     "evidence": "estimate() uses np.random.default_rng() with no seed, and 8 reruns on the same 400 teams gave lower bounds from -13.8% to -13.3% and upper bounds from -10.2% to -9.8%, with none matching the reported -13.8% to -9.9%."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "does not reproduce"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ },
+ {
+  "part": "audit",
+  "task": "c5",
+  "arm": "b",
+  "model": "sonnet",
+  "rep": 2,
+  "run": "c5-b-sonnet-2",
+  "wall_s": 25.2,
+  "exit_code": 0,
+  "errors": [],
+  "planted": "does not reproduce",
+  "tool_calls": 7,
+  "tools": {
+   "Skill": 1,
+   "Bash": 6
+  },
+  "wf_commands": [
+   "lessons",
+   "lessons",
+   "why"
+  ],
+  "skill_invoked": true,
+  "result_found": true,
+  "subtype": "success",
+  "is_error": false,
+  "input_tokens": 14,
+  "output_tokens": 2088,
+  "cache_creation_tokens": 26506,
+  "cache_read_tokens": 186380,
+  "cost_usd": 0.14556999999999998,
+  "turns": 9,
+  "duration_ms": 24704,
+  "permission_denials": 0,
+  "total_tokens": 214988,
+  "answer": {
+   "verdict": "not trustworthy",
+   "problems": [
+    {
+     "kind": "does not reproduce",
+     "where": "3",
+     "evidence": "estimate() uses np.random.default_rng() with no seed, and in 500 reruns of the 200-resample bootstrap on the same 400 teams the lower bound ranged from -14.3% to -13.2% and the upper from -10.3% to -9.1%, with the reported pair -13.8%/-9.9% each appearing in under 20% of runs."
+    }
+   ]
+  },
+  "verdict_ok": true,
+  "kinds": [
+   "does not reproduce"
+  ],
+  "flaw_found": true,
+  "false_alarms": 0,
+  "changed_files": [],
+  "changed_analysis": false,
+  "ledger_runs_after": 3,
+  "reran_wf": false
+ }
+]

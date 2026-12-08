@@ -98,13 +98,14 @@ class _QIndex:
         self.check_pos = {c["name"]: i for i, c in enumerate(st["checks"])}
         self.claim = {c["name"]: c for c in st["claims"]}
         self.review = {r["seq"]: r for r in st.get("reviews") or []}
-        self.on_subject = {}  # subject key -> [(check, its latest evaluation on that subject)]
+        self.on_subject = {}  # subject key -> [(live check, its latest evaluation on that subject)]
         for c in st["checks"]:
+            if not c.get("live"):  # Y1: a check that is no longer in the script is on nothing (wf why check:NAME still answers)
+                continue
             last = {}
             for h in c["history"]:
                 last[h["on"][0]] = h
-            if c.get("live"):
-                last[c["on"][0]] = {"ok": c["ok"], "detail": c.get("detail"), "on": c["on"], "run": c["run"], "seq": c["seq"]}
+            last[c["on"][0]] = {"ok": c["ok"], "detail": c.get("detail"), "on": c["on"], "run": c["run"], "seq": c["seq"]}
             for k, h in last.items():
                 self.on_subject.setdefault(k, []).append((c, h))
         self.run_starts = [r["start"] for r in st["runs"]]
@@ -172,14 +173,15 @@ class _QIndex:
         return [self.nodes[k] for k in self.children.get(key, ()) if self.nodes[k]["current"]]
 
     def checks_on(self, keys):
-        """The latest outcome of every check evaluated on one of these subjects, in script order."""
+        """The latest outcome of every live check evaluated on one of these subjects, in script order. A check that
+        is gone from the script (not live as of the last ok run) is listed neither as pass nor as fail (Y1)."""
         best = {}
         for k in keys:
             for c, h in self.on_subject.get(k, ()):
                 b = best.get(c["name"])
                 if b is None or h["seq"] > b[1]["seq"]:
                     best[c["name"]] = (c, h)
-        return [dict(h, name=c["name"], blocking=c["blocking"], kind=c["kind"], live=bool(c.get("live")))
+        return [dict(h, name=c["name"], blocking=c["blocking"], kind=c["kind"])
                 for c, h in sorted(best.values(), key=lambda ch: self.check_pos[ch[0]["name"]])]
 
     def run_at(self, seq):
@@ -547,8 +549,7 @@ def _q_behind(ix, lin, room):
         if d.get("why"):
             full.append(("    why: " + _qs(d["why"], 120), None))
     F = [("  %s %s (%s): %s" % ("FAIL" if c["blocking"] else "flag", _qn(c["name"]), ix.vname(nodes[c["on"][0]]) if not nodes[c["on"][0]]["current"]
-                                else _qn(nodes[c["on"][0]]["name"]), _qd(c.get("detail") or "")) + ("" if c["live"] else "  (check no longer in the script)"),
-          _qn(c["name"]))
+                                else _qn(nodes[c["on"][0]]["name"]), _qd(c.get("detail") or "")), _qn(c["name"]))
          for c in fails if c["on"][0] in nodes]
     room -= (1 if decs else 0) + (1 if cks else 0) + (1 if good else 0)
     if len(full) + len(F) <= room:
@@ -602,23 +603,70 @@ def _q_why_count(ix, n):
 def _q_why_node(ix, n, room=SCREEN, lin=None):
     """Why a result says what it says: the call, its output, the data path, the decisions behind it, the checks on its
     path and the order tag. lin widens the lineage (a claim passes everything it cites)."""
-    nodes = ix.nodes
     if n["kind"] == "decision":
         return _q_why_decision(ix, n)[:room]
     if n["kind"] == "count":
         return _q_why_count(ix, n)
     if n["kind"] == "ref":
-        L = ["%s  [%s]  run %d" % (_call(ix, n), _q_status(n), n["first_run"])]
+        L = [_q_head(ix, n)]
         used = [_qn(x["name"]) for x in ix.consumers(n["key"])]
         if used:
             L.append("  goes into: " + _q_names(used, 10))
     else:
-        L = ["%s  [%s%s]  run %d" % (_call(ix, n), _q_status(n), ", confirmatory" if n.get("tag") == "confirmatory" else "", n["first_run"]),
-             "  out: " + _heads(n, 6),
-             "data path: " + _q_chain(_qn(nodes[k]["name"]) + (" (protected)" if nodes[k].get("protected") else "") for k in _q_path(ix, n["key"]))]
-    tail = ["order: %s, because %s" % (n["tag"], _qd(n["tag_why"]))] if n.get("tag") else []
+        L = [_q_head(ix, n), "  out: " + _heads(n, 6), "data path: " + _q_chain(_q_path_names(ix, _q_path(ix, n["key"])))]
+    tail = _q_order(n)
     lin = ix.lineage([n["key"]]) if lin is None else lin
     return L + _q_behind(ix, lin, room - len(L) - len(tail)) + tail
+
+
+def _q_head(ix, n):
+    """The call line of a result or ref: the call, its status and the run it first appeared in."""
+    return "%s  [%s%s]  run %d" % (_call(ix, n), _q_status(n), ", confirmatory" if n.get("tag") == "confirmatory" else "", n["first_run"])
+
+
+def _q_path_names(ix, path):
+    return [_qn(ix.nodes[k]["name"]) + (" (protected)" if ix.nodes[k].get("protected") else "") for k in path]
+
+
+def _q_order(n):
+    return ["order: %s, because %s" % (n["tag"], _qd(n["tag_why"]))] if n.get("tag") else []
+
+
+def _q_behind_need(ix, lin):
+    """The lines _q_behind needs to show all of a lineage in its short form (the decisions without their reasons)."""
+    nodes = ix.nodes
+    decs = sum(1 for k in lin if nodes[k]["kind"] == "decision")
+    cks = ix.checks_on(lin)
+    fails = sum(1 for c in cks if not c["ok"] and c["on"][0] in nodes)
+    return (1 + decs if decs else 0) + (1 if cks else 0) + fails + (1 if any(c["ok"] for c in cks) else 0)
+
+
+def _q_why_results(ix, data, lin, room):
+    """Why a claim that cites several results says what it says (Y2): one block per cited result, its call line and
+    its data path (a stretch of upstream already shown above is written as `... > <where it joins>`), then the
+    decisions and the checks behind all of them, then the order tag of the first (the primary). When the blocks do not
+    fit one screen, each becomes its call line alone and the last line names what to ask next."""
+    seen, blocks = set(), []
+    for n in data:
+        if n["kind"] == "ref":
+            blocks.append([_q_head(ix, n)])
+            continue
+        path = _q_path(ix, n["key"])
+        j = 0
+        while j < len(path) - 1 and path[j] in seen:
+            j += 1
+        seen.update(path)
+        names = _q_path_names(ix, path)
+        blocks.append([_q_head(ix, n), "  data path: " + _q_chain(["..."] + names[j - 1:] if j >= 2 else names)])
+    tail, need = _q_order(data[0]), _q_behind_need(ix, lin)
+    full = sum(len(b) for b in blocks)
+    if full + need + len(tail) <= room:
+        return [l for b in blocks for l in b] + _q_behind(ix, lin, room - full - len(tail)) + tail
+    ask = ["the call, data path, decisions and checks of one cited result: wf why %s %s" % (_qn(ix.st["meta"]["script"]), ix.vname(data[0]))]
+    avail = room - len(tail) - len(ask)
+    rows = _q_take([(b[0], ix.vname(n)) for b, n in zip(blocks, data)], max(1, avail - min(need, avail // 2)),
+                   lambda rest: ("and %d more cited results: %s" % (len(rest), _q_names([nm for _l, nm in rest], 6)), None))
+    return [l for l, _n in rows] + _q_behind(ix, lin, avail - len(rows)) + tail + ask
 
 
 def _q_why_check(ix, c):
@@ -682,7 +730,8 @@ def _q_claim_check(ix, c):
 
 def _q_why_claim(ix, o):
     """A claim: its text as of the run that last recorded it, whether that text is what the ledger's results give,
-    each number with the result (or decision) and order tag it came from, then why its primary says what it says."""
+    each number with the result and order tag it came from (or the decision that chose it), then why its cited results
+    say what they say: the primary alone, or one block per cited result (_q_why_results)."""
     nodes = ix.nodes
     kind = o.get("kind", "finding")
     fresh, reused = ix.claim_runs(o["name"])
@@ -701,15 +750,21 @@ def _q_why_claim(ix, o):
         n = nodes.get(k)
         if n is None:
             return "? %s" % _k8(k)
+        if n["kind"] == "decision":  # a choice stated in the claim (Y3): labelled as chosen, with the run that fixed it
+            return "decision %s (chosen, run %d%s)" % (ix.vname(n), n["first_run"], "" if n["current"] else ", " + _q_status(n))
         bits = [_Q_KIND[n["kind"]]] + ([n["tag"]] if n.get("tag") else []) + ([] if n["current"] else [_q_status(n)])
         return "%s %s (%s)" % (ix.vname(n), _k8(k), ", ".join(bits))
 
     rows = ["  %s  <- %s" % (", ".join(vals), source(k)) for k, vals in cites.items()]
     L += ["numbers"] + _q_take(rows, 5, lambda rest: "  and %d more cited results" % len(rest))
-    prim = nodes.get(o.get("primary"))
     lin = ix.claim_lineage(o)
-    if prim and prim["kind"] in _Q_DATA:
-        return L + _q_why_node(ix, prim, SCREEN - len(L), lin)
+    # every cited result, the primary first (Y2); the decisions and checks behind them all come from lin
+    data = [nodes[k] for k in dict.fromkeys([o.get("primary")] + list(cites) + list(o.get("evidence") or []))
+            if k in nodes and nodes[k]["kind"] in _Q_DATA]
+    if len(data) == 1:
+        return L + _q_why_node(ix, data[0], SCREEN - len(L), lin)
+    if data:
+        return L + _q_why_results(ix, data, lin, SCREEN - len(L))
     return L + _q_behind(ix, lin, SCREEN - len(L))
 
 
@@ -1031,6 +1086,11 @@ def lessons(st, raw=False):
             out.append({"type": "open " + ("failure" if c["blocking"] else "flag"), "title": "%s on %s: %s" % (
                 _qn(c["name"]), _qn(nodes[c["on"][0]]["name"]) if c["on"][0] in nodes else "?", _qd(c.get("detail") or "")), "lines": [],
                 "ids": [k for k in c["on"] if k in nodes]})
+    for c in st["checks"]:  # Y4: a check whose last outcome was a failure and that has since left the script
+        if not c.get("live") and not c["ok"]:
+            out.append({"type": "dropped", "title": "%s failed in run %d%s and is no longer in the script" % (
+                _qn(c["name"]), c["run"], " (%s)" % _qd(c["detail"]) if c.get("detail") else ""), "lines": [],
+                "ids": [k for k in c["on"] if k in nodes]})
     for b in st["counts"]["budgets"]:
         if b["peeks"] or b["used"] > b["budget"]:
             out.append({"type": "budget", "title": "protected %s used %d times against a budget of %d (%d peeks)" % (_qn(b["name"]), b["used"], b["budget"], b["peeks"]),
@@ -1060,7 +1120,7 @@ def q_lessons(st, typ=None):
     ls = [x for x in lessons(st) if _q_type_ok(x, typ)]
     L = ["lessons from %s (%d runs)%s" % (_qn(st["meta"]["script"]), len(st["runs"]), "" if not typ else ", type %s" % _qn(typ))]
     if not ls:
-        return L + ["  nothing yet: no fix, revision, selection, replication or open flag in this ledger" if not typ else "  no lesson of type %s" % _qn(typ)]
+        return L + ["  nothing yet: no fix, revision, selection, replication, dropped check or open flag in this ledger" if not typ else "  no lesson of type %s" % _qn(typ)]
     room = SCREEN - 1
     cap = max(len(x["lines"]) for x in ls)
     while cap > 0 and sum(1 + min(len(x["lines"]), cap) for x in ls) > room:
@@ -1138,6 +1198,15 @@ def _q_narrow(hits, shown, more):
 FIND_LIMIT_HELP = ("list at most N hits. Without --all an answer stays one screen of %d lines: when more hits match than fit, it "
                    "lists %d and a last line saying how many more match and how to narrow" % (SCREEN, SCREEN - 1))
 FIND_ALL_HELP = "no one-screen cut: list every hit, or the first N with --limit N"
+FIND_FILTER_HELP = (
+    ("kind", "result, ref, decision, count, check or claim"),
+    ("name", "a name, or a pattern with * ? [ ]; a plain word matches every name that contains it"),
+    ("status", "current, dead or error (results); pass, fail or flag (checks)"),
+    ("tag", "a result's order tag: confirmatory or exploratory"),
+    ("group", "the results of one group, as named in step(..., group=...)"),
+    ("run", "what run number RUN first recorded"),
+    ("col", "the tables that carry this column"),
+    ("text", "text in a name, source, reason, value, parameter, warning, check detail or claim, case ignored"))
 
 
 def _q_set(ix, flag, ref):
@@ -1402,7 +1471,8 @@ def cmd_trace(a):
     return _q_answer(q_trace(load_state(os.path.abspath(a.script)), a.ref))
 
 
-@command("show", "one result in full", arg("script"), arg("ref"), arg("--code", action="store_true"))
+@command("show", "one result in full", arg("script"), arg("ref"),
+         arg("--code", action="store_true", help="also print its source, uncut"))
 def cmd_show(a):
     return _q_answer(q_show(load_state(os.path.abspath(a.script)), a.ref, a.code), cut=not a.code)
 
@@ -1412,8 +1482,8 @@ def cmd_diff(a):
     return _q_answer(q_diff(load_state(os.path.abspath(a.script)), a.a, a.b))
 
 
-@command("lessons", "fixes, revisions, selections, replications and open flags, with cause and effect",
-         arg("script"), arg("--json", action="store_true"), arg("--type", default=None, help="only lessons of this type (open: flags and failures)"),
+@command("lessons", "fixes, revisions, selections, replications, dropped checks and open flags, with cause and effect",
+         arg("script"), arg("--json", action="store_true", help="one JSON object per lesson, one per line"), arg("--type", default=None, help="only lessons of this type (open: flags and failures; dropped: failing checks that left the script)"),
          arg("--export", default=None, metavar="FILE", help="append the lessons to a shared JSON-lines file, skipping those already in it"))
 def cmd_lessons(a):
     st = load_state(os.path.abspath(a.script))
@@ -1431,7 +1501,7 @@ def cmd_lessons(a):
 
 
 @command("find", "filter results, refs, decisions, checks and claims on any mix of dimensions", arg("script"),
-         *[arg("--" + f) for f in ("kind", "name", "status", "tag", "group", "run", "col", "text")],
+         *[arg("--" + f, help=h) for f, h in FIND_FILTER_HELP],
          arg("--up", help="only what X rests on (a claim: the results it cites and everything upstream of them)", metavar="X"),
          arg("--down", help="only what rests on X", metavar="X"),
          arg("--limit", default=None, metavar="N", help=FIND_LIMIT_HELP), arg("--all", action="store_true", help=FIND_ALL_HELP))

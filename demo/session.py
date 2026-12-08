@@ -9,7 +9,7 @@ import os, shlex, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-# Where to build the demo: the first argument, or demo/work.
+# Where to build the demo: the first argument, or demo/work. That folder is deleted first, with everything in it.
 WORK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(HERE, "work")
 
 
@@ -22,7 +22,9 @@ def wf_command():
         return [sys.executable, os.path.join(ROOT, "poc", "wf.py")]
     if sel == "dist":
         return [sys.executable, os.path.join(ROOT, "dist", "wf.py")]
-    return [sys.executable] + shlex.split(sel)
+    if os.path.exists(sel):  # a path, taken whole: it may hold spaces
+        return [sys.executable, sel]
+    return [sys.executable] + shlex.split(sel)  # a command line, such as `-I /path/to/wf.py`
 
 
 def wf_env():

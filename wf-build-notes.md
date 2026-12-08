@@ -103,7 +103,7 @@ Follow-ups the lead found while merging (fixed): `wf apply` escaped non-ASCII te
 
 ## 3d. Phase 6: a smoke run with fresh agents
 
-The plan's phase 6 is a behavior experiment, not run. Instead, before shipping, three fresh agents got only the skill:
+The plan's phase 6 is a behavior experiment. It was run after shipping (3g). Before shipping, three fresh agents got only the skill:
 
 | Agent | Task | Outcome |
 |---|---|---|
@@ -127,13 +127,42 @@ One fresh verifier, briefed with the threat-model line and the stop rule, worked
 
 Not fixed, by the stop rule (each is loud, not silent, or a display matter), and kept as limits:
 
-- A table with repeated column names, or a nullable column (`Int64`, `boolean`, `Float64`) that is all missing, cannot be described: the step fails with "could not be hashed or described". Rename the columns, or fill or drop the column, before returning it.
-- A step error that the script catches itself leaves the run ok: `submit` passes, and `status` does not mention the failed results (`find --status error` lists them).
-- `wf log --kind` with an unknown kind answers "no event matches" instead of naming the kinds.
+- (Fixed later, 3f.) A table with repeated column names, or a nullable column (`Int64`, `boolean`, `Float64`) that is all missing, cannot be described: the step fails with "could not be hashed or described". Rename the columns, or fill or drop the column, before returning it.
+- (Fixed later, 3f.) A step error that the script catches itself leaves the run ok: `submit` passes, and `status` does not mention the failed results (`find --status error` lists them).
+- (Fixed later, 3h.) `wf log --kind` with an unknown kind answers "no event matches" instead of naming the kinds.
 - `--set name=` with a malformed value becomes a text value; the run then fails inside the step that uses it.
 - Crash files are named to the second, so two crashes in one second keep only the last traceback.
 - A string key that is a canonical integer (`"12"`) is written into a patch as the integer `12`; the check then fails loudly at the next run with a KeyError. The island's `var` does not carry the key's type.
 - A renamed protected step starts a new slot, so its budget starts again: the rename itself is visible in the ledger and in `trace`.
+
+## 3f. After shipping: wf on a real analysis
+
+The scoring of a published forecast comparison (four methods, 53 origins, 13 horizons) was redone through wf by a fresh agent with only the skill. Every published number came out the same, the cold run was identical for 29 of 29 results, and the exported notebook matched. wf also surfaced one thing the write-up had wrong: 32 segments exist in the scored window, not the 34 it states.
+
+Two limits kept by the final verification were removed first, because honest data hits them: a table with repeated column names or an all-missing nullable column is now described (gap 69), and a step error the script catches is named in the run report, `status` and `submit` (gap 70). The open decision on the holdout budget was taken: a step that returns protected data unchanged is an alias of it (gap 34, decision 29).
+
+What the trial found was in the query layer, not the kernel (gap 71): `why` listed a renamed-away check as passing, `why` on a claim explained one of the four results it cited, citing a decision drew a warning, a deleted failing check left no lesson, and `status` said "0 blocking". All fixed, with tests shaped like the real analysis.
+
+## 3g. The behavior experiment (plan section 12)
+
+Run in full, with an audit part added: 182 headless runs on a small and a mid-size current model. The tables are in `experiments/behavior/results/`.
+
+- **Doing a short analysis**: every run in both arms caught every planted trap, gave the right answer and reproduced. With the skill it cost 2.65 and 1.85 times the tokens. The plan's rule (at most 1.25 times) fails; nothing can be said about correctness, since both arms sat at the ceiling.
+- **Why it cost that**: every skill-arm run opened the API page after the skill page, and the small model's script failed about once per analysis, on three things the page did not show (a check function gets the summary view, not the rows; a step function takes no seed; a handle is not its value outside a step). One revision, a whole script on the skill page, brought both models to 1.6 times. The rest is about three fixed turns.
+- **Answering questions about a finished analysis**: as correct from the ledger as from the files, on 13% and 27% fewer tokens. The rule passes.
+- **Auditing a finished analysis**: flaws a final script can show were found equally (12 of 12 each). The two that only history shows, a holdout scored twice and a specification changed after the estimate, were found 8 of 8 with the record and 0 of 8 without. That win is by construction, and version control would give a plain script the same history.
+
+What changed because of it: the skill's description says when to reach for wf and that a quick one-off number does not need it; the skill page carries the whole script, runs the tool in place, and has rows for reading a file, joining, and auditing; `ref(path)` needs no fingerprint function. The hook layer stays unbuilt.
+
+What it did not measure is the case wf is for: an analysis long enough to lose its thread. The next experiment should use tasks that span sessions and report the fixed cost in turns, not a token ratio.
+
+## 3h. The plan, rebuilt cold
+
+A fresh agent got only `wf-build-plan.md` and an empty folder, with no network. Regenerating and running the tool worked, to the stated checksum. Phase 0 as written did not: the single file cannot be cut back into modules mechanically (the packager strips the imports between them), and the packager, the tests and the contracts file were named but not carried. The agent wrote all three before it could add a one-line requirement.
+
+So the plan now carries the tree, not the product: the package, the packager, the demo, the contracts and the text tests, as file blocks that survive fences and markers inside the files. `split.py` writes them, `tools/package.py` builds the single file to a stated sha256, and the plan is a fixed point of its own tree. In a tree split from the plan the suite runs 103 tests and skips 13 that need fixtures the plan does not carry. Section 4.11 became the full command line, generated from the command registry and tested against `--help`.
+
+Writing 4.11 down showed that commands of one kind do not exit alike (gap 64). One of those touched a gate and was fixed: `wf review` with no verdict recorded an approval (gap 67). The rest are stated and left alone, by the stop rule.
 
 ## 4. Measured against the plan's numbers
 
@@ -159,7 +188,10 @@ Not fixed, by the stop rule (each is loud, not silent, or a display matter), and
 9. **Vendor the skills checker, or write its rules into the plan.** Phase 5's pass condition depends on a file the repository does not have.
 10. **Let packaging run in parallel** with late phases: it depends on the packaging rules, not on finished modules.
 11. **Draw the threat-model line before the first verification**, with a stop rule, so hardening rounds converge. Without it, the second round spent half its code on attacks that need intent from inside the process.
-12. **Carry the built tool in Appendix A**, generated and tested to equal the build, so the next build is regenerate, verify, adapt.
+12. **Carry the built tool in the plan**, generated and tested to equal the build, so the next build is regenerate, verify, adapt. Carry it as the tree it is built from (package, packager, contracts, tests), not as the product: a cold rebuild showed the single file cannot be cut back into modules (3h).
+18. **Test the plan cold before calling it reusable**: one fresh agent, the plan file alone, an empty folder, one small new requirement. It took eight minutes and found what three reviews of the text had not.
+19. **Use the tool on one real analysis before the experiment.** It found five wrong or unhelpful answers in the query layer that no scenario had asked about.
+20. **Price the skill in fixed turns, and design the experiment so correctness can move**: tasks every current model gets right can only show what the tool costs.
 13. **Make a smoke run with fresh agents part of "done"**: the skill had never been used by an agent before it, and three cheap runs found four things to fix.
 16. **Brief the final verifier with the threat-model line and the stop rule.** Scoped that way, one verifier found five real defects in 15 minutes, all reachable by honest or careless agents, and none of the findings asked for a new defence against intent.
 17. **Count a holdout's uses by its slot, not its key** (plan 4.6): a key changes with every upstream edit.

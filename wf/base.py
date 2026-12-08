@@ -6,7 +6,7 @@ define the same top-level name, so tools/package.py can concatenate them into on
 """
 import json
 
-VERSION = "0.2.0.dev0"
+VERSION = "0.2.0"
 VERBS = {"step", "decide", "check", "claim", "trials", "check_rows", "check_budget",
          "check_lineage", "check_confirmatory", "check_reviewed",
          "ref", "register_digester", "register_serializer"}   # build additions (contracts/README.md, API)
