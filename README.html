@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How wf works</title>
+<meta name="claude:search" content="An illustrated explainer of wf, a tool that records a data analysis while an AI agent runs it. It walks through the idea in plain language, shows how a Python script is recorded line by line, replays four real agent sessions side by side with and without the skill, and charts the measured token cost. Light page with blue and orange diagrams, step-by-step animations and SVG charts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one reading column of 680px; figures break out to 1140px. Each section opens with the
+   child's version in the display face, then the mechanics. Blue = meets the bar or recorded, orange = costly or alarm. */
+:root {
+  --bg: #f6f7fa; --paper: #ffffff; --ink: #15213a; --muted: #5b6780; --tint: #e9edf5; --line: #d3dae6;
+  --accent: #1f5fbf; --accent-soft: #dce8fb; --warm: #c05f17; --warm-soft: #fbe7d7;
+  --term-bg: #111a2c; --term-ink: #e4eaf6; --term-dim: #93a0b8;
+  --display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1220; --paper: #151c2d; --ink: #e8ecf6; --muted: #9ba7bf; --tint: #1b2438; --line: #2b3652;
+    --accent: #86b4ff; --accent-soft: #1c3259; --warm: #f2a366; --warm-soft: #4a3120;
+    --term-bg: #090d17; --term-ink: #dfe6f4; --term-dim: #8592ab; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1220; --paper: #151c2d; --ink: #e8ecf6; --muted: #9ba7bf; --tint: #1b2438; --line: #2b3652;
+  --accent: #86b4ff; --accent-soft: #1c3259; --warm: #f2a366; --warm-soft: #4a3120;
+  --term-bg: #090d17; --term-ink: #dfe6f4; --term-dim: #8592ab; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.6 var(--body); }
+main { display: flex; flex-direction: column; gap: 88px; padding: 56px 20px 96px; }
+section, header.top { width: 100%; max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+p, h1, h2, h3, ul, ol, figure, pre { margin: 0; }
+h1 { font: 600 clamp(34px, 6vw, 54px)/1.08 var(--display); letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font: 600 13px/1.3 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+h3 { font: 600 17px/1.35 var(--body); }
+.kid { font: 400 clamp(23px, 3.6vw, 30px)/1.3 var(--display); text-wrap: balance; }
+.lede { font-size: 19px; color: var(--muted); }
+.small { font-size: 14.5px; color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+p code, li code { background: var(--tint); padding: 1px 5px; border-radius: 4px; }
+ul.plain { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.wide { width: min(1140px, calc(100vw - 40px)); align-self: center; }
+.fig { background: var(--paper); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.fig > .cap { font-size: 14.5px; color: var(--muted); max-width: 760px; }
+.scroll { overflow-x: auto; }
+svg { display: block; max-width: 100%; height: auto; }
+svg text { font-family: var(--body); fill: var(--ink); }
+svg .m { font-family: var(--mono); }
+svg .dim { fill: var(--muted); }
+.term { background: var(--term-bg); color: var(--term-ink); border-radius: 10px; padding: 14px 16px; font: 400 13px/1.55 var(--mono); overflow-x: auto; white-space: pre; }
+.term .d { color: var(--term-dim); }
+.term .w { color: #f2a366; }
+.term .a { color: #8fbaff; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: 500 14.5px/1 var(--body); color: var(--ink); background: var(--tint); border: 0; border-radius: 999px; padding: 10px 16px; cursor: pointer; }
+button:hover { background: var(--accent-soft); }
+button.on, button.primary { background: var(--accent); color: var(--paper); }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.clock { font: 500 14px/1 var(--mono); color: var(--muted); margin-left: 6px; }
+
+/* two columns of plain facts */
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.pair > div { background: var(--tint); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.pair b { font-weight: 600; }
+
+/* the ledger line, taken apart */
+.raw { font: 400 13px/1.7 var(--mono); background: var(--tint); border-radius: 10px; padding: 14px 16px; overflow-wrap: anywhere; }
+.raw .n { background: var(--accent-soft); border-radius: 3px; padding: 1px 3px; }
+.raw .f { background: var(--warm-soft); border-radius: 3px; padding: 1px 3px; }
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 20px; font-size: 14.5px; }
+.legend b { display: block; font-weight: 600; }
+.legend span { color: var(--muted); }
+
+/* stepper: script, diary, graph */
+.rec { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+@media (max-width: 820px) { .rec { grid-template-columns: minmax(0, 1fr); } }
+.rec h3 { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.codecol, .diary { display: flex; flex-direction: column; gap: 3px; font: 400 12.5px/1.5 var(--mono); }
+.codecol > div, .diary > div { padding: 4px 8px; border-radius: 6px; display: flex; gap: 10px; min-height: 27px; }
+.codecol .ln { color: var(--muted); min-width: 22px; text-align: right; }
+.codecol .tx, .diary .tx { overflow-wrap: anywhere; min-width: 0; }
+.codecol > div.cur { background: var(--accent-soft); }
+.codecol > div.todo { opacity: 0.38; }
+.diary > div { background: var(--tint); }
+.diary > div.cur { background: var(--accent-soft); }
+.diary > div.todo { visibility: hidden; }
+.diary .kind { font: 600 10.5px/1.9 var(--body); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); min-width: 52px; }
+.diary .from { color: var(--muted); }
+#graph .node rect { fill: var(--tint); stroke: none; }
+#graph .node.file rect { fill: var(--warm-soft); }
+#graph .node.set rect { fill: var(--paper); stroke: var(--line); stroke-width: 1.2; }
+#graph .node.cur rect { fill: var(--accent); }
+#graph .node.cur text { fill: var(--paper); }
+#graph .node text { font-family: var(--mono); font-size: 11.5px; }
+#graph .edge { fill: none; stroke: var(--muted); stroke-width: 1.3; opacity: 0.6; }
+#graph .edge.cur { stroke: var(--accent); stroke-width: 2; opacity: 1; }
+#graph .todo { opacity: 0; }
+#graph .node, #graph .edge { transition: opacity .35s ease; }
+
+/* rerun cases */
+.cmp { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 6px 14px; align-items: center; font: 400 13px/1.4 var(--mono); }
+.cmp .hd { font: 600 11px/1.4 var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.cmp .v { background: var(--tint); border-radius: 6px; padding: 5px 9px; overflow-wrap: anywhere; }
+.cmp .v.diff { background: var(--warm-soft); }
+.cmp .eq { font: 600 15px/1 var(--body); color: var(--accent); text-align: center; }
+.cmp .eq.ne { color: var(--warm); }
+.verdict { font-size: 15px; border-radius: 10px; padding: 12px 14px; background: var(--accent-soft); }
+.verdict.alarm { background: var(--warm-soft); }
+#rerunTerm { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* three levels */
+.levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+.level { background: var(--paper); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.level .tag { font: 600 11.5px/1 var(--body); letter-spacing: 0.07em; text-transform: uppercase; color: var(--accent); }
+.level .term { font-size: 12px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.level dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14.5px; }
+.level dt { color: var(--muted); }
+.level dd { margin: 0; font-weight: 500; }
+
+/* the four sessions */
+.lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; }
+@media (max-width: 1080px) { .lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .lanes { grid-template-columns: minmax(0, 1fr); } }
+.lane { background: var(--tint); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lane h3 { font-size: 16px; }
+.lane .sub { font-size: 13.5px; color: var(--muted); min-height: 42px; }
+.lane .meter { display: flex; align-items: baseline; gap: 8px; }
+.lane .big { font: 600 30px/1 var(--display); font-variant-numeric: tabular-nums; }
+.lane .unit { font-size: 13px; color: var(--muted); }
+.lane.t-warm .big { color: var(--warm); }
+.lane.t-blue .big { color: var(--accent); }
+.lane svg .base { fill: var(--muted); opacity: 0.55; }
+.lane svg .top { fill: var(--ink); opacity: 0.8; }
+.lane.t-warm svg .top { fill: var(--warm); opacity: 1; }
+.lane.t-blue svg .top { fill: var(--accent); opacity: 1; }
+.lane svg .grid { stroke: var(--line); stroke-width: 1; }
+.lane svg text { font-size: 9px; fill: var(--muted); }
+.log { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 5px; font: 400 11.5px/1.45 var(--mono); }
+.log li { background: var(--paper); border-radius: 7px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.log li.new { animation: pop .4s ease; }
+@keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.log .t { font: 600 10px/1.5 var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.log .k { font-weight: 500; color: var(--accent); }
+.log .o { color: var(--muted); }
+.log .o.w, .log .hk { color: var(--warm); }
+.lane .end { font-size: 13.5px; display: flex; flex-direction: column; gap: 6px; }
+.lane .end.wait { visibility: hidden; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { font: 500 11.5px/1 var(--mono); background: var(--paper); border-radius: 999px; padding: 5px 9px; }
+.chip.rec { background: var(--accent); color: var(--paper); border-radius: 9px; font: 500 12.5px/1.4 var(--body); padding: 6px 10px; }
+
+/* charts */
+.chart text { font-size: 12.5px; }
+.chart .grp { font-weight: 600; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; fill: var(--muted); }
+.chart .axis { stroke: var(--line); stroke-width: 1; }
+.chart .one { stroke: var(--ink); stroke-width: 1.2; }
+.chart .bar11 { stroke: var(--warm); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.chart .over { fill: var(--warm); }
+.chart .under { fill: var(--accent); }
+.chart .val { font-family: var(--mono); font-weight: 500; }
+.chart .blk { fill: var(--ink); opacity: 0.75; }
+.chart .blk.warm { fill: var(--warm); opacity: 1; }
+.chart .blk.blue { fill: var(--accent); opacity: 1; }
+.chart .mod { fill: var(--accent); }
+.chart .mod.main { fill: var(--ink); }
+
+.flow .box { fill: var(--tint); }
+.flow .box.hi { fill: var(--accent-soft); }
+.flow .box.out { fill: var(--warm-soft); }
+.flow .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.flow .dot { fill: var(--accent); }
+.flow text { font-size: 12.5px; }
+.flow .h { font-weight: 600; font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<header class="top">
+  <h2>wf 0.3.0 · how it works</h2>
+  <h1>A diary for the sums a robot does</h1>
+  <p class="lede">wf keeps a record of a data analysis while an AI agent runs it. This page explains it the way you would explain it to a small child, then opens the machine up. The commands, sessions and numbers are taken from the real runs.</p>
+</header>
+
+<section id="problem">
+  <h2>1 · The problem</h2>
+  <p class="kid">A robot counts your money and tells you a number. The next morning the robot has forgotten how it counted.</p>
+  <p>An agent was asked for the third-quarter revenue from two files, <code>orders.csv</code> and <code>customers.csv</code>. It answered $424,587.35 from 3,310 orders. That is correct. To get there it dropped 138 repeated order rows, picked one record for each of 27 customers who appear twice, and put 77 orders with no customer record under "Unknown".</p>
+  <p>Those choices lived in the agent's conversation. The conversation ends, and the next agent, or you, gets a script and a number.</p>
+  <figure class="fig wide">
+    <div class="scroll">
+    <svg viewBox="0 0 1060 250" width="1060" role="img" aria-label="Left: an answer with nothing behind it. Right: the same answer with the path back to its input files.">
+      <text x="20" y="24" class="grp" style="font-weight:600;font-size:12px;letter-spacing:.06em;fill:var(--muted)">WITHOUT A RECORD</text>
+      <rect x="20" y="92" width="210" height="64" rx="10" style="fill:var(--tint)"/>
+      <text x="125" y="120" text-anchor="middle" class="m" font-size="17" font-weight="500">$424,587.35</text>
+      <text x="125" y="141" text-anchor="middle" font-size="12" class="dim">answer.json</text>
+      <text x="262" y="88" font-size="13" class="dim">Which rows were left out?</text>
+      <text x="262" y="128" font-size="13" class="dim">Which customer record won?</text>
+      <text x="262" y="168" font-size="13" class="dim">Does it come out the same twice?</text>
+      <line x1="500" y1="14" x2="500" y2="236" style="stroke:var(--line)" stroke-width="1"/>
+      <text x="540" y="24" style="font-weight:600;font-size:12px;letter-spacing:.06em;fill:var(--muted)">WITH A RECORD</text>
+      <g font-size="12">
+        <rect x="540" y="56" width="112" height="34" rx="8" style="fill:var(--warm-soft)"/><text x="596" y="78" text-anchor="middle" class="m">orders.csv</text>
+        <rect x="540" y="160" width="112" height="34" rx="8" style="fill:var(--warm-soft)"/><text x="596" y="182" text-anchor="middle" class="m">customers.csv</text>
+        <rect x="690" y="56" width="88" height="34" rx="8" style="fill:var(--tint)"/><text x="734" y="78" text-anchor="middle" class="m">orders</text>
+        <rect x="690" y="160" width="88" height="34" rx="8" style="fill:var(--tint)"/><text x="734" y="182" text-anchor="middle" class="m">customers</text>
+        <rect x="816" y="108" width="80" height="34" rx="8" style="fill:var(--tint)"/><text x="856" y="130" text-anchor="middle" class="m">total</text>
+        <rect x="930" y="100" width="118" height="50" rx="10" style="fill:var(--accent)"/>
+        <text x="989" y="121" text-anchor="middle" class="m" style="fill:var(--paper)" font-weight="500">$424,587.35</text>
+        <text x="989" y="138" text-anchor="middle" font-size="11" style="fill:var(--paper)">answer.json</text>
+      </g>
+      <g fill="none" style="stroke:var(--muted)" stroke-width="1.4">
+        <path d="M652 73 H690"/><path d="M652 177 H690"/>
+        <path d="M778 73 C800 73 796 120 816 122"/><path d="M778 177 C800 177 796 130 816 128"/>
+        <path d="M896 125 H930"/>
+      </g>
+      <text x="540" y="226" font-size="13" class="dim">Each box is a line of the record: the value, what it was made from, and a fingerprint.</text>
+    </svg>
+    </div>
+  </figure>
+</section>
+
+<section id="diary">
+  <h2>2 · The idea</h2>
+  <p class="kid">So the robot gets a diary. Each time it works something out, one line goes in: what it made, and what it made it from.</p>
+  <p>The diary is a text file, <code>.wf/ledger.jsonl</code>, in a hidden folder beside the script. One line per event. Lines are only ever added, never changed. Everything else wf shows you is computed by reading that file.</p>
+  <p>This is a real line from it, written when the script's line 23 ran:</p>
+  <div class="raw">{"seq": 3, "t": "step", "run": 1, "name": <span class="n">"ORDERS"</span>, "src": "ORDERS = sys.argv[1] if len(sys.argv) &gt; 1 else os.path.join(HERE, \"orders.csv\")", "inputs": [{"key": <span class="f">"4428cc00…"</span>, "arg": <span class="n">"HERE"</span>}], "key": <span class="f">"db230827…"</span>, "out": <span class="f">"a80a9d67…"</span>, "digest": {"type": "scalar", "value": <span class="n">"./orders.csv"</span>}, "obs": {"how": "bound", "line": 23}}</div>
+  <div class="legend">
+    <div><b>name, digest</b><span>What was made, and a short readable form of the value.</span></div>
+    <div><b>src, line</b><span>The line of the script that made it.</span></div>
+    <div><b>inputs</b><span>What it was made from. Here: the value called HERE. These links are the arrows in the picture above.</span></div>
+    <div><b>key, out</b><span>Two fingerprints. <code>key</code> stands for the question (this code, these inputs). <code>out</code> stands for the answer (the value).</span></div>
+  </div>
+  <p>A fingerprint is a short code computed from content. The same content always gives the same code, and a change of one character gives a different code. That is what lets wf compare two runs without keeping every value.</p>
+</section>
+
+<section id="recorder">
+  <h2>3 · Who writes the diary</h2>
+  <p class="kid">The robot does not write the diary. A quiet friend sits beside it and writes down what it sees.</p>
+  <p>The agent writes an ordinary Python script. Before Python runs it, wf reads the script and adds one note-taking call after each statement. The change is made in memory. The file on disk is never touched.</p>
+  <div class="pair">
+    <div><b>What the agent wrote</b><pre class="mono" style="font-size:13px;white-space:pre-wrap">customers = load_customers(CUSTOMERS)
+orders = load_orders(ORDERS)</pre></div>
+    <div><b>What Python is given</b><pre class="mono" style="font-size:13px;white-space:pre-wrap">customers = load_customers(CUSTOMERS)
+<span style="color:var(--accent)">__wf_o__(…)   # what changed?</span>
+orders = load_orders(ORDERS)
+<span style="color:var(--accent)">__wf_o__(…)</span></pre></div>
+  </div>
+  <p>Each added call looks at the names the statement just set, fingerprints their values, and writes a diary line with the names that statement used. Three more things happen at the same time:</p>
+  <ul class="plain">
+    <li><b>Files read.</b> Python announces every file it opens, and wf listens. Libraries that open files themselves (pyarrow, polars, duckdb) are caught from the file name the call was handed.</li>
+    <li><b>Files written.</b> Recorded with a fingerprint of their content and the values that went into them.</li>
+    <li><b>Constants.</b> A line like <code>Q3_START = "2026-07-01"</code> is recorded as a setting, so a later change to it is visible.</li>
+  </ul>
+  <p>The whole observer runs inside a safety net. If it fails at anything, the script carries on untouched. Press play to watch the real script being recorded.</p>
+
+  <figure class="fig wide">
+    <div class="btns">
+      <button class="primary" id="recPlay">Play from the start</button>
+      <button id="recStep">One step</button>
+      <button id="recAll">Show all</button>
+      <span class="clock" id="recClock"></span>
+    </div>
+    <div class="rec">
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:0"><h3>The script, analysis.py</h3><div class="codecol" id="recCode"></div></div>
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:0"><h3>The diary, .wf/ledger.jsonl</h3><div class="diary" id="recDiary"></div></div>
+    </div>
+    <h3 style="font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">What the diary adds up to</h3>
+    <div class="scroll"><svg id="graph" viewBox="0 0 980 420" width="980" role="img" aria-label="The values of the script and what each was computed from, drawn as boxes and arrows."></svg></div>
+    <p class="cap">The script and the values are from a recorded session. Orange boxes are files, outlined boxes are settings. The record of this run holds 13 results, 2 input files, 3 settings and 1 written file.</p>
+  </figure>
+</section>
+
+<section id="rerun">
+  <h2>4 · Running it twice</h2>
+  <p class="kid">If the robot counts again and gets a different number, the friend rings a bell.</p>
+  <p>wf never skips work for a plain script. Every run computes everything, so every second run is a test: same question, same answer? There are three outcomes. These are real outputs from three tiny scripts.</p>
+  <figure class="fig">
+    <div class="btns" role="tablist">
+      <button class="on" data-case="0">Nothing changed</button>
+      <button data-case="1">The data changed</button>
+      <button data-case="2">A random number with no seed</button>
+    </div>
+    <div class="cmp" id="cmp"></div>
+    <div class="verdict" id="verdict"></div>
+    <div class="term" id="rerunTerm"></div>
+  </figure>
+  <p>The third case is the useful one. The same code read the same inputs and wrote something different, so something the record cannot see decides the result. wf says so once, on the error channel, and names the first value that differed. The script's own output and exit status stay as they were.</p>
+</section>
+
+<section id="levels">
+  <h2>5 · Three ways to use it</h2>
+  <p class="kid">You can teach the robot to keep the diary, ask it to work beside the friend, or let the friend follow it around without telling it.</p>
+  <div class="levels wide">
+    <div class="level">
+      <span class="tag">Most work for the agent</span>
+      <h3>A script of verbs</h3>
+      <p class="small">The agent writes the record itself with six verbs: <code>step</code>, <code>decide</code>, <code>check</code>, <code>claim</code>, <code>ref</code>, <code>trials</code>.</p>
+      <div class="term">orders_raw = step(pd.read_csv, ref("orders.csv"), name="orders_raw")
+rule = decide("customer_dedupe_rule", "latest_updated_at", why="…")</div>
+      <dl><dt>wf calls in the script</dt><dd>8 to 20</dd><dt>Guide to read</dt><dd>4,800 characters</dd><dt>Only this gives</dt><dd>checks that stop a run, a counted budget of tries, claims tied to numbers</dd></dl>
+    </div>
+    <div class="level">
+      <span class="tag">Little work</span>
+      <h3>A plain script, run through wf</h3>
+      <p class="small">The agent writes normal Python and types one different command. wf sees that the script calls no verb and records it by watching.</p>
+      <div class="term">python3 wf.py exec analysis.py
+python3 wf.py exec analysis.py --cold</div>
+      <dl><dt>wf calls in the script</dt><dd>0</dd><dt>Guide to read</dt><dd>1,900 characters</dd><dt>Added to the output</dt><dd>a line or two on what was recorded</dd></dl>
+    </div>
+    <div class="level">
+      <span class="tag">No work</span>
+      <h3>The hook</h3>
+      <p class="small">Nothing is said to the agent and no skill is loaded. Claude Code changes the command on its way to the shell.</p>
+      <div class="term"><span class="d"># the agent types</span>
+python3 analysis.py
+<span class="d"># the shell runs</span>
+python3 wf.py run analysis.py</div>
+      <dl><dt>wf calls in the script</dt><dd>0</dd><dt>Guide to read</dt><dd>none</dd><dt>Added to the output</dt><dd>nothing, same exit status</dd></dl>
+    </div>
+  </div>
+  <p>The hook is a feature of Claude Code: before it runs a shell command, it shows the command to a small program and accepts a replacement. <code>wf hook --install</code> registers wf as that program for one project.</p>
+  <figure class="fig wide">
+    <div class="scroll">
+    <svg class="flow" id="hookSvg" viewBox="0 0 1060 230" width="1060" role="img" aria-label="The agent types a python command, Claude Code asks the hook, the hook answers with a rewritten command, the shell runs it, the output goes back unchanged and the record goes to the .wf folder.">
+      <rect class="box" x="10" y="40" width="190" height="76" rx="10"/>
+      <text class="h" x="26" y="64">Agent</text><text x="26" y="84" class="dim">types</text><text x="26" y="102" class="m" font-size="12">python3 analysis.py</text>
+      <rect class="box" x="250" y="40" width="200" height="76" rx="10"/>
+      <text class="h" x="266" y="64">Claude Code</text><text x="266" y="84" class="dim">before any shell command,</text><text x="266" y="102" class="dim">asks its hooks</text>
+      <rect class="box hi" x="500" y="40" width="240" height="76" rx="10"/>
+      <text class="h" x="516" y="64">wf hook</text><text x="516" y="84" class="dim">a plain script of this project?</text><text x="516" y="102" class="dim">then answer with a new command</text>
+      <rect class="box" x="800" y="40" width="250" height="76" rx="10"/>
+      <text class="h" x="816" y="64">Shell</text><text x="816" y="84" class="dim">runs</text><text x="816" y="102" class="m" font-size="12">python3 wf.py run analysis.py</text>
+      <path class="arr" d="M200 78 H250"/><path class="arr" d="M450 78 H500"/><path class="arr" d="M740 78 H800"/>
+      <path class="arr" d="M900 116 V170 H105 V116" stroke-dasharray="5 5"/>
+      <text x="360" y="162" class="dim">the script's own output and exit status, unchanged</text>
+      <rect class="box out" x="800" y="184" width="250" height="38" rx="10"/><text x="816" y="208" class="m" font-size="12">.wf/ledger.jsonl gets its lines</text>
+      <path class="arr" d="M1000 116 V184"/>
+      <circle class="dot" r="6"><animateMotion dur="5s" repeatCount="indefinite" path="M105 78 H900 V170 H105 V116"/></circle>
+    </svg>
+    </div>
+    <p class="cap">The hook leaves a command alone when it is not sure: code passed with <code>python -c</code>, a script written with verbs, a tool kept in another folder, anything in a hidden folder. It approves nothing. The new command still passes through your permission rules.</p>
+  </figure>
+</section>
+
+<section id="replay">
+  <h2>6 · Four agents, one task</h2>
+  <p class="kid">Watch four robots do the same sum. Count how many times each one has to stop and think.</p>
+  <p>These are four recorded sessions of the small model on the revenue task. Every time an agent stops to think, it reads everything again from the top: the system prompt, the tool list, the task and the conversation so far. That is about 22,000 tokens before it has done anything, and it grows. Each bar below is one of those readings.</p>
+  <figure class="fig wide">
+    <div class="btns">
+      <button class="primary" id="playAll">Play from the start</button>
+      <button id="pauseAll">Pause</button>
+      <button id="endAll">Show the end</button>
+      <span class="clock" id="tickClock"></span>
+    </div>
+    <div class="lanes" id="lanes"></div>
+    <p class="cap">Bar height is the size of one reading, on a scale of 0 to 40,000 tokens. The grey part is what every session starts with, the coloured part is what the session has added. Commands are shortened. One session is an anecdote: the hook session took one more turn than the free run because that agent wrote the file and ran it in two steps. The averages over whole batches are in the next section.</p>
+  </figure>
+  <p>The first version of the skill asked the agent to learn a small language. It read the skill page, then the API page, wrote the script, edited it four times and ran it three times. Thirteen readings against five. The answer was the same.</p>
+  <p>The current skill asks for nothing but a different command to run the script. The hook asks for nothing at all. Both leave a record that the free run does not.</p>
+</section>
+
+<section id="cost">
+  <h2>7 · What it costs</h2>
+  <p class="kid">Did the diary slow the robot down? We counted.</p>
+  <p>The measure is tokens with wf divided by tokens without it, for the same tasks in the same batch. A free run is 1.0. The bar that was set is 1.1.</p>
+  <figure class="fig wide">
+    <div class="scroll"><svg class="chart" id="ratioChart" viewBox="0 0 1040 430" width="1040" role="img" aria-label="Token cost with wf as a multiple of a free run, for the first version and the current version."></svg></div>
+    <p class="cap">Round 1 had 15 runs per row. The current rows come from one batch of 34 runs with 2 to 6 runs per row, so each is good to about 0.1 either way. The hook row is the free run measured again: the agent's first reading is the same size with the hook (21,897 tokens) as without (21,883), and nothing the hook says reaches the agent. In dollars the current rows sit between 0.93 and 1.07.</p>
+  </figure>
+  <p>The cost was never the text of the skill. It was the number of times the agent had to stop and think.</p>
+  <figure class="fig wide">
+    <div class="scroll"><svg class="chart" id="turnChart" viewBox="0 0 1040 250" width="1040" role="img" aria-label="Average turns per session for the small model, from 6.1 without wf to 13.9 with the first skill and 7.2 with the current one."></svg></div>
+    <p class="cap">Average turns per session, small model, as Claude Code counts them. One square is one turn. The rows come from three batches run on two days.</p>
+  </figure>
+  <p>The record also pays for itself when someone reads it. In four audit tasks, an agent with only the final script found 1 of 3 planted flaws. An agent with the script and its record found 3 of 3 and used 0.88 times the tokens. This is what a newcomer sees from one command:</p>
+  <div class="term wide" style="align-self:center"><span class="d">$ python3 wf.py brief analysis.py</span>
+wf brief: analysis.py is recorded in this folder: 2 runs, last ok
+results 13 | files written 1 | asserts 0 pass, 0 failing | settings 3 (0 revised)
+  ORDERS       "./orders.csv"  &lt;- HERE  (line 23)
+  customers    1226="North", 1031="North", 1205="West", ...  &lt;- CUSTOMERS, load_customers(), customers.csv  (line 63)
+  n_orders     3310  &lt;- Q3_END, Q3_START, REGIONS, by_region, customers, n_orders, orders, total  (line 70)
+  total        424587.35  &lt;- Q3_END, Q3_START, REGIONS, by_region, customers, n_orders, orders, total  (line 70)
+  answer.json (file written) total_revenue=4.246e+05, n_orders=3310, ...  &lt;- OUT, answer
+input files, and what was computed from each
+  orders.csv: read in runs 1-2; now feeds orders, n_orders, total, by_region, answer, answer.json
+decisions
+  Q3_START = "2026-07-01"
+<span class="a">reproduced: run 2 recomputed results the record already held, and every one matched</span></div>
+</section>
+
+<section id="built">
+  <h2>8 · How it was built</h2>
+  <p class="kid">The diary-keeper is one small book of instructions. It was written in chapters, glued into one book, and then tested by watching hundreds of robots use it.</p>
+  <figure class="fig wide">
+    <div class="scroll">
+    <svg class="flow" viewBox="0 0 1060 250" width="1060" role="img" aria-label="From a plan file to sixteen modules, to one packaged file, to the skill folder, with tests and experiments feeding back.">
+      <rect class="box" x="10" y="30" width="190" height="92" rx="10"/>
+      <text class="h" x="24" y="54">The plan</text><text x="24" y="74" class="dim">one Markdown file that</text><text x="24" y="91" class="dim">carries the whole source,</text><text x="24" y="108" class="dim">so it can be rebuilt</text>
+      <rect class="box" x="250" y="30" width="190" height="92" rx="10"/>
+      <text class="h" x="264" y="54">16 Python files</text><text x="264" y="74" class="dim">9,392 lines, each with</text><text x="264" y="91" class="dim">one job. Standard</text><text x="264" y="108" class="dim">library only</text>
+      <rect class="box hi" x="490" y="30" width="190" height="92" rx="10"/>
+      <text class="h" x="504" y="54">The packager</text><text x="504" y="74" class="dim">glues them into one file:</text><text x="504" y="91" class="m" font-size="12">wf.py</text><text x="550" y="91" class="dim">10,563 lines</text><text x="504" y="108" class="dim">nothing to install</text>
+      <rect class="box" x="730" y="30" width="320" height="92" rx="10"/>
+      <text class="h" x="744" y="54">The skill folder</text><text x="744" y="74" class="dim">a 1,520-character page the agent loads,</text><text x="744" y="91" class="dim">3 short guides, 5 reference pages,</text><text x="744" y="108" class="dim">and wf.py itself</text>
+      <path class="arr" d="M200 76 H250"/><path class="arr" d="M440 76 H490"/><path class="arr" d="M680 76 H730"/>
+      <rect class="box out" x="250" y="166" width="430" height="64" rx="10"/>
+      <text class="h" x="264" y="190">141 tests</text><text x="264" y="210" class="dim">run on the 16 files, then again on the single file, on every change</text>
+      <rect class="box out" x="730" y="166" width="320" height="64" rx="10"/>
+      <text class="h" x="744" y="190">372 agent sessions in three rounds</text><text x="744" y="210" class="dim">plus replays of old sessions, with no agent</text>
+      <path class="arr" d="M465 166 V122" stroke-dasharray="5 5"/><path class="arr" d="M890 166 V122" stroke-dasharray="5 5"/>
+    </svg>
+    </div>
+  </figure>
+  <p>Where the lines of code are, and what each part does:</p>
+  <figure class="fig wide">
+    <div class="scroll"><svg class="chart" id="modChart" viewBox="0 0 1040 400" width="1040" role="img" aria-label="Lines of code in each module of wf."></svg></div>
+  </figure>
+  <p>The experiments did more to shape it than the plan did. Three findings changed the design:</p>
+  <ul class="plain">
+    <li><b>The first skill cost 2.65 times a free run.</b> Reading 90 transcripts showed the extra went to turns: reading the API page, failed runs, repairs. That led to the fixes of round 2, and then to the question of whether the agent needs to write anything special at all.</li>
+    <li><b>The hook missed 2 of 4 sessions.</b> Agents often write a script and run it in one command, so the file did not exist when the hook looked. The fix was checked by following 65 old sessions through the hook: the first version would have recorded 41, the fixed one records all 65.</li>
+    <li><b>A rewritten command must do what was typed.</b> <code>wf run</code> used to be helpful with scripts of verbs. Now anything that is not a plain script runs as plain Python would run it, errors included.</li>
+  </ul>
+</section>
+
+<section id="limits">
+  <h2>9 · What the friend cannot see</h2>
+  <p class="kid">The friend only watches the robot's own notebook. Sums done on scrap paper are not in the diary.</p>
+  <ul class="plain">
+    <li><b>Scrap paper.</b> Code passed with <code>python -c</code> or piped in is never recorded. Agents do this a lot while exploring: 95 and 42 times in 65 sessions.</li>
+    <li><b>Inside a loop.</b> Values that change on every pass are recorded once, after the loop, with what they were made from.</li>
+    <li><b>Hidden paths.</b> A file whose name only a library or helper knows is not seen.</li>
+    <li><b>Not a script.</b> Notebooks and <code>python -m</code> are not recorded.</li>
+    <li><b>A script can tell.</b> A recorded script has a <code>.wf/</code> folder beside it, four extra names starting with <code>__wf</code>, and eleven fewer levels of recursion. Of 44 small scripts run both ways, 37 printed the same, 3 differed for these reasons, 3 because they write the time into their files, and 1 was skipped.</li>
+    <li><b>Time.</b> A recorded run takes about 0.06 seconds longer.</li>
+  </ul>
+  <p class="small">Not measured yet: the script-of-verbs form since its last fix, the mid-size model on audits, and six held-out tasks that have been kept unread for a clean test.</p>
+</section>
+
+</main>
+<script>
+(function () {
+  "use strict";
+  var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, text) {
+    var svgTag = /^(svg|g|rect|text|path|line|circle|tspan)$/.test(tag);
+    var e = svgTag ? document.createElementNS(NS, tag) : document.createElement(tag);
+    for (var k in attrs || {}) { if (k === "class") { e.setAttribute("class", attrs[k]); } else { e.setAttribute(k, attrs[k]); } }
+    if (text != null) { e.textContent = text; }
+    return e;
+  }
+  function $(id) { return document.getElementById(id); }
+  function fmtK(n) { return n >= 1000 ? Math.round(n / 1000) + "k" : String(n); }
+
+  /* ---------- 3 · the script being recorded ---------- */
+  var STEPS = [
+    { ln: 22, code: "HERE = os.path.dirname(os.path.abspath(__file__))", rec: [["value", "HERE", '"."', ""]], nodes: ["HERE"] },
+    { ln: 23, code: 'ORDERS = … os.path.join(HERE, "orders.csv")', rec: [["value", "ORDERS", '"./orders.csv"', "HERE"]], nodes: ["ORDERS"] },
+    { ln: 24, code: 'CUSTOMERS = … os.path.join(HERE, "customers.csv")', rec: [["value", "CUSTOMERS", '"./customers.csv"', "HERE"]], nodes: ["CUSTOMERS"] },
+    { ln: 25, code: 'OUT = … os.path.join(HERE, "answer.json")', rec: [["value", "OUT", '"./answer.json"', "HERE"]], nodes: ["OUT"] },
+    { ln: 27, code: 'Q3_START = "2026-07-01"', rec: [["setting", "Q3_START", '"2026-07-01"', ""]], nodes: ["Q3_START"] },
+    { ln: 28, code: 'Q3_END = "2026-09-30"', rec: [["setting", "Q3_END", '"2026-09-30"', ""]], nodes: ["Q3_END"] },
+    { ln: 29, code: 'REGIONS = ["North", "South", "East", "West"]', rec: [["setting", "REGIONS", "4 names", ""]], nodes: ["REGIONS"] },
+    { ln: 63, code: "customers = load_customers(CUSTOMERS)", rec: [["value", "customers", '1226="North", 1031="North", …', "CUSTOMERS, customers.csv"]], nodes: ["customers.csv", "customers"] },
+    { ln: 64, code: "orders = load_orders(ORDERS)", rec: [["value", "orders", '[{"order_id": "500001", …', "ORDERS, orders.csv"]], nodes: ["orders.csv", "orders"] },
+    { ln: 66, code: 'total = Decimal("0"); n_orders = 0; by_region = {…}', rec: [["value", "total, n_orders, by_region", "all zero", "REGIONS"]], nodes: ["n_orders", "total", "by_region"] },
+    { ln: 70, code: "for row in orders: … total += amount", rec: [["value", "n_orders", "3310", "the loop's inputs"], ["value", "total", "424587.35", "the loop's inputs"]], nodes: ["loop", "n_orders", "total", "by_region"] },
+    { ln: 82, code: 'answer = {"total_revenue": …, "n_orders": …, "by_region": …}', rec: [["value", "answer", "total_revenue=4.246e+05, n_orders=3310, …", "REGIONS, by_region, n_orders, total"]], nodes: ["answer"] },
+    { ln: 88, code: 'with open(OUT, "w") as f: json.dump(answer, f, indent=2)', rec: [["wrote", "answer.json", "total_revenue=4.246e+05, n_orders=3310, …", "OUT, answer"]], nodes: ["answer.json"] }
+  ];
+  var NODES = {
+    "orders.csv": [70, 36, "file"], "HERE": [70, 112, ""], "customers.csv": [70, 188, "file"],
+    "Q3_START": [70, 262, "set"], "Q3_END": [70, 304, "set"], "REGIONS": [70, 346, "set"],
+    "ORDERS": [250, 74, ""], "CUSTOMERS": [250, 150, ""], "OUT": [250, 392, ""],
+    "orders": [430, 55, ""], "customers": [430, 169, ""],
+    "loop": [570, 150, "set"],
+    "n_orders": [720, 70, ""], "total": [720, 150, ""], "by_region": [720, 230, ""],
+    "answer": [850, 150, ""], "answer.json": [905, 330, "file"]
+  };
+  var EDGES = [["HERE", "ORDERS"], ["HERE", "CUSTOMERS"], ["HERE", "OUT"], ["orders.csv", "orders"], ["ORDERS", "orders"],
+    ["customers.csv", "customers"], ["CUSTOMERS", "customers"], ["orders", "loop"], ["customers", "loop"], ["Q3_START", "loop"],
+    ["Q3_END", "loop"], ["REGIONS", "loop"], ["loop", "n_orders"], ["loop", "total"], ["loop", "by_region"],
+    ["n_orders", "answer"], ["total", "answer"], ["by_region", "answer"]];
+  var VEDGES = [["answer", "answer.json"]];           // drawn top to bottom
+  var LEDGES = [["OUT", "answer.json"]];              // along the bottom
+  var W = 116, H = 28;
+  function firstStep(name) { for (var i = 0; i < STEPS.length; i++) { if (STEPS[i].nodes.indexOf(name) >= 0) { return i; } } return 0; }
+  var g = $("graph"), gNodes = {}, gEdges = [];
+  function addEdge(a, b, d) {
+    var p = el("path", { "class": "edge", d: d });
+    g.appendChild(p);
+    gEdges.push({ el: p, at: Math.max(firstStep(a), firstStep(b)), a: a, b: b });
+  }
+  EDGES.forEach(function (e) {
+    var a = NODES[e[0]], b = NODES[e[1]];
+    var wa = e[0] === "loop" ? 84 : W, wb = e[1] === "loop" ? 84 : W;
+    var x1 = a[0] + wa / 2, x2 = b[0] - wb / 2, mx = (x1 + x2) / 2;
+    addEdge(e[0], e[1], "M" + x1 + " " + a[1] + " C" + mx + " " + a[1] + " " + mx + " " + b[1] + " " + x2 + " " + b[1]);
+  });
+  VEDGES.forEach(function (e) {
+    var a = NODES[e[0]], b = NODES[e[1]];
+    addEdge(e[0], e[1], "M" + a[0] + " " + (a[1] + H / 2) + " C" + a[0] + " " + (a[1] + 90) + " " + b[0] + " " + (b[1] - 90) + " " + b[0] + " " + (b[1] - H / 2));
+  });
+  LEDGES.forEach(function (e) {
+    var a = NODES[e[0]], b = NODES[e[1]];
+    addEdge(e[0], e[1], "M" + (a[0] + W / 2) + " " + a[1] + " C" + (a[0] + 300) + " " + a[1] + " " + (b[0] - 260) + " " + (b[1] + 4) + " " + (b[0] - W / 2) + " " + (b[1] + 4));
+  });
+  Object.keys(NODES).forEach(function (name) {
+    var n = NODES[name], w = name === "loop" ? 84 : W;
+    var grp = el("g", { "class": "node " + n[2] });
+    grp.appendChild(el("rect", { x: n[0] - w / 2, y: n[1] - H / 2, width: w, height: H, rx: 7 }));
+    grp.appendChild(el("text", { x: n[0], y: n[1] + 4, "text-anchor": "middle" }, name === "loop" ? "line 70" : name));
+    g.appendChild(grp);
+    gNodes[name] = { el: grp, at: firstStep(name), kind: n[2] };
+  });
+  var codeBox = $("recCode"), diaryBox = $("recDiary"), codeRows = [], diaryRows = [];
+  STEPS.forEach(function (s) {
+    var r = el("div"); r.appendChild(el("span", { "class": "ln" }, String(s.ln))); r.appendChild(el("span", { "class": "tx" }, s.code));
+    codeBox.appendChild(r); codeRows.push(r);
+    var d = el("div");
+    d.appendChild(el("span", { "class": "kind" }, s.rec[0][0]));
+    var tx = el("span", { "class": "tx" });
+    s.rec.forEach(function (x, i) {
+      if (i) { tx.appendChild(el("br")); }
+      tx.appendChild(document.createTextNode(x[1] + " = " + x[2]));
+      if (x[3]) { tx.appendChild(el("span", { "class": "from" }, "  ← " + x[3])); }
+    });
+    d.appendChild(tx); diaryBox.appendChild(d); diaryRows.push(d);
+  });
+  var recAt = STEPS.length, recTimer = null;
+  function recDraw() {
+    var cur = recAt - 1, done = recAt >= STEPS.length;
+    STEPS.forEach(function (s, i) {
+      codeRows[i].className = i < recAt ? (i === cur && !done ? "cur" : "") : "todo";
+      diaryRows[i].className = i < recAt ? (i === cur && !done ? "cur" : "") : "todo";
+    });
+    Object.keys(gNodes).forEach(function (k) {
+      var n = gNodes[k], on = n.at < recAt, hot = !done && STEPS[cur] && STEPS[cur].nodes.indexOf(k) >= 0;
+      n.el.setAttribute("class", "node " + n.kind + (on ? "" : " todo") + (hot ? " cur" : ""));
+    });
+    gEdges.forEach(function (e) {
+      var on = e.at < recAt, hot = !done && e.at === cur;
+      e.el.setAttribute("class", "edge" + (on ? "" : " todo") + (hot ? " cur" : ""));
+    });
+    $("recClock").textContent = done ? "13 statements recorded" : "statement " + recAt + " of 13";
+  }
+  function recStop() { if (recTimer) { clearInterval(recTimer); recTimer = null; } }
+  $("recPlay").addEventListener("click", function () {
+    recStop(); recAt = 0; recDraw();
+    recTimer = setInterval(function () { recAt += 1; recDraw(); if (recAt >= STEPS.length + 1) { recAt = STEPS.length; recDraw(); recStop(); } }, still ? 250 : 1100);
+  });
+  $("recStep").addEventListener("click", function () { recStop(); recAt = recAt >= STEPS.length ? 1 : recAt + 1; recDraw(); });
+  $("recAll").addEventListener("click", function () { recStop(); recAt = STEPS.length; recDraw(); });
+  recDraw();
+
+  /* ---------- 4 · running it twice ---------- */
+  var CASES = [
+    { rows: [["rows", "3 rows of orders.csv", "3 rows of orders.csv", true], ["total", "8.0", "8.0", true], ["out.json", "total=8", "total=8", true]],
+      verdict: "Every value of run 2 has the fingerprint run 1 recorded. The record now says the analysis reproduces.", alarm: false,
+      term: '<span class="d">$ python3 wf.py run analysis.py     # run 1</span>\n8.0\n<span class="d">$ python3 wf.py run analysis.py     # run 2</span>\n8.0\n<span class="d">$ python3 wf.py brief analysis.py</span>\n<span class="a">reproduced: run 2 recomputed results the record already held, and every one matched</span>' },
+    { rows: [["orders.csv", "3 rows", "4 rows", false], ["total", "8.0", "18.0", false], ["out.json", "total=8", "total=18", false]],
+      verdict: "The values differ, and the record knows why: the input file has new content. No bell. The old values are kept and marked as no longer current.", alarm: false,
+      term: '<span class="d">$ echo "4,10.0" &gt;&gt; orders.csv</span>\n<span class="d">$ python3 wf.py run analysis.py     # run 3</span>\n18.0\n<span class="d">$ python3 wf.py brief analysis.py</span>\n  total              18.0  &lt;- rows  (line 3)\n  no longer current (run 1): total              8.0  &lt;- rows  (line 3)\n  orders.csv: read in runs 1-3, 2 versions of its content; now feeds rows, total, out.json' },
+    { rows: [["code and inputs", "unchanged", "unchanged", true], ["noise", "0.7021", "0.968", false], ["out.json", "noise=0.7021", "noise=0.968", false]],
+      verdict: "Same code, same inputs, different result. This is the bell.", alarm: true,
+      term: '<span class="d">$ python3 wf.py run analysis.py     # run 2 of: noise = random.random()</span>\n<span class="w">wf (it records this folder\'s python runs in .wf/): run 2 did not write what the same code wrote from the same inputs before\n  ! out.json is not what run 1 recorded for the same code and inputs (recorded -&gt; now: noise 0.7021 -&gt; 0.968)\n    it follows noise (line 2), which differed first\n    Something the record does not see decides this: a random draw without a seed, the clock, the order\n    of a set, a database or the network. Fix the seed or the order, or say so in the answer</span>\nok' }
+  ];
+  function showCase(i) {
+    var c = CASES[i], box = $("cmp");
+    box.textContent = "";
+    ["", "Recorded before", "", "This run"].forEach(function (h) { box.appendChild(el("div", { "class": "hd" }, h)); });
+    c.rows.forEach(function (r) {
+      box.appendChild(el("div", {}, r[0]));
+      box.appendChild(el("div", { "class": "v" }, r[1]));
+      box.appendChild(el("div", { "class": "eq" + (r[3] ? "" : " ne") }, r[3] ? "=" : "≠"));
+      box.appendChild(el("div", { "class": "v" + (r[3] ? "" : " diff") }, r[2]));
+    });
+    $("verdict").textContent = c.verdict;
+    $("verdict").className = "verdict" + (c.alarm ? " alarm" : "");
+    $("rerunTerm").innerHTML = c.term;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-case]"), function (b) { b.className = Number(b.getAttribute("data-case")) === i ? "on" : ""; });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-case]"), function (b) {
+    b.addEventListener("click", function () { showCase(Number(b.getAttribute("data-case"))); });
+  });
+  showCase(0);
+
+  /* ---------- 6 · four sessions ---------- */
+  var SESS = [
+    { name: "Free run", tone: "ink", sub: "No wf. The agent works as it likes.", out: 4725, cost: "$0.0064",
+      left: ["analysis.py", "answer.json"], rec: null,
+      calls: [
+        { c: 21747, a: [["run", "ls -la && wc -l *.csv && head -5 orders.csv customers.csv"]], o: "3,448 order rows, 347 customer rows" },
+        { c: 22305, a: [["run", "python3 -I - <<'EOF'  import csv, collections …"]], o: "dup order_ids 138 · exact dup rows 138 · dup customers 27" },
+        { c: 23679, a: [["run", "python3 -I - <<'EOF'  … for k,v in by.items(): …"]], o: "1285 [('South', '2025-10-17'), ('South', '2024-12-02')] …" },
+        { c: 25660, a: [["write", "analysis.py"], ["run", "cd /tmp && python3 -I …/analysis.py && python3 -I …/analysis.py >/dev/null && cat answer.json"]], o: '"total_revenue": 424587.35, "n_orders": 3310' },
+        { c: 28244, a: [["say", "Q3 2026 revenue is $424,587.35 across 3,310 orders."]] }
+      ] },
+    { name: "First skill", tone: "warm", sub: "7 December. The agent is told to write the record itself, with verbs.", out: 7923, cost: "$0.0128",
+      left: ["analysis.py", "answer.json"], rec: ".wf/ record, with checks and claims",
+      calls: [
+        { c: 21845, a: [["skill", "wf"], ["run", "ls -la && wc -l *.csv && head -5 orders.csv && head -5 customers.csv"]] },
+        { c: 24598, a: [["run", 'python3 -c "import csv,collections …"']], o: "orders 3448 unique ids 3310 · cust rows 347 unique 320" },
+        { c: 25662, a: [["run", 'python3 -c "… dup groups …"']], o: "dup groups 138 exact identical 138" },
+        { c: 26912, a: [["run", "sed -n 1,200p .claude/skills/wf/reference/api.md"]], o: "reads the API page: 200 lines", w: true },
+        { c: 30782, a: [["write", "analysis.py  (step, decide, check, claim …)"]] },
+        { c: 33456, a: [["edit", "analysis.py"]] },
+        { c: 34523, a: [["edit", "analysis.py"]] },
+        { c: 34922, a: [["run", "python3 wf.py exec analysis.py; echo EXIT $?"]], o: "Exit code 1", w: true },
+        { c: 35783, a: [["edit", "analysis.py"]] },
+        { c: 36395, a: [["run", "python3 wf.py exec analysis.py; echo EXIT $?"]], o: "wf run 2: 10 cells, 1 computed, 7 reused" },
+        { c: 37083, a: [["edit", "analysis.py"]] },
+        { c: 37533, a: [["run", "python3 wf.py exec analysis.py; python3 wf.py submit analysis.py; …"]], o: "submittable: last run ok, no blocking check failing" },
+        { c: 38147, a: [["say", "Q3 2026 revenue is $424,587.35 across 3,310 orders."]] }
+      ] },
+    { name: "Skill now", tone: "blue", sub: "8 December. A plain script, run through wf.", out: 3299, cost: "$0.0057",
+      left: ["analysis.py", "answer.json"], rec: ".wf/ record: 19 results, 2 input files, 4 settings",
+      calls: [
+        { c: 21901, a: [["skill", "wf"], ["run", "ls -la && head -5 orders.csv customers.csv && wc -l orders.csv customers.csv"]], o: "the skill page arrives with a first look at the data: customer_id, 27 values repeat" },
+        { c: 24343, a: [["read", "guide/write.md"], ["run", 'python3 -c "import csv,collections …"']], o: "order dup ids 138 · nonexact dup 0" },
+        { c: 26035, a: [["write", "analysis.py  (plain Python)"]] },
+        { c: 27462, a: [["run", 'python3 "$W" exec analysis.py && python3 "$W" exec analysis.py --cold']], o: "wf run 1: 19 results, 2 input files, 4 settings" },
+        { c: 27983, a: [["say", "Q3 2026 revenue is $424,587.35 across 3,310 orders. … rerunning it reproduced all 19 recorded results."]] }
+      ] },
+    { name: "Hook only", tone: "blue", sub: "8 December. Nothing said to the agent, no skill loaded.", out: 4623, cost: "$0.0066",
+      left: ["analysis.py", "answer.json"], rec: ".wf/ record: 13 results, 2 input files, 3 settings",
+      calls: [
+        { c: 21787, a: [["run", "ls -la && wc -l *.csv && head -5 orders.csv customers.csv"]] },
+        { c: 22383, a: [["run", "python3 -I - <<'EOF'  import csv, collections …"]], o: "code on scrap paper: not recorded" },
+        { c: 24063, a: [["run", "python3 -I - <<'EOF'  …"]] },
+        { c: 25627, a: [["write", "analysis.py"]] },
+        { c: 27572, a: [["run", "python3 -I analysis.py && echo --- && python3 -I analysis.py >/tmp/run2.json && cat answer.json && …"], ["hook", "rewritten on the way to the shell: python3 -I wf.py run analysis.py"]], o: '"total_revenue": 424587.35, "n_orders": 3310' },
+        { c: 28198, a: [["say", "Q3 2026 revenue is $424,587.35 across 3,310 orders."]] }
+      ] }
+  ];
+  var MAXT = 13, tick = MAXT, playTimer = null, SLOT = 19, BW = 13, CH = 80;
+  var lanesBox = $("lanes"), laneEls = [];
+  SESS.forEach(function (s) {
+    var lane = el("div", { "class": "lane t-" + s.tone });
+    lane.appendChild(el("h3", {}, s.name));
+    lane.appendChild(el("div", { "class": "sub" }, s.sub));
+    var meter = el("div", { "class": "meter" }), big = el("span", { "class": "big" }, "0"), unit = el("span", { "class": "unit" }, "");
+    meter.appendChild(big); meter.appendChild(unit); lane.appendChild(meter);
+    var svg = el("svg", { viewBox: "0 0 262 96", width: "262", role: "img", "aria-label": "Tokens read at each turn of this session" });
+    [0, 20000, 40000].forEach(function (v) {
+      var y = 86 - v / 40000 * CH;
+      svg.appendChild(el("line", { "class": "grid", x1: 20, x2: 262, y1: y, y2: y }));
+      svg.appendChild(el("text", { x: 16, y: y + 3, "text-anchor": "end" }, v ? fmtK(v) : "0"));
+    });
+    var bars = el("g"); svg.appendChild(bars); lane.appendChild(svg);
+    var log = el("ul", { "class": "log" }); lane.appendChild(log);
+    var end = el("div", { "class": "end" }); lane.appendChild(end);
+    lanesBox.appendChild(lane);
+    laneEls.push({ big: big, unit: unit, bars: bars, log: log, end: end, shown: -1 });
+  });
+  function drawLanes(fresh) {
+    SESS.forEach(function (s, i) {
+      var L = laneEls[i], n = Math.min(tick, s.calls.length), done = tick >= s.calls.length, base = s.calls[0].c, sum = 0, k;
+      L.bars.textContent = ""; L.log.textContent = "";
+      for (k = 0; k < n; k++) {
+        var c = s.calls[k], x = 24 + k * SLOT, hb = base / 40000 * CH, ht = (c.c - base) / 40000 * CH;
+        sum += c.c;
+        L.bars.appendChild(el("rect", { "class": "base", x: x, y: 86 - hb, width: BW, height: hb }));
+        if (ht > 0) { L.bars.appendChild(el("rect", { "class": "top", x: x, y: 86 - hb - ht, width: BW, height: ht })); }
+        var li = el("li", { "class": fresh && k === n - 1 ? "new" : "" });
+        li.appendChild(el("span", { "class": "t" }, "turn " + (k + 1) + " · reads " + c.c.toLocaleString("en-US")));
+        c.a.forEach(function (a) {
+          var row = el("span", { "class": a[0] === "hook" ? "hk" : "" });
+          row.appendChild(el("span", { "class": "k" }, a[0] + "  "));
+          row.appendChild(document.createTextNode(a[1]));
+          li.appendChild(row);
+        });
+        if (c.o) { li.appendChild(el("span", { "class": "o" + (c.w ? " w" : "") }, "→ " + c.o)); }
+        L.log.appendChild(li);
+      }
+      var total = sum + (done ? s.out : 0);
+      L.big.textContent = total ? fmtK(total) : "0";
+      L.unit.textContent = done ? "tokens · " + s.calls.length + " readings · " + s.cost : "tokens so far";
+      L.end.textContent = ""; L.end.className = "end" + (done ? "" : " wait");
+      L.end.appendChild(el("span", {}, "Left in the folder:"));
+      var chips = el("div", { "class": "chips" });
+      s.left.forEach(function (f) { chips.appendChild(el("span", { "class": "chip" }, f)); });
+      if (s.rec) { chips.appendChild(el("span", { "class": "chip rec" }, s.rec)); }
+      L.end.appendChild(chips);
+      if (!s.rec) { L.end.appendChild(el("span", { "class": "small" }, "Nothing says how the number was made.")); }
+    });
+    $("tickClock").textContent = tick >= MAXT ? "all four finished" : "reading " + tick + " of " + MAXT;
+  }
+  function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; } }
+  function startPlay() {
+    stopPlay();
+    playTimer = setInterval(function () { tick += 1; drawLanes(true); if (tick >= MAXT) { stopPlay(); } }, still ? 300 : 1300);
+  }
+  $("playAll").addEventListener("click", function () { tick = 0; drawLanes(false); startPlay(); });
+  $("pauseAll").addEventListener("click", function () {
+    if (playTimer) { stopPlay(); this.textContent = "Resume"; } else if (tick < MAXT) { startPlay(); this.textContent = "Pause"; }
+  });
+  $("endAll").addEventListener("click", function () { stopPlay(); tick = MAXT; drawLanes(false); $("pauseAll").textContent = "Pause"; });
+  drawLanes(false);
+
+  /* ---------- 7 · charts ---------- */
+  (function ratio() {
+    var svg = $("ratioChart");
+    var rows = [
+      ["g", "First version, 7 December"],
+      ["Skill as first shipped, small model", 2.65, ""],
+      ["Skill as first shipped, mid-size model", 1.85, ""],
+      ["After one revision of its page, small model", 1.61, ""],
+      ["After one revision of its page, mid-size model", 1.60, ""],
+      ["g", "Now, 8 December"],
+      ["Plain script and the skill, small model", 1.01, "6 runs"],
+      ["Plain script and the skill, mid-size model", 0.94, "3 runs"],
+      ["The same on a held-out task, small model", 1.07, "2 runs"],
+      ["An audit that reads the record, small model", 0.88, "4 runs"],
+      ["The hook alone, small model", 1.11, "3 runs, same reading as a free run"]
+    ];
+    var X0 = 350, X1 = 990, lo = 0.8, hi = 2.8, y = 30;
+    function sx(v) { return X0 + (v - lo) / (hi - lo) * (X1 - X0); }
+    [1.0, 1.5, 2.0, 2.5].forEach(function (v) {
+      svg.appendChild(el("line", { "class": v === 1.0 ? "one" : "axis", x1: sx(v), x2: sx(v), y1: 44, y2: 396 }));
+      svg.appendChild(el("text", { x: sx(v), y: 416, "text-anchor": "middle", "class": "dim" }, v.toFixed(1) + "×"));
+    });
+    svg.appendChild(el("line", { "class": "bar11", x1: sx(1.1), x2: sx(1.1), y1: 24, y2: 396 }));
+    svg.appendChild(el("text", { x: sx(1.1) + 6, y: 20, "class": "val", style: "fill:var(--warm)" }, "the bar, 1.1×"));
+    svg.appendChild(el("text", { x: sx(1.0) - 6, y: 20, "text-anchor": "end", "class": "dim" }, "a free run"));
+    rows.forEach(function (r) {
+      if (r[0] === "g") { y += 14; svg.appendChild(el("text", { "class": "grp", x: 10, y: y + 4 }, r[1].toUpperCase())); y += 22; return; }
+      var v = r[1], a = sx(Math.min(1, v)), b = sx(Math.max(1, v));
+      svg.appendChild(el("text", { x: X0 - 14, y: y + 5, "text-anchor": "end" }, r[0]));
+      svg.appendChild(el("rect", { "class": v > 1.105 ? "over" : "under", x: a, y: y - 8, width: Math.max(2, b - a), height: 16, rx: 2 }));
+      var lx = Math.max(b, sx(1.1)) + 8;
+      var label = el("text", { x: lx, y: y + 5, "class": "val" }, v.toFixed(2) + "×");
+      svg.appendChild(label);
+      if (r[2]) { svg.appendChild(el("text", { x: lx + 54, y: y + 5, "class": "dim" }, r[2])); }
+      y += 32;
+    });
+  })();
+  (function turns() {
+    var svg = $("turnChart");
+    var rows = [["Free run, no wf", 6.1, ""], ["Skill as first shipped", 13.9, "warm"], ["After one revision of its page", 10.5, "warm"],
+      ["Script of verbs, after the causes were removed", 5.9, "blue"], ["Plain script and the skill, now", 7.2, "blue"]];
+    var X0 = 350, S = 30, y = 34;
+    rows.forEach(function (r) {
+      svg.appendChild(el("text", { x: X0 - 14, y: y + 5, "text-anchor": "end" }, r[0]));
+      var full = Math.floor(r[1]), part = r[1] - full, i;
+      for (i = 0; i < full; i++) { svg.appendChild(el("rect", { "class": "blk " + r[2], x: X0 + i * S, y: y - 11, width: S - 5, height: 22, rx: 3 })); }
+      if (part > 0.01) { svg.appendChild(el("rect", { "class": "blk " + r[2], x: X0 + full * S, y: y - 11, width: (S - 5) * part, height: 22, rx: 3 })); }
+      svg.appendChild(el("text", { x: X0 + Math.ceil(r[1]) * S + 6, y: y + 5, "class": "val" }, r[1].toFixed(1)));
+      y += 44;
+    });
+  })();
+  (function mods() {
+    var svg = $("modChart");
+    var rows = [["kernel", 2363, "runs scripts, the verbs, the commands, the hook"], ["observe", 1575, "the quiet friend: records a plain script as it runs"],
+      ["query", 1547, "answers questions from the diary: why, what feeds what"], ["brief", 908, "the one-screen summary a newcomer reads"],
+      ["derive", 669, "works out the current state from the diary's lines"], ["core", 530, "fingerprints and short readable forms of values"],
+      ["ledger", 529, "the diary file: add-only, one writer at a time"], ["cells", 487, "reads a script without running it; decides if it is plain"],
+      ["export", 195, "turns a record into a notebook that runs without wf"], ["shim", 184, "stand-ins for the verbs inside that notebook"],
+      ["island", 183, "opens a diary and hands its state to every view"], ["cli", 76, "the command line"],
+      ["base", 69, "shared names and the version"], ["monitor", 48, "one HTML page rebuilt from the diary"]];
+    var X0 = 100, y = 22, max = 2363, WMAX = 380;
+    rows.forEach(function (r, i) {
+      var w = Math.max(2, r[1] / max * WMAX);
+      svg.appendChild(el("text", { x: X0 - 12, y: y + 4, "text-anchor": "end", "class": "m val" }, r[0]));
+      svg.appendChild(el("rect", { "class": "mod" + (i === 1 ? " main" : ""), x: X0, y: y - 8, width: w, height: 16, rx: 2 }));
+      svg.appendChild(el("text", { x: X0 + w + 8, y: y + 4, "class": "val" }, r[1].toLocaleString("en-US")));
+      svg.appendChild(el("text", { x: X0 + WMAX + 70, y: y + 4, "class": "dim" }, r[2]));
+      y += 27;
+    });
+  })();
+
+  if (still) { var h = $("hookSvg"); if (h && h.pauseAnimations) { h.pauseAnimations(); } }
+})();
+</script>
+</body>
+</html>

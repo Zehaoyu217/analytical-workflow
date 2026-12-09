@@ -6,6 +6,8 @@
 - a standalone **notebook** that recomputes any claim or the whole script without `wf` and without an agent, and says for each result whether it matches the recorded run;
 - **answers** to "what did we conclude and why" (`wf why`, `wf lessons`, `wf trace`, ...) that fit one screen, so an agent that lost its context asks the ledger instead of rereading everything.
 
+**An illustrated version of this page:** [`README.html`](README.html) explains how `wf` works in plain language, with diagrams, a step-by-step replay of a script being recorded, and four recorded agent sessions side by side. GitHub shows HTML files as source, so download it or open it from a clone.
+
 It was built for Claude Code and ships as a skill, but it is plain Python: the tool is one file, `dist/wf.py`, standard library only. pandas, numpy and pyarrow are used when the analysis uses them.
 
 ## Quick start
