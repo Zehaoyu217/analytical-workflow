@@ -87,7 +87,7 @@ python -m wf submit work/analysis.py                    # exits 0: the last run 
 ```
 
 <!-- wf:gen build -->
-The build is wf 0.3.1: `dist/wf.py` has 10,662 lines and 579,157 bytes, and its sha256 is `e3fcaaf3ae54d097459385582f2f5c559ed7d196698d42fa318621f292a17de0`. The suite has 145 tests. In a tree split from this file 131 of them run and 14 skip, because they read files the plan does not carry (`skills/wf/SKILL.md`, `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl`, `tests/fixtures/poc/notebooks`, `tools/check_skills.py`); in the repository none skip for that reason.
+The build is wf 0.3.1: `dist/wf.py` has 10,665 lines and 579,335 bytes, and its sha256 is `cd426a997c32aeeb87b39b2f3e54c852be0b07dafe42bac67cb04f066b27dcee`. The suite has 145 tests. In a tree split from this file 131 of them run and 14 skip, because they read files the plan does not carry (`skills/wf/SKILL.md`, `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl`, `tests/fixtures/poc/notebooks`, `tools/check_skills.py`); in the repository none skip for that reason.
 <!-- wf:gen-end build -->
 
 Check the build before anything else. `python tools/package.py` must print that sha256, and its last line must be `package: wf-build-plan.md unchanged: it carries this tree`: the packager regenerates this plan's appendices from the tree, and from a tree that `split.py` wrote it must get this file back. If either differs, the split or the build went wrong: stop there. Then both runs of the suite must end `OK`, with every skip naming the file it needs (Appendix C lists them). Only then change the package; after every change run `python tools/package.py` again, which rebuilds `dist/wf.py` and rewrites the generated parts of this plan to match, and rerun the suite (section 9, phase 0).
@@ -8912,10 +8912,12 @@ def _fn_src(fn):
         return repr((c.co_code, c.co_consts)) if c is not None else "<%s %s>" % (type(fn).__name__, _fn_name(fn))
 
 
+@functools.lru_cache(maxsize=4096)
 def _undoc(src):
     """A function's source without the docstrings in it, as its key holds it (S106): a docstring says what the code is
     for and changes nothing it computes, so rewording one recomputes nothing. Only whole lines are taken out, and only
-    where code follows, so the text of a function that has no docstring is the text it always was."""
+    where code follows, so the text of a function that has no docstring is the text it always was. Cached by text: a
+    long analysis calls a few functions many times, and each parse costs (S25)."""
     try:
         tree = ast.parse(src)
     except (SyntaxError, ValueError):
@@ -9207,9 +9209,10 @@ def _fingerprint(fn, seen=None, warn=None, hs=None):
             _mod_fp(m, seen, warn)  # an object of a class from a local module: that module's source
         return seen, warn, hs
     qual = str(getattr(fn, "__qualname__", "fn")).split(".<locals>.")[-1]
-    seen[id(fn)] = [qual, _undoc(_fn_src(fn))]
-    if not (str(code.co_filename).startswith("<wf-cell") or _is_local_file(code.co_filename)):
-        return seen, warn, hs  # a library function: its source; its package's version is recorded per run
+    own = str(code.co_filename).startswith("<wf-cell") or _is_local_file(code.co_filename)
+    seen[id(fn)] = [qual, _undoc(_fn_src(fn)) if own else _fn_src(fn)]
+    if not own:
+        return seen, warn, hs  # a library function: its source as it is; its package's version is recorded per run
     dfl, kwd = getattr(fn, "__defaults__", None) or (), getattr(fn, "__kwdefaults__", None) or {}
     if dfl or kwd:
         pos = code.co_varnames[:code.co_argcount][len(code.co_varnames[:code.co_argcount]) - len(dfl):]

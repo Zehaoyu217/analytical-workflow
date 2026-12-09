@@ -169,10 +169,12 @@ def _fn_src(fn):
         return repr((c.co_code, c.co_consts)) if c is not None else "<%s %s>" % (type(fn).__name__, _fn_name(fn))
 
 
+@functools.lru_cache(maxsize=4096)
 def _undoc(src):
     """A function's source without the docstrings in it, as its key holds it (S106): a docstring says what the code is
     for and changes nothing it computes, so rewording one recomputes nothing. Only whole lines are taken out, and only
-    where code follows, so the text of a function that has no docstring is the text it always was."""
+    where code follows, so the text of a function that has no docstring is the text it always was. Cached by text: a
+    long analysis calls a few functions many times, and each parse costs (S25)."""
     try:
         tree = ast.parse(src)
     except (SyntaxError, ValueError):
@@ -464,9 +466,10 @@ def _fingerprint(fn, seen=None, warn=None, hs=None):
             _mod_fp(m, seen, warn)  # an object of a class from a local module: that module's source
         return seen, warn, hs
     qual = str(getattr(fn, "__qualname__", "fn")).split(".<locals>.")[-1]
-    seen[id(fn)] = [qual, _undoc(_fn_src(fn))]
-    if not (str(code.co_filename).startswith("<wf-cell") or _is_local_file(code.co_filename)):
-        return seen, warn, hs  # a library function: its source; its package's version is recorded per run
+    own = str(code.co_filename).startswith("<wf-cell") or _is_local_file(code.co_filename)
+    seen[id(fn)] = [qual, _undoc(_fn_src(fn)) if own else _fn_src(fn)]
+    if not own:
+        return seen, warn, hs  # a library function: its source as it is; its package's version is recorded per run
     dfl, kwd = getattr(fn, "__defaults__", None) or (), getattr(fn, "__kwdefaults__", None) or {}
     if dfl or kwd:
         pos = code.co_varnames[:code.co_argcount][len(code.co_varnames[:code.co_argcount]) - len(dfl):]
