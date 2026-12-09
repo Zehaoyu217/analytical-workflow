@@ -1,4 +1,4 @@
-"""S87 to S102: a plain Python script, recorded from outside (contracts section 20), end to end through the CLI.
+"""S87 to S106: a plain Python script, recorded from outside (contracts section 20), end to end through the CLI.
 
 `wf exec` observes a script that calls no verb; `wf run` is the same recording with nothing added to what the script
 prints; `wf hook` turns the `python script.py` of a Bash command into `wf run`. Every test compares with what
@@ -695,6 +695,141 @@ class Hook(unittest.TestCase):
         self.assertIn("is not JSON", got)
         with open(path) as f:
             self.assertEqual(f.read(), "{not json")  # left as it is
+
+
+NOTED = '''"""Average order value for the pilot.
+
+A second paragraph that is not the note."""
+# orders under this amount are test orders
+MIN_AMOUNT = 5
+
+
+def clean(rows):
+    """Drop test orders."""
+    return [r for r in rows if r >= MIN_AMOUNT]
+
+
+def mean_of(xs):
+    """The plain average."""
+    return sum(xs) / len(xs)
+
+
+rows = [3, 10, 20, 30]
+# what is left after the test orders are gone
+kept = clean(rows)
+mean = mean_of(kept)  # noqa: E501
+print(mean)
+'''
+
+
+class Notes(unittest.TestCase):
+    """S103 to S106: the script's own words (its docstring, each function's, the comment on an assignment) are kept
+    as notes beside the recorded values, and are no part of any key."""
+
+    def notes(self, d):
+        return [e["notes"] for e in ledger_events(d) if e["t"] == "run_end" and "notes" in e]
+
+    def test_S103_rewording_a_docstring_or_a_comment_changes_no_result(self):
+        d = project(NOTED)
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        keys = {e["name"]: e["key"] for e in ledger_events(d) if e["t"] == "step"}
+        self.assertEqual(sorted(keys), ["kept", "mean"])
+        text = NOTED.replace('"""Drop test orders."""', '"""Drop test orders: anything under MIN_AMOUNT is a test.\n\n    Says the pilot team."""') \
+                    .replace('    """The plain average."""\n', "") \
+                    .replace("# orders under this amount", "# orders below this amount") \
+                    .replace('"""Average order value for the pilot.', '"""Average order value, pilot stores only.')
+        self.assertEqual(text.count("pilot team") + text.count("below this amount") + text.count("pilot stores only"), 3)
+        self.assertNotIn("plain average", text)
+        write(d, "analysis.py", text)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("2 results (2 as recorded)", out)  # a docstring reworded, one taken out, a comment reworded
+        again = [e for e in ledger_events(d) if e["t"] == "step" and e["run"] == 2]
+        self.assertEqual({e["name"]: e["key"] for e in again}, keys)
+        self.assertTrue(all(e.get("cached") for e in again))
+        # the code under the words still counts: one changed character of the function is a change
+        write(d, "analysis.py", text.replace("r >= MIN_AMOUNT", "r > MIN_AMOUNT"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("2 as recorded", out)
+        self.assertNotEqual([e["key"] for e in ledger_events(d) if e["t"] == "step" and e["run"] == 3 and e["name"] == "kept"], [keys["kept"]])
+
+    def test_S104_the_notes_are_recorded_when_they_change_and_only_then(self):
+        d = project(NOTED)
+        for _ in range(2):
+            self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        self.assertEqual(self.notes(d), [{
+            "script": "Average order value for the pilot.",
+            "fns": {"clean": "Drop test orders.", "mean_of": "The plain average."},
+            "names": {"MIN_AMOUNT": "orders under this amount are test orders", "kept": "what is left after the test orders are gone"}}])
+        # a comment written for a tool is no note: `mean` has none
+        write(d, "analysis.py", NOTED.replace("# what is left after the test orders are gone\n", "").replace('"""The plain average."""', '"""The mean."""'))
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        got = self.notes(d)
+        self.assertEqual(len(got), 2)
+        self.assertEqual(got[1]["fns"]["mean_of"], "The mean.")
+        self.assertEqual(got[1]["names"], {"MIN_AMOUNT": "orders under this amount are test orders"})  # a note taken out is gone
+        # every note taken out: recorded as none, so no reader shows words the script no longer holds
+        write(d, "analysis.py", "X = 2\ny = X * 3\nprint(y)\n")
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "6\n", ""))
+        self.assertEqual(self.notes(d)[-1], {})
+        rc, out = wf(d, "brief", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("the script says of itself", out)
+        self.assertNotIn("the script's own note", out)
+        # a script with no words of its own writes no notes at all
+        e = project("X = 2\ny = X * 3\nprint(y)\n")
+        self.assertEqual(wf3(e, "run", "analysis.py"), (0, "6\n", ""))
+        self.assertEqual(self.notes(e), [])
+
+    def test_S105_a_reader_sees_each_note_beside_the_value_it_is_about(self):
+        d = project(NOTED)
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        rc, out = wf(d, "brief", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("  the script says of itself: Average order value for the pilot.", out)
+        self.assertIn("# the script's own note on it, not checked", out)
+        self.assertRegex(out, r"  kept +\[10, 20, 30\]  <- MIN_AMOUNT, rows  \(line \d+\)  # what is left after the test orders are gone")
+        self.assertRegex(out, r"  mean +20\.0  <- kept  \(line \d+\)  # The plain average\.")  # no comment: its function's docstring
+        self.assertIn("MIN_AMOUNT = 5  why: orders under this amount are test orders", out)
+        rc, out = wf(d, "show", "analysis.py", "kept")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("\nnote: what is left after the test orders are gone\n", out)
+        # a reworded comment on a setting is shown as it reads now, though the setting itself was recorded once
+        write(d, "analysis.py", NOTED.replace("# orders under this amount are test orders", "# under 5 is a test order (pilot team, March)"))
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        self.assertEqual(sum(1 for e in ledger_events(d) if e["t"] == "decide" and e["name"] == "MIN_AMOUNT" and not e.get("cached")), 1)
+        rc, out = wf(d, "brief", "analysis.py")
+        self.assertIn("MIN_AMOUNT = 5  why: under 5 is a test order (pilot team, March)", out)
+        # the page holds the same words: for the script, and for the value
+        rc, out = wf(d, "view", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        page = read(os.path.join(d, "monitor.html"))
+        data = json.loads(page.split('<script type="application/json" id="wf-data">')[1].split("</script>")[0])
+        self.assertEqual(data["meta"]["doc"], "Average order value for the pilot.")
+        self.assertEqual({n["name"]: n.get("doc") for n in data["nodes"].values() if n["kind"] == "step"},
+                         {"kept": "what is left after the test orders are gone", "mean": "The plain average."})
+        self.assertIn("Author's note", page)
+
+    def test_S106_a_docstring_is_no_part_of_a_verbs_step_either(self):
+        src = ('from wf import step\n\n\ndef double(x):\n    """Twice the input."""\n    return x * 2\n\n\n'
+               'def plain(x):\n    return x + 1\n\n\na = step(double, 21, name="a")\nb = step(plain, a, name="b")\nprint(b.value)\n')
+        d = project(src)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        first = {e["name"]: e["key"] for e in ledger_events(d) if e["t"] == "step"}
+        write(d, "analysis.py", src.replace('"""Twice the input."""', '"""Twice the input,\n    as the pricing rule asks."""'))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        again = [e for e in ledger_events(d) if e["t"] == "step" and e["run"] == 2]
+        self.assertEqual({e["name"]: e["key"] for e in again}, first)
+        self.assertTrue(all(e.get("cached") for e in again))  # nothing was computed again
+        write(d, "analysis.py", src.replace("return x * 2", "return x * 3"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        third = {e["name"]: (e["key"], bool(e.get("cached"))) for e in ledger_events(d) if e["t"] == "step" and e["run"] == 3}
+        self.assertNotEqual(third["a"][0], first["a"])
+        self.assertEqual((third["a"][1], third["b"][1]), (False, False))
 
 
 if __name__ == "__main__":

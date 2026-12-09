@@ -43,6 +43,7 @@ h1{font:600 22px/1.25 var(--sans);margin:4px 0 8px;text-wrap:balance}
   <p class="eyebrow" id="m-eyebrow"></p>
   <h1><span id="m-title"></span> <span class="pill" id="m-status"></span></h1>
   <p class="note" id="m-note" hidden><span class="chip">Sample data</span> <span id="m-note-text"></span></p>
+  <p class="note" id="m-doc" hidden><span class="chip">The script says</span> <span id="m-doc-text"></span></p>
   <p class="live" id="m-live" hidden>A run is open. This page reloads every two seconds until it ends.</p>
   <details class="env" id="m-env" hidden><summary id="m-env-sum"></summary><div id="m-env-body"></div></details>
   <dl class="stats" id="stats"></dl>
@@ -653,6 +654,7 @@ function renderDetail() {
     const users = G.filter(x => x.n && (x.n.inputs || []).some(i => i.key === n.key));
     if (users.length) h += '<h3>Taken by</h3><p class="row">' + users.map(x => nlink(x.id)).join(' ') + '</p>';
   } else {
+    if (n.doc) h += `<h3>Author's note</h3><p style="margin:2px 0">${esc(n.doc)}</p><p class="k">The script's own words about this value. wf records them and does not check them.</p>`;
     h += declaredHTML(planFor(n.var));
     h += '<h3>What went in</h3><ul class="plain">' + ((n.inputs || []).length || Object.keys(n.params || {}).length ? '' : '<li class="k">Nothing.</li>') +
       (n.inputs || []).map(i => `<li><span class="mono k">${esc(i.arg)}</span> ${nlink(i.key)} <span class="k">${esc(gById.get(i.key) ? subLabel(gById.get(i.key), {}) : '')}</span></li>`).join('') +
@@ -728,6 +730,7 @@ function renderHeader() {
   }
   $('#m-status').textContent = pill[0]; $('#m-status').className = 'pill ' + pill[1];
   if (m.note) { $('#m-note').hidden = false; $('#m-note-text').textContent = m.note; }
+  if (m.doc) { $('#m-doc').hidden = false; $('#m-doc-text').textContent = m.doc; }
   $('#m-live').hidden = !(m.live && m.status === 'running');
   const env = m.env && typeof m.env === 'object' ? m.env : null;
   if (env) {

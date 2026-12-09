@@ -12,7 +12,7 @@ everything, so every rerun compares each value with the record.
 Observation never changes what the script computes and never makes it fail. Everything the observer does is inside
 a try; a script it cannot instrument runs untouched, recorded as one unit.
 """
-import ast, builtins, collections, functools, glob, io, json, os, re, sys, tempfile, time, tokenize, traceback, types
+import ast, builtins, collections, copy, functools, glob, io, json, os, re, sys, tempfile, time, tokenize, traceback, types
 
 from .base import tty
 from .core import _key, _sha, chash, digest, file_fingerprint, verdict
@@ -299,17 +299,43 @@ def _o_comments(text):
     return out
 
 
+_O_TOOL_COMMENT = re.compile(r"(noqa|type:|pylint|pragma|fmt:|isort:|nosec|flake8|mypy:|ruff:|!|-\*-)", re.I)
+
+
 def _o_why(s, comments):
-    """The reason a constant carries in the script: the comment on its line, or the comment lines right above it."""
+    """The reason a statement carries in the script: the comment on its line, or the comment lines right above it.
+    A comment written for a tool (noqa, type: ignore, the #! line) is not a reason."""
     c = comments.get(getattr(s, "end_lineno", None) or s.lineno) or comments.get(s.lineno)
-    if c and not c[1] and c[0]:
+    if c and not c[1] and c[0] and not _O_TOOL_COMMENT.match(c[0]):
         return c[0][:300]
     above, ln = [], s.lineno - 1
     while len(above) < 3 and ln in comments and comments[ln][1]:
         above.append(comments[ln][0])
         ln -= 1
-    text = " ".join(x for x in reversed(above) if re.search(r"[A-Za-z]{3}", x) and not x.startswith("%%"))
+    text = " ".join(x for x in reversed(above) if re.search(r"[A-Za-z]{3}", x) and not x.startswith("%%")
+                    and not _O_TOOL_COMMENT.match(x))
     return text[:300]
+
+
+_O_DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def _o_dump(n):
+    """ast.dump of a node without the docstrings in it (S103). A docstring says what code is for and changes nothing
+    it computes, so it is no part of a code fingerprint: rewording one must not make a result look new."""
+    if not any(isinstance(x, _O_DEFS) and ast.get_docstring(x, clean=False) is not None for x in ast.walk(n)):
+        return ast.dump(n)
+    n = copy.deepcopy(n)  # the tree that runs keeps its docstrings: a script may read __doc__
+    for x in ast.walk(n):
+        if isinstance(x, _O_DEFS) and ast.get_docstring(x, clean=False) is not None:
+            x.body = x.body[1:]
+    return ast.dump(n)
+
+
+def _o_first(doc):
+    """The first paragraph of a docstring on one line: the sentence or two that say what the code is for."""
+    para = (doc or "").strip().split("\n\n")[0]
+    return " ".join(para.split())[:300]
 
 
 def _o_call(name, at, consts, env=True, extra=()):
@@ -343,11 +369,16 @@ def _o_plan(tree, text):
     seg = lambda n: ast.get_source_segment(text, n) or ""
     comments = _o_comments(text)
     P = {"scopes": [], "asserts": [], "assert_at": {}, "fnsha": {}, "fnfree": {}, "mutated": set(), "globals": set()}
+    # The author's notes (S103): what the script says about itself, in its own words. Nothing here is checked and
+    # nothing here is part of any key; the readers show it beside the recorded values, named as a note.
+    notes = P["notes"] = {"script": _o_first(ast.get_docstring(tree)), "fns": {}, "names": {}}
     cands = {}
     for n in tree.body:
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             again = n.name in P["fnsha"]
-            P["fnsha"][n.name] = _sha(P["fnsha"].get(n.name, "") + ast.dump(n))[:16]
+            P["fnsha"][n.name] = _sha(P["fnsha"].get(n.name, "") + _o_dump(n))[:16]
+            if _o_first(ast.get_docstring(n)) and len(notes["fns"]) < 200:
+                notes["fns"][n.name] = _o_first(ast.get_docstring(n))
             P["fnfree"][n.name] = P["fnfree"].get(n.name, set()) | _o_read([n]).loads
             plain = isinstance(n, ast.FunctionDef) and not n.decorator_list and not any(
                 isinstance(x, (ast.Yield, ast.YieldFrom, ast.Await)) for x in _o_shallow(n))
@@ -422,7 +453,7 @@ def _o_plan(tree, text):
         sc = P["scopes"][sid]
         p = {"kind": kind, "line": s.lineno, "loads": v.loads | ctl, "stores": v.stores, "loop": v.loop,
              "mut": v.mut, "meth": v.meth, "src": (src if src is not None else seg(s))[:2000],
-             "sha": _sha(kind + "".join(ast.dump(x) for x in (nodes if nodes is not None else [s])))[:16],
+             "sha": _sha(kind + "".join(_o_dump(x) for x in (nodes if nodes is not None else [s])))[:16],
              "fn": _o_callee(s) if kind == "stmt" else kind, "calls": [], "live": frozenset(),
              "free": frozenset(free - (sc["locals"] if sid else set())), "fp": {f: P["fnsha"][f] for f in sorted(fns)},
              "texts": v.texts[:20], "reader": any(_O_READER.search(c) for c in v.calls), "has_call": bool(v.calls),
@@ -516,6 +547,10 @@ def _o_plan(tree, text):
                 k, p = point(sid, s, "stmt", ctl)
                 sites(sid, k, [s], s)
                 setting(sid, s, p)
+                if sid == 0 and not isinstance(s, ast.Expr) and len(notes["names"]) < 200:
+                    why = _o_why(s, comments)  # a comment on a top-level assignment is a note on what it assigns
+                    for name in sorted(p["stores"]) if why else ():
+                        notes["names"][name] = why
                 out.append(_o_stmt(_O_HOOK, s, [sid, k]))
         return out
 

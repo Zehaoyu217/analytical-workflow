@@ -87,7 +87,7 @@ python -m wf submit work/analysis.py                    # exits 0: the last run 
 ```
 
 <!-- wf:gen build -->
-The build is wf 0.3.0: `dist/wf.py` has 10,563 lines and 572,868 bytes, and its sha256 is `05cb0b3f3aa734bf5d0051a79af6f4af152b401c9c4ab2874268fe0fba91e4fa`. The suite has 141 tests. In a tree split from this file 127 of them run and 14 skip, because they read files the plan does not carry (`skills/wf/SKILL.md`, `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl`, `tests/fixtures/poc/notebooks`, `tools/check_skills.py`); in the repository none skip for that reason.
+The build is wf 0.3.1: `dist/wf.py` has 10,662 lines and 579,157 bytes, and its sha256 is `e3fcaaf3ae54d097459385582f2f5c559ed7d196698d42fa318621f292a17de0`. The suite has 145 tests. In a tree split from this file 131 of them run and 14 skip, because they read files the plan does not carry (`skills/wf/SKILL.md`, `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl`, `tests/fixtures/poc/notebooks`, `tools/check_skills.py`); in the repository none skip for that reason.
 <!-- wf:gen-end build -->
 
 Check the build before anything else. `python tools/package.py` must print that sha256, and its last line must be `package: wf-build-plan.md unchanged: it carries this tree`: the packager regenerates this plan's appendices from the tree, and from a tree that `split.py` wrote it must get this file back. If either differs, the split or the build went wrong: stop there. Then both runs of the suite must end `OK`, with every skip naming the file it needs (Appendix C lists them). Only then change the package; after every change run `python tools/package.py` again, which rebuilds `dist/wf.py` and rewrites the generated parts of this plan to match, and rerun the suite (section 9, phase 0).
@@ -1685,7 +1685,7 @@ define the same top-level name, so tools/package.py can concatenate them into on
 """
 import json
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 VERBS = {"step", "decide", "check", "claim", "trials", "check_rows", "check_budget",
          "check_lineage", "check_confirmatory", "check_reviewed",
          "ref", "register_digester", "register_serializer"}   # build additions (contracts/README.md, API)
@@ -2379,7 +2379,7 @@ _EV_REQ = {"run_end": ("status",), "cell": ("i", "sha", "status"), "step": ("key
 _EV_TYPES = {
     "run_start": {"script": str, "script_sha": str, "n_cells": "int", "overrides": dict, "cold": bool, "env": dict,
                   "observed": bool},
-    "run_end": {"blocked": "strs", "left": "left", "packages": dict},
+    "run_end": {"blocked": "strs", "left": "left", "packages": dict, "notes": dict},
     "cell": {"i": "int", "sha": str, "title": str, "kind": str, "status": str, "error": str, "stdout": str,
              "dur_ms": "num", "binds": dict, "lkey": str, "cached": bool, "warnings": "strs"},
     "step": {"occ": "int", "fn": str, "src": str, "fp": dict, "params": dict, "seed": "int", "dur_ms": "num",
@@ -3559,6 +3559,7 @@ def derive(events, cells=None):
     touched, last_cell, occ_last, var_last, cur = {}, {}, {}, {}, None
     decide_ev, check_ev, claim_ev, review_ev, peeks, look_out, light = [], [], [], [], {}, {}, []
     last_start = None
+    said = {}  # the author's notes as the script last held them (S103): the latest run_end that carries any
     mem = _Membership()
     for pos, e in enumerate(events):
         t = e["t"]
@@ -3579,6 +3580,8 @@ def derive(events, cells=None):
         elif t == "run_end" and cur:
             cur.update(end=e["seq"], status=e["status"], blocked=e.get("blocked") or [],
                        title=e.get("title"), note=e.get("note"))
+            if isinstance(e.get("notes"), dict):
+                said = e["notes"]
         elif cur:
             cur["end"] = max(cur["end"], e["seq"]) if e["run"] == cur["run"] else cur["end"]
         if t in ("step", "decide", "count", "verify", "ref"):
@@ -3651,9 +3654,19 @@ def derive(events, cells=None):
     last = runs[-1] if runs else None
     anc = _anc_all(nodes)
 
+    notes = {"script": said.get("script") if isinstance(said.get("script"), str) else "",
+             "fns": {a: b for a, b in (said.get("fns") or {}).items() if isinstance(b, str)} if isinstance(said.get("fns"), dict) else {},
+             "names": {a: b for a, b in (said.get("names") or {}).items() if isinstance(b, str)} if isinstance(said.get("names"), dict) else {}}
     for k, n in nodes.items():
         n["touch"] = touched.get(k, [])
         n["current"] = mem.current(k)
+        if n["kind"] == "step":  # what the script says this value is: the comment on it, else its function's docstring
+            o = n.get("obs") if isinstance(n.get("obs"), dict) else {}
+            doc = notes["names"].get(n["name"]) or notes["fns"].get(n.get("fn")) or notes["fns"].get(o.get("scope"))
+            if doc:
+                n["doc"] = doc
+        elif n["kind"] == "decision" and n["current"] and notes["names"].get(n["name"]):
+            n["why"] = notes["names"][n["name"]]  # a setting's comment as it reads now, not as first recorded
         n["superseded_by"] = None if n["current"] else mem.sup.get(k)
         n["alive"] = mem.alive.get(k, [])
         n["cell"] = last_cell[k][1] if k in last_cell and n["current"] else None
@@ -3716,6 +3729,8 @@ def derive(events, cells=None):
                      and nodes[k]["first_seq"] < e["seq"]])
             d["history"].append(item)
         d["current"] = e["key"]
+        if notes["names"].get(e["name"]) and d["history"] and d["history"][-1]["key"] == e["key"]:
+            d["history"][-1]["why"] = notes["names"][e["name"]]
         d["live"] = mem.current(e["key"]) and mem.slot_of.get(("decision", e["name"])) == e["key"]
 
     # checks, claims, reviews
@@ -3821,7 +3836,7 @@ def derive(events, cells=None):
         frozen["overrides"] = last["overrides"]
     return {"runs": runs, "nodes": nodes, "order": order, "decisions": decisions, "checks": checks, "claims": claims,
             "reviews": reviews, "counts": {"groups": list(groups.values()), "budgets": budgets}, "cells": cell_out,
-            "events": light, "summary": summ, "frozen": frozen, "integrity": integrity}
+            "events": light, "summary": summ, "frozen": frozen, "integrity": integrity, "notes": notes}
 
 
 # ---------------------------------------------------------------- ledger trust (I2): recompute the gate checks
@@ -4351,7 +4366,7 @@ def load_state(script_path, at=None):
     last = st["runs"][-1] if st["runs"] else None
     titled = [r for r in st["runs"] if r.get("title")]
     st["meta"] = {"title": (titled[-1]["title"] if titled else os.path.basename(script_path)),
-                  "note": titled[-1].get("note") if titled else None,
+                  "note": titled[-1].get("note") if titled else None, "doc": (st.get("notes") or {}).get("script") or None,
                   "script": os.path.basename(script_path), "script_sha": _sha(text)[:32], "version": VERSION,
                   "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
                   "status": last["status"] if last else "planned", "live": False}
@@ -5738,6 +5753,8 @@ def q_show(st, ref, code=False):
     if n["kind"] in ("decision", "count"):
         return L + _q_why_node(ix, n, SCREEN - len(L) + 1)[1:]
     L.append("call: " + _call(ix, n))
+    if n.get("doc"):  # the script's own words about it (S103): a note, not a recorded fact
+        L.append("note: " + _qs(n["doc"], 300))
     dg = n.get("digest") or {}
     if n.get("status") == "error":
         L.append("FAILED: " + _qd(n.get("error") or ""))
@@ -6457,6 +6474,8 @@ def _b_analysis(folder, script):
     if plain:  # a plain script was asked for nothing, so there is no verdict to give: what it left is below
         L.append("  a plain Python script, recorded as it ran: no line of it was written for wf. Each result below is a "
                  "name the script bound, with the names it was computed from")
+        if (st.get("notes") or {}).get("script"):
+            L.append("  the script says of itself: " + tty(st["notes"]["script"], 300))
     else:
         L.append(line)
     L += ["  refused: " + tty(x, 300) for x in refused[:5]]
@@ -6747,14 +6766,16 @@ def _b_results(st, script, inner=frozenset()):
         ins = list(dict.fromkeys(tty(str(i.get("arg") or "?"), 40) if i["key"] in inner else src(i["key"])
                                  for i in n.get("inputs") or [] if i["key"] not in inner or str(i.get("arg") or "").endswith("()")))
         o = n.get("obs") or {}
-        return "%-18s %s%s%s" % (tty(n["name"], 60) + (" (file written)" if o.get("how") == "wrote" else ""),
-                                 tty(_summ(n["digest"]) if isinstance(n.get("digest"), dict) else "", 110),
-                                 "  <- " + ", ".join(ins[:8]) + (" ..." if len(ins) > 8 else "") if ins else "",
-                                 "  (line %d)" % o["line"] if isinstance(o.get("line"), int) and o.get("how") != "wrote" else "")
+        return "%-18s %s%s%s%s" % (tty(n["name"], 60) + (" (file written)" if o.get("how") == "wrote" else ""),
+                                   tty(_summ(n["digest"]) if isinstance(n.get("digest"), dict) else "", 110),
+                                   "  <- " + ", ".join(ins[:8]) + (" ..." if len(ins) > 8 else "") if ins else "",
+                                   "  (line %d)" % o["line"] if isinstance(o.get("line"), int) and o.get("how") != "wrote" else "",
+                                   "  # " + tty(n["doc"], 110) if n.get("doc") else "")
 
     live, dead = [n for n in steps if n.get("current")], [n for n in steps if not n.get("current")]
     star = any(n.get("protected") for n in nodes.values())
-    L = ["results, in the order they first ran (<- what each was computed from%s%s)" % (
+    L = ["results, in the order they first ran (<- what each was computed from%s%s%s)" % (
+        "; # the script's own note on it, not checked" if any(n.get("doc") for n in steps) else "",
         "; * is protected data" if star else "",
         "; NAME() is a function of the script: the %d values inside the calls are not listed, `wf why %s NAME` shows them"
         % (len(inner), tty(script, 80)) if inner else "")]
@@ -7117,7 +7138,7 @@ everything, so every rerun compares each value with the record.
 Observation never changes what the script computes and never makes it fail. Everything the observer does is inside
 a try; a script it cannot instrument runs untouched, recorded as one unit.
 """
-import ast, builtins, collections, functools, glob, io, json, os, re, sys, tempfile, time, tokenize, traceback, types
+import ast, builtins, collections, copy, functools, glob, io, json, os, re, sys, tempfile, time, tokenize, traceback, types
 
 from .base import tty
 from .core import _key, _sha, chash, digest, file_fingerprint, verdict
@@ -7404,17 +7425,43 @@ def _o_comments(text):
     return out
 
 
+_O_TOOL_COMMENT = re.compile(r"(noqa|type:|pylint|pragma|fmt:|isort:|nosec|flake8|mypy:|ruff:|!|-\*-)", re.I)
+
+
 def _o_why(s, comments):
-    """The reason a constant carries in the script: the comment on its line, or the comment lines right above it."""
+    """The reason a statement carries in the script: the comment on its line, or the comment lines right above it.
+    A comment written for a tool (noqa, type: ignore, the #! line) is not a reason."""
     c = comments.get(getattr(s, "end_lineno", None) or s.lineno) or comments.get(s.lineno)
-    if c and not c[1] and c[0]:
+    if c and not c[1] and c[0] and not _O_TOOL_COMMENT.match(c[0]):
         return c[0][:300]
     above, ln = [], s.lineno - 1
     while len(above) < 3 and ln in comments and comments[ln][1]:
         above.append(comments[ln][0])
         ln -= 1
-    text = " ".join(x for x in reversed(above) if re.search(r"[A-Za-z]{3}", x) and not x.startswith("%%"))
+    text = " ".join(x for x in reversed(above) if re.search(r"[A-Za-z]{3}", x) and not x.startswith("%%")
+                    and not _O_TOOL_COMMENT.match(x))
     return text[:300]
+
+
+_O_DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def _o_dump(n):
+    """ast.dump of a node without the docstrings in it (S103). A docstring says what code is for and changes nothing
+    it computes, so it is no part of a code fingerprint: rewording one must not make a result look new."""
+    if not any(isinstance(x, _O_DEFS) and ast.get_docstring(x, clean=False) is not None for x in ast.walk(n)):
+        return ast.dump(n)
+    n = copy.deepcopy(n)  # the tree that runs keeps its docstrings: a script may read __doc__
+    for x in ast.walk(n):
+        if isinstance(x, _O_DEFS) and ast.get_docstring(x, clean=False) is not None:
+            x.body = x.body[1:]
+    return ast.dump(n)
+
+
+def _o_first(doc):
+    """The first paragraph of a docstring on one line: the sentence or two that say what the code is for."""
+    para = (doc or "").strip().split("\n\n")[0]
+    return " ".join(para.split())[:300]
 
 
 def _o_call(name, at, consts, env=True, extra=()):
@@ -7448,11 +7495,16 @@ def _o_plan(tree, text):
     seg = lambda n: ast.get_source_segment(text, n) or ""
     comments = _o_comments(text)
     P = {"scopes": [], "asserts": [], "assert_at": {}, "fnsha": {}, "fnfree": {}, "mutated": set(), "globals": set()}
+    # The author's notes (S103): what the script says about itself, in its own words. Nothing here is checked and
+    # nothing here is part of any key; the readers show it beside the recorded values, named as a note.
+    notes = P["notes"] = {"script": _o_first(ast.get_docstring(tree)), "fns": {}, "names": {}}
     cands = {}
     for n in tree.body:
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             again = n.name in P["fnsha"]
-            P["fnsha"][n.name] = _sha(P["fnsha"].get(n.name, "") + ast.dump(n))[:16]
+            P["fnsha"][n.name] = _sha(P["fnsha"].get(n.name, "") + _o_dump(n))[:16]
+            if _o_first(ast.get_docstring(n)) and len(notes["fns"]) < 200:
+                notes["fns"][n.name] = _o_first(ast.get_docstring(n))
             P["fnfree"][n.name] = P["fnfree"].get(n.name, set()) | _o_read([n]).loads
             plain = isinstance(n, ast.FunctionDef) and not n.decorator_list and not any(
                 isinstance(x, (ast.Yield, ast.YieldFrom, ast.Await)) for x in _o_shallow(n))
@@ -7527,7 +7579,7 @@ def _o_plan(tree, text):
         sc = P["scopes"][sid]
         p = {"kind": kind, "line": s.lineno, "loads": v.loads | ctl, "stores": v.stores, "loop": v.loop,
              "mut": v.mut, "meth": v.meth, "src": (src if src is not None else seg(s))[:2000],
-             "sha": _sha(kind + "".join(ast.dump(x) for x in (nodes if nodes is not None else [s])))[:16],
+             "sha": _sha(kind + "".join(_o_dump(x) for x in (nodes if nodes is not None else [s])))[:16],
              "fn": _o_callee(s) if kind == "stmt" else kind, "calls": [], "live": frozenset(),
              "free": frozenset(free - (sc["locals"] if sid else set())), "fp": {f: P["fnsha"][f] for f in sorted(fns)},
              "texts": v.texts[:20], "reader": any(_O_READER.search(c) for c in v.calls), "has_call": bool(v.calls),
@@ -7621,6 +7673,10 @@ def _o_plan(tree, text):
                 k, p = point(sid, s, "stmt", ctl)
                 sites(sid, k, [s], s)
                 setting(sid, s, p)
+                if sid == 0 and not isinstance(s, ast.Expr) and len(notes["names"]) < 200:
+                    why = _o_why(s, comments)  # a comment on a top-level assignment is a note on what it assigns
+                    for name in sorted(p["stores"]) if why else ():
+                        notes["names"][name] = why
                 out.append(_o_stmt(_O_HOOK, s, [sid, k]))
         return out
 
@@ -8856,6 +8912,27 @@ def _fn_src(fn):
         return repr((c.co_code, c.co_consts)) if c is not None else "<%s %s>" % (type(fn).__name__, _fn_name(fn))
 
 
+def _undoc(src):
+    """A function's source without the docstrings in it, as its key holds it (S106): a docstring says what the code is
+    for and changes nothing it computes, so rewording one recomputes nothing. Only whole lines are taken out, and only
+    where code follows, so the text of a function that has no docstring is the text it always was."""
+    try:
+        tree = ast.parse(src)
+    except (SyntaxError, ValueError):
+        return src
+    lines, drop = src.split("\n"), set()
+    for n in ast.walk(tree):
+        if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) or len(n.body) < 2:
+            continue
+        d = n.body[0]
+        if isinstance(d, ast.Expr) and isinstance(d.value, ast.Constant) and isinstance(d.value.value, str) \
+                and d.end_lineno is not None and d.end_lineno <= len(lines):
+            a, b = d.lineno - 1, d.end_lineno - 1
+            if not lines[a].encode("utf-8")[:d.col_offset].strip() and not lines[b].encode("utf-8")[d.end_col_offset:].strip():
+                drop.update(range(a, b + 1))
+    return "\n".join(l for i, l in enumerate(lines) if i not in drop) if drop else src
+
+
 def _is_wf_own(path):
     """A file of wf itself: the single-file wf.py, or a file of the wf package. Never part of a key, so upgrading wf
     beside a script recomputes nothing."""
@@ -9130,7 +9207,7 @@ def _fingerprint(fn, seen=None, warn=None, hs=None):
             _mod_fp(m, seen, warn)  # an object of a class from a local module: that module's source
         return seen, warn, hs
     qual = str(getattr(fn, "__qualname__", "fn")).split(".<locals>.")[-1]
-    seen[id(fn)] = [qual, _fn_src(fn)]
+    seen[id(fn)] = [qual, _undoc(_fn_src(fn))]
     if not (str(code.co_filename).startswith("<wf-cell") or _is_local_file(code.co_filename)):
         return seen, warn, hs  # a library function: its source; its package's version is recorded per run
     dfl, kwd = getattr(fn, "__defaults__", None) or (), getattr(fn, "__kwdefaults__", None) or {}
@@ -10091,6 +10168,24 @@ def _plain(text):
         return False
 
 
+def _obs_notes(ob, script):
+    """The author's notes of this run, when they are not the ones last recorded for this script (S103): the script's
+    docstring, each function's, and the comment on each top-level assignment. A note that was taken out is recorded
+    as taken out, so the readers never show words the script no longer holds."""
+    if ob is None:
+        return None
+    now = {k: v for k, v in (ob.P.get("notes") or {}).items() if v}
+    mine, last = set(), {}
+    for e in S.events:
+        if not isinstance(e, dict):
+            continue
+        if e.get("t") == "run_start" and e.get("script") == script:
+            mine.add(e.get("run"))
+        elif e.get("t") == "run_end" and e.get("run") in mine and isinstance(e.get("notes"), dict):
+            last = e["notes"]
+    return now if now != last else None
+
+
 def _exec_observed(path, text, argv, cold, quiet, here, before, skip, i0, n_notes, passive=None):
     """A plain script (wf/observe.py): run as python runs it, then a line or two on what was recorded. No cache, no
     monitor page written beside the script, no verdict line: the script was not asked for anything. `passive` is
@@ -10117,7 +10212,8 @@ def _exec_observed(path, text, argv, cold, quiet, here, before, skip, i0, n_note
               % tty(k, 80) for k in sorted(S.overrides)]
     S.say += ["  warning: " + tty(x, 300) for x in S.notes[n_notes:]]
     n_bad = len(ob.unsettled()[0]) if ob is not None else 0  # differences in what the run leaves behind
-    _log("run_end", status="error" if err else "ok", packages=_packages() or None, left=S.mem.leaving(not err) or None)
+    _log("run_end", status="error" if err else "ok", packages=_packages() or None, left=S.mem.leaving(not err) or None,
+         notes=_obs_notes(ob, os.path.basename(path)))
     if passive is not None:
         said = observe_report(ob, S.run, cold, err, passive=True, told=told)
         if said:
@@ -11226,6 +11322,7 @@ h1{font:600 22px/1.25 var(--sans);margin:4px 0 8px;text-wrap:balance}
   <p class="eyebrow" id="m-eyebrow"></p>
   <h1><span id="m-title"></span> <span class="pill" id="m-status"></span></h1>
   <p class="note" id="m-note" hidden><span class="chip">Sample data</span> <span id="m-note-text"></span></p>
+  <p class="note" id="m-doc" hidden><span class="chip">The script says</span> <span id="m-doc-text"></span></p>
   <p class="live" id="m-live" hidden>A run is open. This page reloads every two seconds until it ends.</p>
   <details class="env" id="m-env" hidden><summary id="m-env-sum"></summary><div id="m-env-body"></div></details>
   <dl class="stats" id="stats"></dl>
@@ -11836,6 +11933,7 @@ function renderDetail() {
     const users = G.filter(x => x.n && (x.n.inputs || []).some(i => i.key === n.key));
     if (users.length) h += '<h3>Taken by</h3><p class="row">' + users.map(x => nlink(x.id)).join(' ') + '</p>';
   } else {
+    if (n.doc) h += `<h3>Author's note</h3><p style="margin:2px 0">${esc(n.doc)}</p><p class="k">The script's own words about this value. wf records them and does not check them.</p>`;
     h += declaredHTML(planFor(n.var));
     h += '<h3>What went in</h3><ul class="plain">' + ((n.inputs || []).length || Object.keys(n.params || {}).length ? '' : '<li class="k">Nothing.</li>') +
       (n.inputs || []).map(i => `<li><span class="mono k">${esc(i.arg)}</span> ${nlink(i.key)} <span class="k">${esc(gById.get(i.key) ? subLabel(gById.get(i.key), {}) : '')}</span></li>`).join('') +
@@ -11911,6 +12009,7 @@ function renderHeader() {
   }
   $('#m-status').textContent = pill[0]; $('#m-status').className = 'pill ' + pill[1];
   if (m.note) { $('#m-note').hidden = false; $('#m-note-text').textContent = m.note; }
+  if (m.doc) { $('#m-doc').hidden = false; $('#m-doc-text').textContent = m.doc; }
   $('#m-live').hidden = !(m.live && m.status === 'running');
   const env = m.env && typeof m.env === 'object' ? m.env : null;
   if (env) {
@@ -13451,6 +13550,7 @@ S28 compares the page's answer, from a test hook `window.wfReplayState(k)` retur
 | `run_start` | `env` | `{"python", "platform", "wf"}` versions (gaps 3, 5) |
 | `run_end` | `packages` | `{name: version}` of the packages the script had imported when the run ended (gaps 3, 5) |
 | `run_end` | `left` | Section 5 |
+| `run_end` | `notes` | (S103 to S105, section 20) Observed runs: `{script, fns: {name: text}, names: {name: text}}`, the author's notes, written when they differ from the last ones recorded for this script; `{}` when the last of them was taken out |
 | `cell` | `warnings` | What name analysis cannot see in this cell: `import *`, `globals()`, `exec`, attribute or item assignment to a name bound in another cell (gap 9). A look cell with warnings is never skipped from cache (A2): it may bind names that later cells read. (A3) An assignment, augmented assignment or `del` of an attribute or item of `builtins` (or `__builtins__`, or an alias from `import builtins as b`), and `setattr`/`delattr` on it, warns `changes builtins (<name>), which every cell reads without name analysis seeing it`; such a cell is included in every notebook slice that reaches past it (section 10). |
 | `cell` | `binds` | (A3) A walrus target inside a comprehension (`[H := x for x in xs]`) is a binding of the cell, as Python makes it one of the enclosing scope, so a later cell that reads `H` depends on it. |
 | `cell` | `error` | (A3) `<Exception>: <message>` for any exception, `KeyboardInterrupt` and `SystemExit` included (the run ends in error, the command exits 1); a `SyntaxError` inside a cell adds ` (cell <i> line <n>)`. The cell's `stdout` ends with `error: ...` and one `  at cell <i> line <n>: <line>` per frame in a cell or local module (at most 8); the report prints the error and the innermost of those lines, never a Python traceback. |
@@ -13697,7 +13797,7 @@ The behavior experiment found that a short analysis done with the skill cost 1.6
 - **A check whose predicate raised says what it was given (S85).** The detail is `predicate raised KeyError: 'distinct'`, and for a lookup that failed (`LookupError`, `AttributeError`, `TypeError`) it goes on `; it was given {...}` with the view as JSON, cut to 200 characters (`core.pred_error`, in the block notebooks inline, so the notebook's detail is the same). Agents guessed a field a table's view does not hold, or read a dict's field as an attribute, and the fix was a second guess; with the view in the message it is written from what is there.
 - **The experiment's prompt (`experiments/behavior/run.py`).** Arm B's prompt adds one neutral sentence in every part (`Use the wf skill for this audit.`). The first experiment's sentences for recall and audit said to ask the ledger; with a page that prints the record as it loads, that asks for the same text twice. They are kept as `--skill-line v1`, and the results state which sentence a table used.
 
-## 20. Observed runs: a plain script, recorded from outside (S87 to S102)
+## 20. Observed runs: a plain script, recorded from outside (S87 to S106)
 
 Section 19 removed the turns the skill added. What was left is what the skill asks of the author: a guide of 7,700 characters read once and carried on every turn after, 12 to 17 verb calls in a script, a run report twice as long as python's, and a script that plain `python` cannot run. Twenty-four probes of the verbs against ordinary Python (`experiments/behavior/results/README.md`) found twelve places where a script that is fine under `python` hangs, fails or records nothing under `wf exec`. This section is the answer to both: wf records a normal Python script as it runs, and the verbs are for the three things observation cannot give (a check that blocks, a counted budget on protected data, a sentence filled in from results).
 
@@ -13732,6 +13832,8 @@ Keys: `_key("obs", name, call context, sha of the statement, sorted inputs, sort
 **One record a script (S91).** A ledger belongs to its folder. A folder can hold the runs of several plain scripts, since nobody wrote them for wf, and each one's record is made of its own runs: `derive.events_of(events, script)` leaves out the runs of other scripts when the latest run of `script` is an observed one, and tells the integrity check (section 15) which seq numbers are elsewhere, so they are not read as lines cut from the ledger. `load_state`, `submit`, `verify` and `brief` read through it; the brief names the other scripts recorded in the folder. So that a record stands on its own, an observed run writes the full event for a key that only another script's run holds in full, and a setting revises only an earlier value of the same script. Scripts of verbs are as before: one folder, one analysis, and the warning of section 9.
 
 **Reading an observed record (S90, S94).** The brief says in one line that this is a plain script, counts results, files written, asserts and settings, lists each result with the names it was computed from and its line, then `input files, and what was computed from each` (for each file the runs that read it, what it feeds now, and what it fed in earlier runs that it no longer feeds), how many times the script changed between runs, and whether reruns reproduced. `why` and `show` give the statement and its line where a script of verbs gives a call; the order rule (4.6) has nothing to say of a result no verb protected, and its line is left out. `lessons` pairs each result with the version just before a revision, so a change made in an earlier run is not put down to it (S90). `verify` counts as new only a key the record does not hold, and like `exec --cold` it fails only for an alarm: with notes alone it says `verified: what the run leaves behind came out the same (N of M values on the way did not: above)`. A written file's difference is worded by its first line that differs. `plan` says the script declares nothing. A value bound inside a function the flow called and carried out into a value of the caller is not listed as a result: it is how the caller's value was made, and `why` shows it; a function whose values reach nobody (a `main()`) has its values listed (`brief._b_inner`, S94). When the script changed between runs, the brief says what each change did, from the runs alone (`brief._b_changes`, S99): for two versions in a row, each at its last run that ended ok, the statements that are not what they were with the old and the new value, what moved with no change of its own, the names that left the script with what they held and the files they rested on, and the names that are new. That is the history of a script nobody annotated: a specification changed after the first estimate is in it, and so is a number computed once from held-out data and then left out.
+
+**The author's notes (S103 to S105).** A plain script says what it is for in its own words, and the record keeps them: the first paragraph of the script's docstring, the first paragraph of each top-level function's or class's docstring, and the comment on a top-level assignment (on its line, or the comment lines right above it; a comment written for a tool, such as `noqa` or `type: ignore`, is not one). Each is cut at 300 characters, and at most 200 of each kind are kept. They are written as `notes` on `run_end`, only when they are not the ones last recorded for that script, so a note that was reworded or taken out is recorded as such. `derive` gives every result its note as `doc` (the comment on its name, else the docstring of the function that made it, else of the function it sits in), shows a setting's comment as it reads now in place of the `why` first recorded, and returns the three maps as `notes`; `meta.doc` is the script's. The brief prints the script's note in one line and each result's after ` # `, `wf show` prints `note:`, the page shows "Author's note" in a value's panel. A note is the author's statement and nothing checks it: every reader names it as a note, apart from what was recorded. No note is part of a key. A docstring is left out of the code fingerprint of the function or class that holds it (`observe._o_dump`), so rewording one, adding one or taking one out leaves every result `as recorded` (S103); before 0.3.1 an edited docstring made every result of its function look new. A record made by 0.3.0 therefore sees the results of functions that have a docstring as new once, on the first run under 0.3.1. A script of verbs follows the same rule (S106): a step's fingerprint is the source text of its function without the lines of its docstrings (`kernel._undoc`), so a reworded docstring recomputes nothing; the text of a function that has no docstring is what it always was, and a step whose function has one is computed once more on the first run under 0.3.1.
 
 **What observation does not see.** A value inside a loop or a comprehension is not a node of its own, only what the statement leaves behind. A function passed as a value, decorated, recursive, or called a fifth time is one step of its caller. Lineage is by name: two names for one object are followed, a field of an object is not told from the object. A file read by native code is found only when a statement of the script holds its path (S102); what a tool of another folder read is not recorded at all, only the files it left, when a recorded script reads them (S101). A database, the network, the clock and an unseeded generator are outside the record, which is what a rerun's comparison is for. Three things a script can see of being recorded: `.wf/` when it lists the hidden entries of its own folder, the four `__wf` names when it lists its own globals, and eleven frames less before the recursion limit. A script that needs a check to block, a counted budget or a claim uses the verbs.
 ````
@@ -13781,7 +13883,17 @@ Keys: `_key("obs", name, call context, sha of the statement, sorted inputs, sort
     "title": {"type": "string"},
     "note": {"type": "string"},
     "left": {"type": "object", "additionalProperties": {"anyOf": [{"$ref": "#/$defs/key"}, {"type": "null"}]}},
-    "packages": {"type": "object", "additionalProperties": {"type": "string"}}
+    "packages": {"type": "object", "additionalProperties": {"type": "string"}},
+    "notes": {
+     "description": "Observed runs (S103): the author's notes (the script's docstring, each function's, the comment on each top-level assignment), written when they differ from the last ones recorded for this script.",
+     "type": "object",
+     "properties": {
+      "script": {"type": "string"},
+      "fns": {"type": "object", "additionalProperties": {"type": "string"}},
+      "names": {"type": "object", "additionalProperties": {"type": "string"}}
+     },
+     "additionalProperties": false
+    }
    },
    "additionalProperties": false
   },
@@ -14270,6 +14382,10 @@ Keys: `_key("obs", name, call context, sha of the statement, sorted inputs, sort
      "type": "string",
      "pattern": "^[0-9a-f]{12,64}$",
      "description": "sha256 of the current script text, first 32 hex. A patch from the page names it, so wf apply can refuse a stale patch."
+    },
+    "doc": {
+     "description": "The script's docstring, first paragraph (S103); null when it has none.",
+     "type": ["string", "null"]
     }
    },
    "additionalProperties": false
@@ -14614,6 +14730,17 @@ Keys: `_key("obs", name, call context, sha of the statement, sorted inputs, sort
    "type": "array",
    "items": {"type": "string"},
    "description": "(build, A2) What derive found wrong with the ledger: lines skipped or normalised, a seq that does not strictly increase, reviews written by a running script (ignored)."
+  },
+  "notes": {
+   "description": "The author's notes as the script last held them (S103): its docstring, each function's, and the comment on each top-level assignment. The script's own words: recorded, never checked, and no part of any key.",
+   "type": "object",
+   "required": ["script", "fns", "names"],
+   "additionalProperties": false,
+   "properties": {
+    "script": {"type": "string"},
+    "fns": {"type": "object", "additionalProperties": {"type": "string"}},
+    "names": {"type": "object", "additionalProperties": {"type": "string"}}
+   }
   }
  },
  "$defs": {
@@ -14706,7 +14833,11 @@ Keys: `_key("obs", name, call context, sha of the statement, sorted inputs, sort
     "tag": {"enum": ["confirmatory", "exploratory"]},
     "tag_why": {"type": "string"},
     "checks": {"type": "array", "items": {"type": "string"}},
-    "reviews": {"type": "array", "items": {"$ref": "#/$defs/review"}}
+    "reviews": {"type": "array", "items": {"$ref": "#/$defs/review"}},
+    "doc": {
+     "description": "The author's note on this value (S103): the comment on its assignment, else the docstring of the function that made it. Absent when the script says nothing.",
+     "type": "string"
+    }
    },
    "additionalProperties": false
   },
@@ -14738,7 +14869,7 @@ The acceptance tests as the repository has them. Section 11 states every scenari
 | `tests/test_contracts.py` | the schemas; replay at every ledger position equals derive (4.6) | 8 | 5: `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl`, `tests/fixtures/poc/notebooks` |
 | `tests/test_export_scenarios.py` | S6, S34 to S36 | 4 | 0 |
 | `tests/test_hardening.py` | one test per hardening rule: S44 to S59 (round 1), then round 2 and the architecture review | 47 | 1: `skills/wf/SKILL.md` |
-| `tests/test_kernel_observe.py` | S87, S88, S90 to S102 | 16 | 0 |
+| `tests/test_kernel_observe.py` | S87, S88, S90 to S106 | 20 | 0 |
 | `tests/test_kernel_scenarios.py` | S18 to S27, S69 | 11 | 0 |
 | `tests/test_layout.py` | the packaging rules (4.13), on every module | 3 | 0 |
 | `tests/test_monitor_browser.py` | S28 to S33 | 7 | 7: `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl` |
@@ -18239,7 +18370,7 @@ if __name__ == "__main__":
 
 <!-- wf:file tests/test_kernel_observe.py -->
 ````python
-"""S87 to S102: a plain Python script, recorded from outside (contracts section 20), end to end through the CLI.
+"""S87 to S106: a plain Python script, recorded from outside (contracts section 20), end to end through the CLI.
 
 `wf exec` observes a script that calls no verb; `wf run` is the same recording with nothing added to what the script
 prints; `wf hook` turns the `python script.py` of a Bash command into `wf run`. Every test compares with what
@@ -18936,6 +19067,141 @@ class Hook(unittest.TestCase):
         self.assertIn("is not JSON", got)
         with open(path) as f:
             self.assertEqual(f.read(), "{not json")  # left as it is
+
+
+NOTED = '''"""Average order value for the pilot.
+
+A second paragraph that is not the note."""
+# orders under this amount are test orders
+MIN_AMOUNT = 5
+
+
+def clean(rows):
+    """Drop test orders."""
+    return [r for r in rows if r >= MIN_AMOUNT]
+
+
+def mean_of(xs):
+    """The plain average."""
+    return sum(xs) / len(xs)
+
+
+rows = [3, 10, 20, 30]
+# what is left after the test orders are gone
+kept = clean(rows)
+mean = mean_of(kept)  # noqa: E501
+print(mean)
+'''
+
+
+class Notes(unittest.TestCase):
+    """S103 to S106: the script's own words (its docstring, each function's, the comment on an assignment) are kept
+    as notes beside the recorded values, and are no part of any key."""
+
+    def notes(self, d):
+        return [e["notes"] for e in ledger_events(d) if e["t"] == "run_end" and "notes" in e]
+
+    def test_S103_rewording_a_docstring_or_a_comment_changes_no_result(self):
+        d = project(NOTED)
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        keys = {e["name"]: e["key"] for e in ledger_events(d) if e["t"] == "step"}
+        self.assertEqual(sorted(keys), ["kept", "mean"])
+        text = NOTED.replace('"""Drop test orders."""', '"""Drop test orders: anything under MIN_AMOUNT is a test.\n\n    Says the pilot team."""') \
+                    .replace('    """The plain average."""\n', "") \
+                    .replace("# orders under this amount", "# orders below this amount") \
+                    .replace('"""Average order value for the pilot.', '"""Average order value, pilot stores only.')
+        self.assertEqual(text.count("pilot team") + text.count("below this amount") + text.count("pilot stores only"), 3)
+        self.assertNotIn("plain average", text)
+        write(d, "analysis.py", text)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("2 results (2 as recorded)", out)  # a docstring reworded, one taken out, a comment reworded
+        again = [e for e in ledger_events(d) if e["t"] == "step" and e["run"] == 2]
+        self.assertEqual({e["name"]: e["key"] for e in again}, keys)
+        self.assertTrue(all(e.get("cached") for e in again))
+        # the code under the words still counts: one changed character of the function is a change
+        write(d, "analysis.py", text.replace("r >= MIN_AMOUNT", "r > MIN_AMOUNT"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("2 as recorded", out)
+        self.assertNotEqual([e["key"] for e in ledger_events(d) if e["t"] == "step" and e["run"] == 3 and e["name"] == "kept"], [keys["kept"]])
+
+    def test_S104_the_notes_are_recorded_when_they_change_and_only_then(self):
+        d = project(NOTED)
+        for _ in range(2):
+            self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        self.assertEqual(self.notes(d), [{
+            "script": "Average order value for the pilot.",
+            "fns": {"clean": "Drop test orders.", "mean_of": "The plain average."},
+            "names": {"MIN_AMOUNT": "orders under this amount are test orders", "kept": "what is left after the test orders are gone"}}])
+        # a comment written for a tool is no note: `mean` has none
+        write(d, "analysis.py", NOTED.replace("# what is left after the test orders are gone\n", "").replace('"""The plain average."""', '"""The mean."""'))
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        got = self.notes(d)
+        self.assertEqual(len(got), 2)
+        self.assertEqual(got[1]["fns"]["mean_of"], "The mean.")
+        self.assertEqual(got[1]["names"], {"MIN_AMOUNT": "orders under this amount are test orders"})  # a note taken out is gone
+        # every note taken out: recorded as none, so no reader shows words the script no longer holds
+        write(d, "analysis.py", "X = 2\ny = X * 3\nprint(y)\n")
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "6\n", ""))
+        self.assertEqual(self.notes(d)[-1], {})
+        rc, out = wf(d, "brief", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("the script says of itself", out)
+        self.assertNotIn("the script's own note", out)
+        # a script with no words of its own writes no notes at all
+        e = project("X = 2\ny = X * 3\nprint(y)\n")
+        self.assertEqual(wf3(e, "run", "analysis.py"), (0, "6\n", ""))
+        self.assertEqual(self.notes(e), [])
+
+    def test_S105_a_reader_sees_each_note_beside_the_value_it_is_about(self):
+        d = project(NOTED)
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        rc, out = wf(d, "brief", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("  the script says of itself: Average order value for the pilot.", out)
+        self.assertIn("# the script's own note on it, not checked", out)
+        self.assertRegex(out, r"  kept +\[10, 20, 30\]  <- MIN_AMOUNT, rows  \(line \d+\)  # what is left after the test orders are gone")
+        self.assertRegex(out, r"  mean +20\.0  <- kept  \(line \d+\)  # The plain average\.")  # no comment: its function's docstring
+        self.assertIn("MIN_AMOUNT = 5  why: orders under this amount are test orders", out)
+        rc, out = wf(d, "show", "analysis.py", "kept")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("\nnote: what is left after the test orders are gone\n", out)
+        # a reworded comment on a setting is shown as it reads now, though the setting itself was recorded once
+        write(d, "analysis.py", NOTED.replace("# orders under this amount are test orders", "# under 5 is a test order (pilot team, March)"))
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        self.assertEqual(sum(1 for e in ledger_events(d) if e["t"] == "decide" and e["name"] == "MIN_AMOUNT" and not e.get("cached")), 1)
+        rc, out = wf(d, "brief", "analysis.py")
+        self.assertIn("MIN_AMOUNT = 5  why: under 5 is a test order (pilot team, March)", out)
+        # the page holds the same words: for the script, and for the value
+        rc, out = wf(d, "view", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        page = read(os.path.join(d, "monitor.html"))
+        data = json.loads(page.split('<script type="application/json" id="wf-data">')[1].split("</script>")[0])
+        self.assertEqual(data["meta"]["doc"], "Average order value for the pilot.")
+        self.assertEqual({n["name"]: n.get("doc") for n in data["nodes"].values() if n["kind"] == "step"},
+                         {"kept": "what is left after the test orders are gone", "mean": "The plain average."})
+        self.assertIn("Author's note", page)
+
+    def test_S106_a_docstring_is_no_part_of_a_verbs_step_either(self):
+        src = ('from wf import step\n\n\ndef double(x):\n    """Twice the input."""\n    return x * 2\n\n\n'
+               'def plain(x):\n    return x + 1\n\n\na = step(double, 21, name="a")\nb = step(plain, a, name="b")\nprint(b.value)\n')
+        d = project(src)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        first = {e["name"]: e["key"] for e in ledger_events(d) if e["t"] == "step"}
+        write(d, "analysis.py", src.replace('"""Twice the input."""', '"""Twice the input,\n    as the pricing rule asks."""'))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        again = [e for e in ledger_events(d) if e["t"] == "step" and e["run"] == 2]
+        self.assertEqual({e["name"]: e["key"] for e in again}, first)
+        self.assertTrue(all(e.get("cached") for e in again))  # nothing was computed again
+        write(d, "analysis.py", src.replace("return x * 2", "return x * 3"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        third = {e["name"]: (e["key"], bool(e.get("cached"))) for e in ledger_events(d) if e["t"] == "step" and e["run"] == 3}
+        self.assertNotEqual(third["a"][0], first["a"])
+        self.assertEqual((third["a"][1], third["b"][1]), (False, False))
 
 
 if __name__ == "__main__":

@@ -237,6 +237,7 @@ def derive(events, cells=None):
     touched, last_cell, occ_last, var_last, cur = {}, {}, {}, {}, None
     decide_ev, check_ev, claim_ev, review_ev, peeks, look_out, light = [], [], [], [], {}, {}, []
     last_start = None
+    said = {}  # the author's notes as the script last held them (S103): the latest run_end that carries any
     mem = _Membership()
     for pos, e in enumerate(events):
         t = e["t"]
@@ -257,6 +258,8 @@ def derive(events, cells=None):
         elif t == "run_end" and cur:
             cur.update(end=e["seq"], status=e["status"], blocked=e.get("blocked") or [],
                        title=e.get("title"), note=e.get("note"))
+            if isinstance(e.get("notes"), dict):
+                said = e["notes"]
         elif cur:
             cur["end"] = max(cur["end"], e["seq"]) if e["run"] == cur["run"] else cur["end"]
         if t in ("step", "decide", "count", "verify", "ref"):
@@ -329,9 +332,19 @@ def derive(events, cells=None):
     last = runs[-1] if runs else None
     anc = _anc_all(nodes)
 
+    notes = {"script": said.get("script") if isinstance(said.get("script"), str) else "",
+             "fns": {a: b for a, b in (said.get("fns") or {}).items() if isinstance(b, str)} if isinstance(said.get("fns"), dict) else {},
+             "names": {a: b for a, b in (said.get("names") or {}).items() if isinstance(b, str)} if isinstance(said.get("names"), dict) else {}}
     for k, n in nodes.items():
         n["touch"] = touched.get(k, [])
         n["current"] = mem.current(k)
+        if n["kind"] == "step":  # what the script says this value is: the comment on it, else its function's docstring
+            o = n.get("obs") if isinstance(n.get("obs"), dict) else {}
+            doc = notes["names"].get(n["name"]) or notes["fns"].get(n.get("fn")) or notes["fns"].get(o.get("scope"))
+            if doc:
+                n["doc"] = doc
+        elif n["kind"] == "decision" and n["current"] and notes["names"].get(n["name"]):
+            n["why"] = notes["names"][n["name"]]  # a setting's comment as it reads now, not as first recorded
         n["superseded_by"] = None if n["current"] else mem.sup.get(k)
         n["alive"] = mem.alive.get(k, [])
         n["cell"] = last_cell[k][1] if k in last_cell and n["current"] else None
@@ -394,6 +407,8 @@ def derive(events, cells=None):
                      and nodes[k]["first_seq"] < e["seq"]])
             d["history"].append(item)
         d["current"] = e["key"]
+        if notes["names"].get(e["name"]) and d["history"] and d["history"][-1]["key"] == e["key"]:
+            d["history"][-1]["why"] = notes["names"][e["name"]]
         d["live"] = mem.current(e["key"]) and mem.slot_of.get(("decision", e["name"])) == e["key"]
 
     # checks, claims, reviews
@@ -499,7 +514,7 @@ def derive(events, cells=None):
         frozen["overrides"] = last["overrides"]
     return {"runs": runs, "nodes": nodes, "order": order, "decisions": decisions, "checks": checks, "claims": claims,
             "reviews": reviews, "counts": {"groups": list(groups.values()), "budgets": budgets}, "cells": cell_out,
-            "events": light, "summary": summ, "frozen": frozen, "integrity": integrity}
+            "events": light, "summary": summ, "frozen": frozen, "integrity": integrity, "notes": notes}
 
 
 # ---------------------------------------------------------------- ledger trust (I2): recompute the gate checks

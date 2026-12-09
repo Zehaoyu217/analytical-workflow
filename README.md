@@ -95,6 +95,8 @@ $ python wf.py brief                      # the record in one screen
 
 What is recorded: every value the script binds on its way (at the top level and in the functions the top level calls) with the values it was computed from, every file it reads and writes, every constant, every `assert`. Nothing is cached and nothing is stored but a description of each value, so every run computes everything and every rerun is a check that the same code and inputs give the same result. When the script changes between runs, the brief says what each change did to the numbers, and what was computed once and then left out.
 
+Since 0.3.1 the script's own words are kept as notes: its docstring, each function's docstring, and the comment above an assignment. The brief, `wf show` and the monitor page show each note beside the value it is about, named as the author's note, because nothing checks it. The one rule asked of an author is to write each as one plain sentence for a colleague who has not seen the code. Rewording a note never changes a result: a docstring is no part of the code fingerprint.
+
 There are three levels, by what the author has to know:
 
 | Level | The author | The session carries |

@@ -162,7 +162,7 @@ def load_state(script_path, at=None):
     last = st["runs"][-1] if st["runs"] else None
     titled = [r for r in st["runs"] if r.get("title")]
     st["meta"] = {"title": (titled[-1]["title"] if titled else os.path.basename(script_path)),
-                  "note": titled[-1].get("note") if titled else None,
+                  "note": titled[-1].get("note") if titled else None, "doc": (st.get("notes") or {}).get("script") or None,
                   "script": os.path.basename(script_path), "script_sha": _sha(text)[:32], "version": VERSION,
                   "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
                   "status": last["status"] if last else "planned", "live": False}

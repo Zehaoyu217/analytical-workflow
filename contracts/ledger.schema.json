@@ -123,6 +123,16 @@
      "additionalProperties": {
       "type": "string"
      }
+    },
+    "notes": {
+     "description": "Observed runs (S103): the author's notes (the script's docstring, each function's, the comment on each top-level assignment), written when they differ from the last ones recorded for this script.",
+     "type": "object",
+     "properties": {
+      "script": {"type": "string"},
+      "fns": {"type": "object", "additionalProperties": {"type": "string"}},
+      "names": {"type": "object", "additionalProperties": {"type": "string"}}
+     },
+     "additionalProperties": false
     }
    },
    "additionalProperties": false

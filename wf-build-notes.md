@@ -177,6 +177,19 @@ The owner's answer to the experiment was a bar: with the skill a task must cost 
 
 Still open: the verbs form has not been measured since the brief changed; six blind held-out tasks (h3 to h8) are unread and unrun; no experiment yet uses an analysis long enough to lose its thread.
 
+## 3j. The script's own words (0.3.1)
+
+The owner asked whether a light rule for docstrings would help both the record and the pages drawn from it. It does, and it costs nothing that could be measured.
+
+- **What is kept.** The first paragraph of the script's docstring, of each top-level function's or class's docstring, and the comment on or above a top-level assignment (three lines at most), each cut at 300 characters. They are logged as `notes` on `run_end`, and only when they differ from the last notes of that script. A tool's comment (`noqa`, `type:`, `pragma` and the like) is not a note.
+- **Where it shows.** The brief prints what the script says of itself and each result's note; `wf show` prints `note:`; the monitor page shows "The script says" in its header and an "Author's note" in a value's detail. Each place names the note as the author's words, because nothing checks it.
+- **The fix that had to come first.** A function's docstring was part of its fingerprint, so rewording one made every result of the function new. The fingerprint now leaves docstrings out (`observe._o_dump` for a plain script, `kernel._undoc` for a script of verbs). The price is one recompute: a record written by 0.3.0 sees the results of a function that has a docstring as new, once.
+- **The rule, and its size.** One paragraph of 307 characters in `guide/write.md`: one plain sentence each, for a colleague who has not seen the code. The first wording was 408 characters and broke the guard that keeps the writing guide under 2,000 characters (2,023), so it was cut.
+- **What it changed in the scripts.** With the rule, 50 of 53 functions had a docstring (12 runs); without it, 14 of 52 in free runs and 4 of 21 under the 0.3.0 skill. Every script had a docstring at the top in every arm.
+- **What it cost.** Same day, small model, tasks t1 to t3: free 151k tokens a run (12 runs), 0.3.1 skill 160k (12 runs), 0.3.0 skill 161k (6 runs). So 1.06 times a free run, and no difference from 0.3.0. Correct 30 of 30, and the audit rerun passed for all 18 runs with the skill.
+- **What a small batch cannot show.** Six runs of one arm moved between 155k and 165k, and six free runs between 145k and 157k. The ratio of the day's first batch alone was 1.07, the second arm-c batch against the first free batch 1.14; twelve against twelve gives 1.06. The earlier 1.01 came from a larger batch on another day.
+- **Tests.** S103 to S106 in `tests/test_kernel_observe.py`: rewording changes no result (plain and verbs), notes are logged when they change and only then, a reader sees each note beside its value. 145 tests pass on the package and on the single file.
+
 ## 4. Measured against the plan's numbers
 
 | Plan budget | Measured |

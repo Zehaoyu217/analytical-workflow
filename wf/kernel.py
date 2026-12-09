@@ -169,6 +169,27 @@ def _fn_src(fn):
         return repr((c.co_code, c.co_consts)) if c is not None else "<%s %s>" % (type(fn).__name__, _fn_name(fn))
 
 
+def _undoc(src):
+    """A function's source without the docstrings in it, as its key holds it (S106): a docstring says what the code is
+    for and changes nothing it computes, so rewording one recomputes nothing. Only whole lines are taken out, and only
+    where code follows, so the text of a function that has no docstring is the text it always was."""
+    try:
+        tree = ast.parse(src)
+    except (SyntaxError, ValueError):
+        return src
+    lines, drop = src.split("\n"), set()
+    for n in ast.walk(tree):
+        if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) or len(n.body) < 2:
+            continue
+        d = n.body[0]
+        if isinstance(d, ast.Expr) and isinstance(d.value, ast.Constant) and isinstance(d.value.value, str) \
+                and d.end_lineno is not None and d.end_lineno <= len(lines):
+            a, b = d.lineno - 1, d.end_lineno - 1
+            if not lines[a].encode("utf-8")[:d.col_offset].strip() and not lines[b].encode("utf-8")[d.end_col_offset:].strip():
+                drop.update(range(a, b + 1))
+    return "\n".join(l for i, l in enumerate(lines) if i not in drop) if drop else src
+
+
 def _is_wf_own(path):
     """A file of wf itself: the single-file wf.py, or a file of the wf package. Never part of a key, so upgrading wf
     beside a script recomputes nothing."""
@@ -443,7 +464,7 @@ def _fingerprint(fn, seen=None, warn=None, hs=None):
             _mod_fp(m, seen, warn)  # an object of a class from a local module: that module's source
         return seen, warn, hs
     qual = str(getattr(fn, "__qualname__", "fn")).split(".<locals>.")[-1]
-    seen[id(fn)] = [qual, _fn_src(fn)]
+    seen[id(fn)] = [qual, _undoc(_fn_src(fn))]
     if not (str(code.co_filename).startswith("<wf-cell") or _is_local_file(code.co_filename)):
         return seen, warn, hs  # a library function: its source; its package's version is recorded per run
     dfl, kwd = getattr(fn, "__defaults__", None) or (), getattr(fn, "__kwdefaults__", None) or {}
@@ -1404,6 +1425,24 @@ def _plain(text):
         return False
 
 
+def _obs_notes(ob, script):
+    """The author's notes of this run, when they are not the ones last recorded for this script (S103): the script's
+    docstring, each function's, and the comment on each top-level assignment. A note that was taken out is recorded
+    as taken out, so the readers never show words the script no longer holds."""
+    if ob is None:
+        return None
+    now = {k: v for k, v in (ob.P.get("notes") or {}).items() if v}
+    mine, last = set(), {}
+    for e in S.events:
+        if not isinstance(e, dict):
+            continue
+        if e.get("t") == "run_start" and e.get("script") == script:
+            mine.add(e.get("run"))
+        elif e.get("t") == "run_end" and e.get("run") in mine and isinstance(e.get("notes"), dict):
+            last = e["notes"]
+    return now if now != last else None
+
+
 def _exec_observed(path, text, argv, cold, quiet, here, before, skip, i0, n_notes, passive=None):
     """A plain script (wf/observe.py): run as python runs it, then a line or two on what was recorded. No cache, no
     monitor page written beside the script, no verdict line: the script was not asked for anything. `passive` is
@@ -1430,7 +1469,8 @@ def _exec_observed(path, text, argv, cold, quiet, here, before, skip, i0, n_note
               % tty(k, 80) for k in sorted(S.overrides)]
     S.say += ["  warning: " + tty(x, 300) for x in S.notes[n_notes:]]
     n_bad = len(ob.unsettled()[0]) if ob is not None else 0  # differences in what the run leaves behind
-    _log("run_end", status="error" if err else "ok", packages=_packages() or None, left=S.mem.leaving(not err) or None)
+    _log("run_end", status="error" if err else "ok", packages=_packages() or None, left=S.mem.leaving(not err) or None,
+         notes=_obs_notes(ob, os.path.basename(path)))
     if passive is not None:
         said = observe_report(ob, S.run, cold, err, passive=True, told=told)
         if said:
