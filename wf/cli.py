@@ -1,7 +1,7 @@
 """Command line: `python -m wf <command> script.py ...`, or `python wf.py ...` for the single-file build."""
 import argparse, os, sys, tempfile, time, traceback
 
-from . import brief, export, kernel, monitor, query  # noqa: F401  importing a module registers its commands
+from . import archify, brief, export, kernel, lite, monitor, query  # noqa: F401  importing a module registers its commands
 from .base import COMMANDS, VERSION, WfError, tty
 
 
