@@ -1020,7 +1020,7 @@
    "additionalProperties": false
   },
   {
-   "description": "A claim was stated. warnings (build, A2): numbers the template writes by hand, outside its placeholders.",
+   "description": "A claim was stated. warnings (build, A2; S73): typed numbers that repeat a cited value, and cited steps whose order tags differ.",
    "type": "object",
    "required": [
     "seq",

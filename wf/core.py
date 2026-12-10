@@ -4,7 +4,7 @@ The block between the WF-CORE markers is inlined verbatim into exported notebook
 so it must stay self-contained: standard library only, its own imports, no names from other modules.
 """
 # ==== WF-CORE-BEGIN ====  (this block is inlined verbatim into exported notebooks)
-import copy, hashlib, json, math, os, random, re, string, sys, zlib
+import copy, datetime, decimal, fractions, hashlib, inspect, json, math, numbers, os, random, re, string, sys, zlib
 
 _DIGESTERS, _SERIALIZERS = [], []   # (type, fn) and (type, dump, load); the latest registration wins
 
@@ -78,6 +78,11 @@ def override_like(orig, new):
     return new
 
 
+# a figure, an axis or a plot grid pickles with the addresses of its parts, which are other addresses in every process:
+# its content cannot be compared between runs, so it is identified by its type (the file it is saved to is compared)
+_HANDLES = frozenset(("matplotlib", "mpl_toolkits", "seaborn"))
+
+
 def chash(o):
     """Content hash of a result (32 hex). Registered types hash by their dump bytes; tables by cell values."""
     pd, np = _pd(), _np()
@@ -103,10 +108,16 @@ def chash(o):
         h.update(b"np")
         h.update(str(o.dtype).encode())
         h.update(str(o.shape).encode())
-        h.update(np.ascontiguousarray(o).tobytes())
+        if o.dtype.hasobject:  # an array of Python objects holds their addresses: hash what they point to (S89)
+            h.update(json.dumps(_canon(o.tolist()), sort_keys=True).encode())
+        else:
+            h.update(np.ascontiguousarray(o).tobytes())
     elif o is None or isinstance(o, (bool, int, float, str, list, tuple, dict, set, frozenset)):
         h.update(b"js")
         h.update(json.dumps(_canon(o), sort_keys=True).encode())
+    elif (type(o).__module__ or "").split(".")[0] in _HANDLES:
+        h.update(b"hd")
+        h.update((type(o).__module__ + "." + type(o).__qualname__).encode())
     else:
         import pickle
         h.update(b"pk")
@@ -114,13 +125,49 @@ def chash(o):
     return h.hexdigest()[:32]
 
 
+_EXACT = (decimal.Decimal, fractions.Fraction)
+_WHEN = (datetime.date, datetime.time, datetime.timedelta)  # a datetime is a date
+
+
+def _fields_of(o):
+    """A dataclass instance or a named tuple as the dict of its fields, or None: a result with named parts is a
+    record, whatever class a helper wrapped it in (S88). Not deep: the values are described like any other."""
+    if isinstance(o, tuple):
+        names = getattr(type(o), "_fields", None)
+        return dict(zip(names, o)) if isinstance(names, tuple) and len(names) == len(o) else None
+    dc = sys.modules.get("dataclasses")
+    if dc is not None and dc.is_dataclass(o) and not isinstance(o, type):
+        try:
+            return {f.name: getattr(o, f.name) for f in dc.fields(o)}
+        except Exception:
+            return None
+    return None
+
+
 def _j(o, depth=0):
-    """Bounded, strictly-JSON copy of a value (digests must never carry NaN or huge payloads)."""
+    """Bounded, strictly-JSON copy of a value (digests must never carry NaN or huge payloads). An exact number
+    (Decimal, Fraction) is its float, a date or time its ISO text, a duration its seconds, a path its text."""
     np = _np()
     if np is not None and isinstance(o, np.generic):
         o = o.item()
     if o is None or isinstance(o, bool):
         return o
+    if isinstance(o, _EXACT):
+        try:
+            f = float(o)
+        except (OverflowError, ValueError):
+            return str(o)[:300]
+        return f if math.isfinite(f) else str(o)
+    if isinstance(o, datetime.timedelta):
+        return o.total_seconds()
+    if isinstance(o, _WHEN):
+        return o.isoformat()
+    if isinstance(o, os.PathLike):
+        o = os.fspath(o)
+        o = o if isinstance(o, str) else repr(o)
+    fo = _fields_of(o)
+    if fo is not None:
+        o = fo
     if isinstance(o, int):  # beyond 2**53 a JavaScript number loses digits, so the page would show the wrong value
         return o if -2 ** 53 <= o <= 2 ** 53 else str(o)
     if isinstance(o, str):
@@ -143,12 +190,17 @@ def _cut(o, depth=0):
     np = _np()
     if np is not None and isinstance(o, np.generic):
         o = o.item()
-    if o is None or isinstance(o, (bool, int, float)):
+    if o is None or isinstance(o, (bool, int, float)) or isinstance(o, _EXACT) or isinstance(o, _WHEN):
         return False
+    if isinstance(o, os.PathLike):
+        o = os.fspath(o)
     if isinstance(o, str):
         return len(o) > 300
     if depth > 4:
         return True
+    fo = _fields_of(o)
+    if fo is not None:
+        o = fo
     if isinstance(o, dict):
         return len(o) > 60 or any(_cut(v, depth + 1) for v in o.values())
     if isinstance(o, (list, tuple)):
@@ -197,15 +249,25 @@ def digest(o):
             x = o[np.isfinite(o)] if o.dtype.kind == "f" else o
             if x.size:
                 d.update(min=_j(float(x.min())), max=_j(float(x.max())), mean=_j(float(x.mean(dtype=np.float64))))
+        elif o.dtype.kind in "OUS" and o.size:  # text or objects: the first few, so the array says what it holds
+            d["head"] = _j([x if isinstance(x, (str, int, float, bool)) or x is None else str(x) for x in o.ravel()[:5].tolist()])
         return d
     if np is not None and isinstance(o, np.generic):
         o = o.item()
-    if isinstance(o, dict):
+    fo = _fields_of(o)
+    if fo is not None:  # a dataclass or a named tuple: a record of its fields, and the class it came as
+        d = {"type": "record", "value": _j(fo), "of": type(o).__name__}
+        o = fo
+    elif isinstance(o, dict):
         d = {"type": "record", "value": _j(o)}
     elif isinstance(o, (list, tuple)):
         d = {"type": "list", "len": len(o), "value": _j(o)}
+    elif isinstance(o, (set, frozenset)):  # in the order of its canonical form, the same in every process
+        d = {"type": "list", "len": len(o), "value": _j(o), "of": type(o).__name__}
     elif o is None or isinstance(o, (bool, int, float, str)):
         d = {"type": "scalar", "value": _j(o)}
+    elif isinstance(o, _EXACT) or isinstance(o, _WHEN) or isinstance(o, os.PathLike):
+        d = {"type": "scalar", "value": _j(o), "of": type(o).__name__}
     else:
         return {"type": type(o).__name__, "repr": repr(o)[:300]}
     if _cut(o):
@@ -285,6 +347,69 @@ def render_claim(template, views):
     return "".join(out), parts
 
 
+def plain_values(results):
+    """The keyword values of a claim that are plain text or numbers, not results: what its author types into the
+    sentence (a threshold, a label). Everything else must be a handle."""
+    return {a: v for a, v in results.items() if isinstance(v, (str, numbers.Number))}
+
+
+def type_in(template, plain):
+    """The template with each field that names a plain value replaced by that value as text, so the record holds it
+    as typed text: `wf why` labels a typed number, and a typed copy of a cited field still warns."""
+    out = []
+    for lit, field, spec, conv in string.Formatter().parse(template):
+        out.append(lit.replace("{", "{{").replace("}", "}}"))
+        if field is None:
+            continue
+        alias, _, path = field.partition(".")
+        if alias not in plain:
+            out.append("{%s%s%s}" % (field, "!" + conv if conv else "", ":" + spec if spec else ""))
+        elif path:
+            raise KeyError("'%s' is a plain value, not a result: it has no field '%s'" % (alias, path))
+        elif spec and not _CLAIM_SPEC.match(spec):
+            raise ValueError("the format spec ':%s' of {%s} is not allowed; a claim's spec is [sign][,|_][.precision][type] "
+                             "with type f, e, g, %%, d or s (no fill, alignment or width)" % (spec, field))
+        else:
+            out.append(format(plain[alias], spec or "").replace("{", "{{").replace("}", "}}"))
+    return "".join(out)
+
+
+def own_words(fn, n_args, given):
+    """The words of a step call (name=, seed=) that the function itself takes as a parameter no positional argument
+    fills. They reach the function too: step(fn, x, seed=7) calls fn(x, seed=7) after seeding with 7."""
+    try:
+        ps = list(inspect.signature(fn).parameters.values())
+    except (TypeError, ValueError):
+        return {}
+    return {q.name: given[q.name] for i, q in enumerate(ps)
+            if q.name in given and (q.kind == q.KEYWORD_ONLY or (q.kind == q.POSITIONAL_OR_KEYWORD and i >= n_args))}
+
+
+def pred_error(ex, views):
+    """The detail of a check whose predicate raised. For a lookup that failed it adds what the predicate was given,
+    cut to 200 characters, so the fix is written from the view and not from a guess (S85)."""
+    out = "predicate raised %s: %s" % (type(ex).__name__, ex)
+    if isinstance(ex, (LookupError, AttributeError, TypeError)):
+        try:
+            seen = json.dumps(views[0] if len(views) == 1 else views, default=str)
+        except Exception:
+            return out
+        out += "; it was given " + (seen if len(seen) <= 200 else seen[:200] + " ...")
+    return out
+
+
+def wants_seed(fn, n_args, filled):
+    """Does fn have a required parameter called seed that the call leaves empty? The step's own seed fills it (S83):
+    the one given to step(), or the one derived for it. A seed parameter with a default keeps its default."""
+    try:
+        ps = list(inspect.signature(fn).parameters.values())
+    except (TypeError, ValueError):
+        return False
+    return "seed" not in filled and any(
+        q.name == "seed" and q.default is q.empty and (q.kind == q.KEYWORD_ONLY or (q.kind == q.POSITIONAL_OR_KEYWORD and i >= n_args))
+        for i, q in enumerate(ps))
+
+
 def _leaves(o, pre="", acc=None):
     acc = {} if acc is None else acc
     if isinstance(o, dict):
@@ -343,6 +468,52 @@ def file_fingerprint(path, whole=64 << 20):
             h.update(block)
     return "sha256:" + h.hexdigest()[:32]
 # ==== WF-CORE-END ====
+
+
+# Numbers a claim's template writes outside its placeholders (contracts section 4, claim warnings; section 19).
+_TYPED_NUMBER = re.compile(r"(?<![A-Za-z_\d.])(?:\d+(?:\.\d+)?|\.\d+)%?")
+# a conventional confidence or credible level ("95% CI", "90% interval") names a convention, not a result; only the
+# levels 80, 90, 95, 99 and 99.9 are conventions (A3: "25% CI" is a number written by hand)
+_TYPED_LEVEL = re.compile(r"(?<![A-Za-z_\d.])(?:99\.9|80|90|95|99)%[ -]?(?:CI|CrI|confidence|credible|prediction|interval)",
+                          re.I)
+_TYPED_GROUPS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")  # 1,250 is one number
+
+
+def typed_numbers(template):
+    """The numbers a claim template writes by hand, outside its placeholders: as typed, each once, in order."""
+    lits = "".join(lit for lit, _f, _s, _c in string.Formatter().parse(template))
+    lits = _TYPED_GROUPS.sub("", _TYPED_LEVEL.sub(" ", lits))
+    return list(dict.fromkeys(m.group(0) for m in _TYPED_NUMBER.finditer(lits)))
+
+
+def restated_field(typed, views, room=5000):
+    """The cited field a typed number repeats, as "alias.path", or None when no cited result or decision gives it.
+
+    It repeats a field when it equals the field's value rounded to the digits typed, sign aside; a number typed with
+    % also when it equals the value times 100. A whole number typed without % repeats a whole value only, and one
+    digit repeats nothing: "5-fold", "top 3" and "Q4" are labels. A number that repeats a field is a copy that goes
+    stale when the result changes; one that repeats none is a label (a year, a level, a count the author knows)."""
+    pct = typed.endswith("%")
+    txt = typed.rstrip("%")
+    places = len(txt.partition(".")[2])
+    try:
+        v = float(txt)
+    except ValueError:
+        return None
+    if not places and v < 10:
+        return None
+    for alias in sorted(views):
+        for n, (path, x) in enumerate(_leaves(views[alias]).items()):
+            if n >= room:
+                break
+            if not isinstance(x, float) or x != x or x in (float("inf"), float("-inf")):
+                continue
+            for y in ((abs(x), abs(100.0 * x)) if pct else (abs(x),)):
+                if not places and not pct and y != int(y):
+                    continue
+                if abs(round(y, places) - v) < 0.5 * 10.0 ** -(places + 3):
+                    return alias + path.replace("/", ".")
+    return None
 
 
 def _sha(s):

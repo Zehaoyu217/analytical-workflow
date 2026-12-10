@@ -294,7 +294,8 @@ t = step(load)
         self.assertIn('warning: undeclared input: load reads "data.csv" by a literal path', out)
         self.assertTrue(any("data.csv" in w for w in steps(d, "load")[0]["warnings"]))
         rc, out = wf(d, "exec", "analysis.py")
-        self.assertLessEqual(len(out.strip().splitlines()), 3, out)  # said once, when the step ran
+        self.assertLessEqual(len(out.strip().splitlines()), 4, out)  # said once, when the step ran
+        self.assertNotIn("warning", out)
 
     def test_S25_large_ledger_stays_fast(self):
         d = tmpdir("s25")
@@ -314,7 +315,7 @@ t = step(load)
         rc, out = ex[-1][1], ex[-1][2]
         self.assertEqual(rc, 0, out)
         self.assertIn("0 computed", first_line(out))
-        self.assertLessEqual(len(out.strip().splitlines()), 3, out)
+        self.assertLessEqual(len(out.strip().splitlines()), 4, out)
         st = state(d)
         self.assertGreaterEqual(len(st["events"]), 20000)
         self.assertGreaterEqual(len(st["nodes"]), 1000)

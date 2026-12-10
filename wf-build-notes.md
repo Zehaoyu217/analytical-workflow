@@ -164,6 +164,19 @@ So the plan now carries the tree, not the product: the package, the packager, th
 
 Writing 4.11 down showed that commands of one kind do not exit alike (gap 64). One of those touched a gate and was fixed: `wf review` with no verdict recorded an approval (gap 67). The rest are stated and left alone, by the stop rule.
 
+## 3i. The cost, found and removed; then the writing itself (0.3.0)
+
+The owner's answer to the experiment was a bar: with the skill a task must cost under 1.1 times the tokens it costs without, and repositioning the skill is not an answer. `experiments/behavior/results/README.md` has the tables of what followed.
+
+- **The cause was turns.** An agent pays for its whole context on every turn, about 21,000 tokens of host prompt before a word of the task, so tokens follow turns. The skill arm had read little more text than the free run; it had taken 10.5 turns against 6.1. The transcripts said where: loading the skill, a second first look at the data, a run that failed and its edit, separate commands to run, to check cold and to submit, a turn to print the answer file, a warning on every typed number (30 firings in 60 sessions, every one a label). Each cause got a change and a scenario (contract section 19). Measured in one batch with free runs, the same skill then cost 0.74 and 0.88 times a free run.
+- **A summary that stands in for looking hides what summaries hide.** The cheapest change was a first look at the data printed as the skill loads. On a task held out from the tuning, the small model then missed a flaw that only rows show (one id in two spellings), 0 of 5 right against 5 of 5 without the skill. The brief now shows what a free run's first look shows and the guide says to look at the rows. Only a held-out task could show this: the tuned tasks were at the ceiling throughout.
+- **The burden question.** Asked what the skill still required of an author, the honest list was the verbs themselves: 8 to 20 calls a script, each computation wrapped in a function, and Python written in a way other tools do not expect. So 0.3.0 records a plain script from outside (contract section 20): the file is compiled with a call after each statement of its flow, and names, constants, files read and written, and asserts become the record. `wf run` is python with that record kept, and `wf hook` makes an agent's own `python script.py` that run. The verbs stay for what observation cannot do: a check that blocks, a counted budget, a claim filled in from results.
+- **A review from outside found three gaps, and each got a probe before it got a fix.** An edit to a helper module kept outside the script's folder looked like a run that does not reproduce. A tool run from another folder left its record in the tool's folder. A file read by native code was not an input. All three were real on the build (`experiments/behavior/probes/gaps.py`).
+- **The first hook sessions found what the hook's tests had not.** Two of four agents wrote the script and ran it in one command, so the file was not there when the hook was asked and nothing was recorded. The rule had been written from the manual's `python script.py`, not from what agents type. The fix made a second rule necessary: `wf run` must be python for everything that is not a plain script, because a command the hook rewrote has to do what was typed. Recorded transcripts were the test set, with no new agent run: followed through the rewrite, the first hook would have recorded 41 of 65 free-run sessions, the fixed one all 65; replayed in a fresh folder, the four hook sessions each left a record and 14 of their 15 commands printed the same both ways (the fifteenth prints a set).
+- **The last measurement was kept small at the owner's request**: 34 runs. With the skill and a plain script a short analysis cost 1.01 and 0.94 times a free run, a held-out one 1.07 times, an audit 0.88 times, all answers right. A sample that size shows nothing is far above the bar and cannot rank the arms; for the hook the argument is structural (the same context, the same output), and the measured 1.11 from three runs is the spread of free runs.
+
+Still open: the verbs form has not been measured since the brief changed; six blind held-out tasks (h3 to h8) are unread and unrun; no experiment yet uses an analysis long enough to lose its thread.
+
 ## 4. Measured against the plan's numbers
 
 | Plan budget | Measured |
@@ -197,5 +210,12 @@ Writing 4.11 down showed that commands of one kind do not exit alike (gap 64). O
 17. **Count a holdout's uses by its slot, not its key** (plan 4.6): a key changes with every upstream edit.
 14. **State two design rules**: one reducer (`derive` is the only code that turns the ledger into state) and the page assembles (Python computes every text a view shows). The page's re-implementation of export text is where the views drifted.
 15. **Define the reproduction verdicts by what the digest shows**: a summary that matches is not a reproduction.
+21. **State the cost bar before the first experiment, as tokens against a free run of the same batch, and count turns before text.** A turn costs the host's whole prompt; a page of guidance costs its length times the turns after it.
+22. **Start from the passive form.** Record what a normal script does, and keep verbs for what cannot be observed. The first design asked every author to write for the tool, and the price of that was the whole first experiment.
+23. **Test a hook on what agents type.** Transcripts of free runs are a test set that costs nothing: follow them through the rewrite, and replay them as typed and as rewritten (3i).
+24. **Give a rewritten command one promise.** It does what was typed, and records when it can. Every exception to that (a script of verbs run as cells, a tool recorded in its own folder) came back as a bug.
+25. **Hold tasks back from the tuning, and write some blind.** The only loss in correctness the experiment found was on a held-out task, caused by a change that made the tuned tasks cheaper.
+26. **A probe before a fix.** Each objection of a review was first reproduced by a script that prints what happens, and the script stayed as the check that the fix holds.
+27. **Keep agent batches small, say what a small batch cannot show, and prefer evidence that needs no agent.**
 
-All of these are in `wf-build-plan.md` v0.2.
+Items 1 to 20 are in `wf-build-plan.md` v0.2; items 21 to 27 are in its sections 4.15 and 12.

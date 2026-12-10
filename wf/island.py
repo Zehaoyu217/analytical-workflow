@@ -6,9 +6,9 @@ imports (cells[].nb_src) and the markdown lines of export.lines. The page copies
 import ast, json, math, os, re, time
 
 from .base import VERSION
-from .cells import read_script, script_cells, static_plan
+from .cells import plain_cells, read_script, script_cells, script_is_plain, static_plan
 from .core import _sha
-from .derive import derive
+from .derive import derive, events_of
 from .ledger import S, _open
 from .shim import shim_source
 
@@ -140,11 +140,16 @@ def load_state(script_path, at=None):
     A script that cannot be read or parsed is a WfError of one line (contracts section 12), for every command."""
     here = os.path.dirname(os.path.abspath(script_path))
     text = read_script(script_path) if os.path.exists(script_path) else ""
-    cells = script_cells(text)
+    try:
+        plain = bool(text.strip()) and script_is_plain(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        plain = False  # script_cells says why in one line
+    cells = plain_cells(text) if plain else script_cells(text)
     if S.root != os.path.join(here, ".wf"):
         _open(os.path.join(here, ".wf"))
     evs = S.events if at is None else [e for e in S.events if isinstance(e, dict) and isinstance(e.get("seq"), int)
                                        and e["seq"] <= at]
+    evs = events_of(evs, os.path.basename(script_path))
     st = derive(evs, cells)
     for item in st["cells"]:  # the local modules each cell imports: export names them beside the notebook
         c = cells[item["i"]] if 0 <= item["i"] < len(cells) and cells[item["i"]]["i"] == item["i"] else None

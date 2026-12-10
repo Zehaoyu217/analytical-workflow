@@ -30,7 +30,7 @@ A run killed mid-write can leave a partial last line in the ledger. The next `ex
 
 ## DIFFERS on --cold
 
-`exec --cold` recomputes every step and compares it with the record: `identical` (same content hash), `equal within tolerance` (floating-point noise, relative 1e-9, judged only when the digest shows the whole value: a scalar, a short record or list, a table of at most 5 rows), `summary matches only (not a full check; ...)` (an array, a long list or a longer table whose summary agrees: not a reproduction), or `DIFFERS from the recorded result (...)`. Anything but the first two exits 2. Common causes:
+`exec --cold` recomputes every step and compares it with the record. Its first line counts the results that reproduced, and a result that is identical gets no line of its own. The verdicts: `identical` (same content hash), `equal within tolerance` (floating-point noise, relative 1e-9, judged only when the digest shows the whole value: a scalar, a short record or list, a table of at most 5 rows), `summary matches only (not a full check; ...)` (an array, a long list or a longer table whose summary agrees: not a reproduction), or `DIFFERS from the recorded result (recorded -> now: ...)`, which names the values that moved. Anything but the first two exits 2. `verify` gives the same report for a folder you did not make, from a scratch copy. Common causes:
 
 - Randomness that the step's seed does not reach: a generator made without a seed (`np.random.default_rng()`), the clock, or iteration order over a set of strings. Seed it from a parameter, such as `np.random.default_rng(seed)` with `seed` passed to the step.
 - A file read inside the step that changed since. The run report warned about it as an undeclared input. Read it in its own step, or wrap it with `ref(path, fingerprint)` so a change gives a new key.
@@ -59,6 +59,14 @@ A look cell (no verb, no ordinary assignment or import) is skipped while its sou
 | `changes x (bound in cell 2) by attribute assignment` | A cell changes an object another cell made; keep changes inside the cell that binds it, or in a step |
 | A claim template with a literal number | Cite the number from a result instead of typing it (a confidence level such as `95% CI` is not counted) |
 
+## A plain script: `!`, notes and what is not seen
+
+- `! NAME is not what run K recorded for the same code and inputs`: a file the run wrote (or, when it wrote none, a last value) came out differently with nothing recorded having changed. Look for a random draw without a seed, the clock, the order of a set, a database or the network. A file of a format that keeps a date or a counter (a PDF, an SVG, a log, a SQLite file) is a note, not an alarm, when everything that went into it is as recorded.
+- `named in a call (python did not open it)` beside an input file in the brief: a reader that opens files in native code (pyarrow, polars, duckdb), or a helper of another module, was handed that file. wf saw the name, not the read. A file whose path only a package or a helper holds is not in the record; when it changes, a rerun differs with no input that differs.
+- `is kept outside this folder and has no record: it runs as plain python, not recorded`: the script is a tool of another folder. A record is started only from the script's own folder or one above it, so a shared tool's folder is never written to.
+- A helper module that is not an installed package is part of the record wherever it is kept: after an edit to it the brief says `code     NAME: the file of a module the script uses is not what it was`.
+- `NameError: name 'step' is not defined` from `wf run`: the script calls verbs, and `run` is python. Run it with `exec`.
+
 ## One analysis per folder
 
-The ledger, cache and monitor in `.wf/` and `monitor.html` belong to the folder, not to one script. Two scripts in one folder share one ledger and mix their runs. Give each analysis its own folder, with its own copy of `wf.py`.
+For scripts of verbs, the ledger, cache and monitor in `.wf/` and `monitor.html` belong to the folder, not to one script. Two scripts in one folder share one ledger and mix their runs (plain scripts each keep their own record in the folder's ledger). Give each analysis its own folder, with its own copy of `wf.py`.

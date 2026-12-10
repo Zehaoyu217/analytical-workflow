@@ -1,16 +1,20 @@
 """The kernel: the verbs, the cache, and the runner that executes a script cell by cell."""
 import ast, contextlib, copy, functools, hashlib, inspect, io, itertools, json, linecache, os, pickle, platform, re, \
-    string, sys, textwrap, time, traceback, types, warnings
+    shutil, string, sys, tempfile, textwrap, time, traceback, types, warnings
 
-from .base import VERBS, VERSION, WfError, _parse_sets, arg, command, tty
-from .cells import call_targets, read_script, script_cells, split_cells, static_plan
+from .base import CONTROL_KW, VERBS, VERSION, WfError, _parse_sets, arg, command, tty
+from .cells import call_targets, read_script, script_cells, script_is_plain, split_cells, static_plan
 from .core import (_SERIALIZERS, _canon, _j, _key, _ser_for, _ser_label, _sha, chash, digest, file_fingerprint, override_like,
-                   register_digester, register_serializer, render_claim, seed_all, seed_from, verdict, view_of)
-from .derive import _anc_closure, _family, _summ, recheck
+                   own_words, plain_values, register_digester, register_serializer, render_claim, restated_field, seed_all, seed_from,
+                   pred_error, type_in, typed_numbers, wants_seed,
+                   verdict, view_of)
+from .derive import _anc_closure, _family, _summ, events_of, submit_verdict
 from .island import js_json, load_state
 from .ledger import (CHECK_KINDS, CLAIM_KINDS, EVENT_TYPES, NO_RESULT, S, LockBusy, _ledger_close, _cpath, _lock_take,
                      _log, _open, _lock_drop)
 from .monitor import view
+from .observe import observe_report, observe_run
+from .query import _q_effect
 
 _KRUN = {"sites": {}, "site_n": {}, "pos": {}, "mod": {}, "gl": {}, "arrow": None, "prefixes": None,
          "own": None}  # per-process scratch
@@ -199,8 +203,9 @@ def _is_installed(path):
 
 
 def _mod_fp(name, seen, warn):
-    """Add mod:<name> = hash of a local module's source to a fingerprint, and the local modules it reaches. A module
-    outside the script's folder that is neither standard library nor an installed package gets a warning."""
+    """Add mod:<name> = hash of a module's source to a fingerprint, and the modules of that kind it reaches: a local
+    module, and a module outside the script's folder that is neither standard library nor an installed package (a
+    helper kept in a skill's folder). That one gets a warning only when its source cannot be read."""
     hit = _KRUN["mod"].get(name, 0)
     if hit == 0:
         hit, m = None, sys.modules.get(name)
@@ -219,8 +224,12 @@ def _mod_fp(name, seen, warn):
                 hit = ("warn", "local module %s: its source could not be read, so edits to it are not seen" % name)
         elif f and isinstance(f, str) and not _is_installed(f) and not _is_wf_own(f) \
                 and name.split(".")[0] not in ("wf", "__wf__", "__main__"):
-            hit = ("warn", "module %s (%s) is outside the script's folder and is not an installed package, so edits "
-                           "to it are not seen" % (name, f))
+            try:  # a helper kept elsewhere is the analysis's own code too: an edit to it recomputes what used it
+                with open(f[:-1] if f.endswith(".pyc") else f, "rb") as fh:
+                    hit = ("mod:" + name, hashlib.sha256(fh.read()).hexdigest()[:32])
+            except OSError:
+                hit = ("warn", "module %s (%s) is outside the script's folder and its source could not be read, so "
+                               "edits to it are not seen" % (name, f))
         _KRUN["mod"][name] = hit
     if hit is None:
         return
@@ -616,8 +625,12 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
     _not_in_step("step", name if name is not None else _fn_name(fn) if callable(fn) else "")
     if not callable(fn):
         raise WfError("step(fn, ...): the first argument must be a function")
-    name = str(name) if name is not None and name != "" else _fn_name(fn)
+    given = {} if name is None or name == "" else {"name": str(name)}
+    name = given.get("name") or _fn_name(fn)
     seed = None if seed is None else _int_arg(seed, "seed", name)
+    if seed is not None:
+        given["seed"] = seed
+    own = own_words(fn, len(args), given)  # a word the function itself takes reaches it too (S76), and is in the key
     budget = _int_arg(budget, "budget", name)
     if protect and budget < 0:
         raise WfError("step '%s': budget must be 0 or more, not %d" % (tty(name), budget))
@@ -655,7 +668,7 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
         pnames = []
     label = lambda i: pnames[i] if i < len(pnames) else str(i)
     a_spec = [spec(a, label(i)) for i, a in enumerate(args)]
-    k_spec = [[k, spec(v, k)] for k, v in sorted(params.items())]
+    k_spec = [[k, spec(v, k)] for k, v in sorted({**params, **own}.items())]
     eff_seed = seed if seed is not None else seed_from(name, a_spec, k_spec)
     _fingerprint(fn, fpd, fwarn, ghs)
     hwarn = []
@@ -668,6 +681,7 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
     key = _key("step", name, fp, a_spec, k_spec, eff_seed)
     lits = {label(i): a for i, a in enumerate(args) if not isinstance(a, Handle)}
     lits.update({k: v for k, v in params.items() if not isinstance(v, Handle)})
+    lits.update(own)
     first = S.idx.get(key)
     have = first is not None and first.get("status") == "ok"
     in_keys = [i["key"] for i in ins]
@@ -687,6 +701,9 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
         # inputs are loaded fresh for every step, so a step can never mutate what another step sees
         vals = [a.value if isinstance(a, Handle) else copy.deepcopy(a) for a in args]
         kvals = {k: (v.value if isinstance(v, Handle) else copy.deepcopy(v)) for k, v in params.items()}
+        kvals.update(own)
+        if wants_seed(fn, len(args), kvals):  # a required seed parameter gets the step's seed, given or derived (S83)
+            kvals["seed"] = eff_seed
         seed_all(eff_seed)
         t0 = time.time()
         try:
@@ -696,6 +713,19 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
         except BaseException as ex:  # KeyboardInterrupt and SystemExit too: the step failed, the run ends in error
             at = _user_frame(ex.__traceback__)
             err = "%s: %s" % (type(ex).__name__, ex) + (" (at %s)" % at if at else "")
+            if isinstance(ex, TypeError):  # a parameter called like one of step()'s own words did not get its value
+                try:
+                    mine = sorted(p for p in inspect.signature(fn).parameters
+                                  if p in CONTROL_KW and p not in own and "'%s'" % p in str(ex))
+                except (TypeError, ValueError):
+                    mine = []
+                pas = [p for p in mine if p in ("name", "seed")]
+                kept = [p for p in mine if p not in pas]
+                if pas:
+                    err += "; give %s to step() and the function receives it too" % " and ".join(p + "=" for p in pas)
+                if kept:
+                    err += "; step() keeps %s for itself, so the function's parameter of that name never gets a value: " \
+                           "rename the parameter" % ", ".join(kept)
     finally:
         S.in_step = None
     dur = int((time.time() - t0) * 1000)
@@ -721,9 +751,13 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
         _log("verify", key=key, name=name, occ=occ, ok=ok, out=oh, expected=first["out"], dur_ms=dur, exact=v == "identical", verdict=v)
         if not os.path.exists(_cpath(key)):  # the cache was collected: keep this copy for the steps downstream
             S.ser[key] = _cache_store(key, out, oh)
-        S.say.append("  %s %-18s %s" % ("=" if ok else "!", tty(name, 60), v if ok else
-                                        "DIFFERS from the recorded result (%s)" % _pkg_diff(first["run"]) if v == "differs"
-                                        else "summary matches only (not a full check; %s)" % _pkg_diff(first["run"])))
+        if v != "identical":  # the head line counts the identical ones: a line each only for what needs a look
+            moved = "; ".join(_q_effect({"kind": "step", "digest": first["digest"], "out": first["out"]},
+                                        {"kind": "step", "digest": dg, "out": oh}, 3)) if v == "differs" else ""
+            S.say.append("  %s %-18s %s" % ("=" if ok else "!", tty(name, 60), v if ok else
+                                            "DIFFERS from the recorded result (recorded -> now: %s; %s)"
+                                            % (moved, _pkg_diff(first["run"])) if v == "differs"
+                                            else "summary matches only (not a full check; %s)" % _pkg_diff(first["run"])))
         return _issue(key, name, "step", first["out"], first["digest"], in_keys, _prot(key, first.get("protected")),
                       first.get("group"))
     try:
@@ -904,11 +938,12 @@ def check(name, on, pred, *, blocking=False, kind="contract", note=""):
     if bad:
         ok, detail = False, "; ".join(bad)
     else:
+        views = [_hview(x) for x in recs]
         try:
-            r = pred(*[_hview(x) for x in recs])
+            r = pred(*views)
             ok, detail = (bool(r[0]), str(r[1])) if isinstance(r, tuple) else (bool(r), "")
         except Exception as ex:
-            ok, detail = False, "predicate raised %s: %s" % (type(ex).__name__, ex)
+            ok, detail = False, pred_error(ex, [_hview(x) for x in recs])  # a fresh view: the predicate may have edited its own
     if kind not in CHECK_KINDS:
         detail = (detail + "; " if detail else "") + "kind %r is not one of %s, so it is recorded as contract" % (
             kind, ", ".join(CHECK_KINDS))
@@ -1044,13 +1079,6 @@ def check_reviewed(name, result, **kw):
     return _check(name, recs, ok, detail, "review", kw.get("blocking", False), src, kw.get("note"), args)
 
 
-_HAND_NUMBER = re.compile(r"(?<![A-Za-z_\d.])(?:\d+(?:\.\d+)?|\.\d+)%?")
-# a conventional confidence or credible level ("95% CI", "90% interval") names a convention, not a result; only the
-# levels 80, 90, 95, 99 and 99.9 are conventions (A3: "25% CI" is a number written by hand)
-_HAND_LEVEL = re.compile(r"(?<![A-Za-z_\d.])(?:99\.9|80|90|95|99)%[ -]?(?:CI|CrI|confidence|credible|prediction|interval)",
-                         re.I)
-
-
 def claim(name, template, primary=None, kind="finding", **results):
     """State a conclusion. Every number comes from a recorded result, never from the model.
 
@@ -1064,15 +1092,21 @@ def claim(name, template, primary=None, kind="finding", **results):
         raise WfError("claim('%s'): kind must be one of %s, not %s" % (nm, ", ".join(CLAIM_KINDS), tty(repr(kind), 60)))
     if not isinstance(template, str):
         raise WfError("claim('%s'): the template must be text" % nm)
+    plain = plain_values(results)  # text and numbers beside the results: typed into the sentence by its author (S77)
+    results = {a: h for a, h in results.items() if a not in plain}
     if not results:
-        raise WfError("claim('%s'): it cites no recorded result; pass the results its numbers come from, as name=handle"
-                      % nm)
+        raise WfError("claim('%s'): it cites no recorded result%s; pass the results its numbers come from, as name=handle; "
+                      "a number you chose yourself is a decision: x = decide('x', value, why=...), then cite x"
+                      % (nm, " (%s: scratch values cannot be cited on their own)" % ", ".join(tty(a, 40) for a in sorted(plain))
+                         if plain else ""))
     recs = {}
     for a, h in results.items():
         r = _hrec(h)
         if r is None:
-            raise WfError("claim('%s'): '%s' is not a recorded result; scratch values cannot be cited%s"
-                          % (nm, a, " (it is a Handle that wf did not issue in this run)" if isinstance(h, Handle) else ""))
+            raise WfError("claim('%s'): '%s' is not a recorded result; scratch values cannot be cited: pass the handle "
+                          "that step() or decide() returned (text or a number is taken as typed text, a %s is not)%s"
+                          % (nm, a, type(h).__name__,
+                             " (it is a Handle that wf did not issue in this run)" if isinstance(h, Handle) else ""))
         recs[a] = r
     if primary is not None:
         pr = _hrec(primary)
@@ -1081,18 +1115,24 @@ def claim(name, template, primary=None, kind="finding", **results):
         if pr["key"] not in {r["key"] for r in recs.values()}:  # A3: the claim takes its tag from a result it cites
             raise WfError("claim('%s'): primary must be one of the results the claim cites (%s), not %s"
                           % (nm, ", ".join(sorted(recs)), tty(pr["name"], 80)))
+    views = {a: _hview(r) for a, r in recs.items()}
     try:
-        text, parts = render_claim(template, {a: _hview(r) for a, r in recs.items()})
-        lits = "".join(lit for lit, _f, _s, _c in string.Formatter().parse(template))
+        if plain:  # the record keeps a plain value as typed text: `wf why` labels it, and a copy of a cited field warns
+            template = type_in(template, plain)
+        text, parts = render_claim(template, views)
+        typed = typed_numbers(template)
     except Exception as ex:
         hint = ("; a field is a dotted path, with keys and list indexes as segments: {r.by_region.North}, "
                 "{r.rows.0}, not {r.by_region[North]}" if "[" in template else "")
         raise WfError("claim('%s'): the template could not be filled: %s: %s%s" % (nm, type(ex).__name__, tty(ex, 300), hint))
     warns = []
-    hand = list(dict.fromkeys(m.group(0) for m in _HAND_NUMBER.finditer(_HAND_LEVEL.sub(" ", lits))))
-    if hand:
-        warns.append("the template writes %s by hand, outside the placeholders; a number in a claim should come from a "
-                     "result" % ", ".join(hand))
+    # a typed number that repeats a cited value is a copy that goes stale: say which field to cite. One that repeats
+    # none is a label (a year, a level): no warning, and `wf why` shows it as typed (S73; it warned before 0.3.0)
+    copies = [(t, f) for t, f in ((t, restated_field(t, views)) for t in typed) if f]
+    if copies:
+        warns.append("the template types %s%s; cite the field%s, so the text follows the result%s" % (
+            ", ".join("%s (= {%s})" % (t, tty(f, 80)) for t, f in copies[:4]),
+            " and %d more" % (len(copies) - 4) if len(copies) > 4 else "", *(("", "") if len(copies) == 1 else ("s", "s"))))
     # a cited decision is how a claim states a choice (Y3): no warning; `wf why` labels its number as chosen
     tags = {}
     for a, r in sorted(recs.items()):
@@ -1106,7 +1146,10 @@ def claim(name, template, primary=None, kind="finding", **results):
         if "ref" in p:
             p["key"] = recs[p["ref"]]["key"]
     refs = [p["key"] for p in parts if "key" in p]
-    prim = _hrec(primary)["key"] if primary is not None else (refs[0] if refs else None)
+    # the claim takes its order tag from its primary: by default the first result it cites, and a decision cited
+    # before it (to state the choice, Y3) is not a result (S75)
+    steps = {r["key"] for r in recs.values() if r["kind"] == "step"}
+    prim = _hrec(primary)["key"] if primary is not None else next((k for k in refs if k in steps), refs[0] if refs else None)
     name = _uniq("claim", name)
     ident = _key("claim", name, template, sorted([a, r["key"]] for a, r in recs.items()), prim, kind)
     cached = S.seen.get(ident, "never") == "stated"
@@ -1268,6 +1311,8 @@ def _run_cell(c, ns):
         if c["kind"] == "look" and out.strip() and not S.cold:
             S.say += ["  | " + tty(x, 300) for x in out.strip()[:1200].split("\n")]
         if err:
+            if "Handle" in err and re.search(r"Object of type Handle|'Handle' object|and 'Handle'|'Handle' and|not 'Handle'|not Handle", err):
+                err += "; a handle is not its data outside a step: use h.value there"
             S.say.append("  x " + tty(err, 300))
             if trail and "(at " not in err:
                 S.say.append(tty(trail[-1], 300))
@@ -1316,18 +1361,88 @@ def _root_of(script):
     return os.path.join(os.path.dirname(os.path.abspath(script)), ".wf")
 
 
-def exec_script(path, sets=None, cold=False, strict=False, quiet=False, live=False):
+def _is_a_tool(script):
+    """A plain script that has no record and is kept outside the folder the command runs in: a tool (a helper of
+    another skill, a shared script) run on this folder's files. No record is started in a tool's folder: it would mix
+    every analysis that uses the tool, in a folder that is not theirs. A record that is already beside a script goes
+    on, wherever the script is run from."""
+    d = os.path.realpath(os.path.dirname(os.path.abspath(script)))
+    cwd = os.path.realpath(os.getcwd())
+    return not os.path.isdir(_root_of(script)) and d != cwd and not d.startswith(cwd.rstrip(os.sep) + os.sep)
+
+
+def exec_script(path, sets=None, cold=False, strict=False, quiet=False, live=False, args=(), argv0=None):
     path = os.path.abspath(path)
+    try:
+        tool = _is_a_tool(path) and script_is_plain(read_script(path))
+    except Exception:
+        tool = False
+    if tool:
+        print("wf: %s is kept outside this folder and has no record: it runs as plain python, not recorded. A record "
+              "is started from the script's own folder or one above it" % tty(path), file=sys.stderr)
+        return _python_as_is([argv0 or path] + list(args or ()))
     try:
         tok = _lock_take(_root_of(path), "exec " + os.path.basename(path))
     except LockBusy as ex:
         print(ex)
         return 3
+    old_argv = sys.argv
     try:
-        return _exec_locked(path, sets, cold, strict, quiet, live)
+        return _exec_locked(path, sets, cold, strict, quiet, live, list(args or ()), argv0 or path)
     finally:
+        sys.argv = old_argv
         _ledger_close()
         _lock_drop(tok)
+
+
+def _plain(text):
+    """Is the script plain Python, to be observed, and not a script of verbs? One that does not parse is neither:
+    the cell reader says why in one line."""
+    try:
+        return script_is_plain(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return False
+
+
+def _exec_observed(path, text, argv, cold, quiet, here, before, skip, i0, n_notes, passive=None):
+    """A plain script (wf/observe.py): run as python runs it, then a line or two on what was recorded. No cache, no
+    monitor page written beside the script, no verdict line: the script was not asked for anything. `passive` is
+    given by `wf run`: it learns that the script started and what status it asked for, and nothing is printed unless
+    something written differs from the record."""
+    S.cell = 0
+    t0 = time.time()
+    own = _own_keys(os.path.basename(path))
+    told = {e.get("key") for e in events_of(S.events, os.path.basename(path))
+            if isinstance(e, dict) and e.get("t") == "verify" and e.get("ok") is False} if passive is not None else ()
+    if passive is not None:
+        passive["started"] = True
+    ob, err, code, out = observe_run(path, text, argv, quiet=cold or quiet, own=own)
+    if passive is not None:
+        passive["status"] = code if code is not None else (1 if err else 0)
+    after = _files_sig(here, skip)
+    changed = [n for n in sorted(after) if before.get(n) != after[n]] if before is not None and after is not None else []
+    if ob is not None:
+        ob.finish(changed)
+    _log("cell", i=0, title="", sha=_sha(text)[:32], kind="observed", status="error" if err else "ok", error=err,
+         stdout=out or None, dur_ms=int((time.time() - t0) * 1000))
+    S.cell = None
+    S.say += ["  warning: override %s is not applied: a plain script's settings are changed in the script"
+              % tty(k, 80) for k in sorted(S.overrides)]
+    S.say += ["  warning: " + tty(x, 300) for x in S.notes[n_notes:]]
+    n_bad = len(ob.unsettled()[0]) if ob is not None else 0  # differences in what the run leaves behind
+    _log("run_end", status="error" if err else "ok", packages=_packages() or None, left=S.mem.leaving(not err) or None)
+    if passive is not None:
+        said = observe_report(ob, S.run, cold, err, passive=True, told=told)
+        if said:
+            sys.stderr.write("\n".join(said) + "\n")
+        return passive["status"]
+    if not quiet:
+        print("\n".join(observe_report(ob, S.run, cold, err) + S.say))
+        for _n, x in _wrote(here, before, skip):
+            print("  wrote " + x)
+    if err:
+        return 130 if code == 130 else 1
+    return 2 if cold and n_bad else 0
 
 
 def _file_overrides(root):
@@ -1346,10 +1461,65 @@ def _file_overrides(root):
     return ov
 
 
-def _exec_locked(path, sets, cold, strict, quiet, live):
+def _files_sig(here, skip):
+    """The top-level files of a script's folder -> what identifies each one's content: a hash up to 1 MB, size and time
+    beyond. None for a folder with more than 200 entries: the run report then says nothing about files."""
+    out = {}
+    try:
+        names = sorted(os.listdir(here))
+    except OSError:
+        return None
+    if len(names) > 200:
+        return None
+    for n in names:
+        p = os.path.join(here, n)
+        if n.startswith(".") or n in skip or not os.path.isfile(p):
+            continue
+        try:
+            st = os.stat(p)
+            if st.st_size <= 1 << 20:
+                with open(p, "rb") as f:
+                    out[n] = hashlib.sha256(f.read()).hexdigest()
+            else:
+                out[n] = "%d:%d" % (st.st_size, st.st_mtime_ns)
+        except OSError:
+            continue
+    return out
+
+
+def _wrote(here, before, skip):
+    """[(name, what to say of it)] for each file beside the script whose content is not what `before` holds: its size,
+    and the content of a small text file, so that nobody has to print it to see it (S84). A file rewritten with the
+    same content is not news. At most five are described; the rest are named."""
+    after = _files_sig(here, skip)
+    if before is None or after is None:
+        return []
+    new = [n for n in sorted(after) if before.get(n) != after[n]]
+    out = []
+    for n in new[:5]:
+        p = os.path.join(here, n)
+        size = os.path.getsize(p)
+        text = "%s (%s byte%s)" % (tty(n, 80), format(size, ","), "" if size == 1 else "s")
+        if size <= 600:
+            try:
+                with open(p, encoding="utf-8") as f:
+                    text += ": " + tty(" ".join(f.read().split()), 600)
+            except (OSError, UnicodeError):
+                pass
+        out.append((n, text))
+    if len(new) > 5:
+        out.append(("", "%d more files: %s" % (len(new) - 5, tty(", ".join(new[5:]), 200))))
+    return out
+
+
+def _exec_locked(path, sets, cold, strict, quiet, live, args=(), argv0=None, passive=None):
     here = os.path.dirname(path)
+    skip = {os.path.basename(path), "monitor.html"}
+    before = _files_sig(here, skip)
     text = read_script(path)
-    cells = script_cells(text)
+    plain = _plain(text)
+    cells = [] if plain else script_cells(text)
+    argv = [argv0 or path] + list(args)
     file_ov = _file_overrides(_root_of(path))
     rep = _open(_root_of(path), repair=True)
     S.here = here
@@ -1365,22 +1535,29 @@ def _exec_locked(path, sets, cold, strict, quiet, live):
     os.makedirs(os.path.join(S.root, "code"), exist_ok=True)
     with open(os.path.join(S.root, "code", "script.py"), "w", encoding="utf-8") as f:
         f.write(text)
-    if here not in sys.path:
+    if plain:  # as `python script.py`: its folder first, unless the interpreter was told to leave it out (-I, -P)
+        if not (sys.flags.isolated or getattr(sys.flags, "safe_path", False)) and sys.path[:1] != [here]:
+            sys.path.insert(0, here)
+    elif here not in sys.path:
         sys.path.insert(0, here)  # local modules import as they would with `python analysis.py`
     sys.dont_write_bytecode = True  # a local module edited within a second must not run from a stale .pyc
     i0 = len(S.events)
-    _log("run_start", script=os.path.basename(path), script_sha=_sha(text)[:32], n_cells=len(cells),
-         overrides=S.overrides or None, cold=True if cold else None, env=_run_env())
+    _log("run_start", script=os.path.basename(path), script_sha=_sha(text)[:32], n_cells=len(cells) or 1,
+         overrides=S.overrides or None, cold=True if cold else None, env=_run_env(), observed=True if plain else None)
     n_notes = len(S.notes)
-    if prev and prev != os.path.basename(path):
+    if prev and prev != os.path.basename(path) and not plain:  # a plain script's record is made of its own runs (S91)
         S.say.append("  warning: the previous run in this folder was %s; the ledger belongs to the folder, so the runs "
                      "of both scripts are mixed in it" % tty(prev, 80))
     if rep:
         S.say.append("  repaired the ledger: cut a torn last line of %d bytes left by a killed run" % rep["dropped_bytes"])
+    if plain:
+        return _exec_observed(path, text, argv, cold, quiet, here, before, skip, i0, n_notes, passive)
+    sys.argv = argv  # the script's own arguments, as under `python analysis.py a b` (exec_script puts wf's back)
     mod = types.ModuleType("__wf__")  # a real module, so pickle can find classes the script defines (__wf__.Name)
     sys.modules["__wf__"] = mod
     ns = mod.__dict__
     ns["Handle"] = Handle
+    ns["__file__"] = path  # as under `python analysis.py`: a script may place its outputs beside itself
     ns.update({v: globals()[v] for v in VERBS})
     status = "ok"
     for c in cells:
@@ -1409,16 +1586,20 @@ def _exec_locked(path, sets, cold, strict, quiet, live):
          note=None if note is None else str(note), packages=_packages() or None,
          left=S.mem.leaving(status == "ok") or None)
     out = view(path)
-    refused = recheck(load_state(path), S.events) if strict else []
+    _ok, gate_line, refused = submit_verdict(load_state(path), events_of(S.events, os.path.basename(path)))  # (S72)
     if not quiet:
         head = "wf run %d: %d cells, %d computed, %d reused" % (S.run, len(cells), n_exec, n_hit)
         if cold:
             head = "wf run %d (cold verification): %d of %d results reproduced" % (
                 S.run, sum(1 for e in n_ver if e["ok"]), len(n_ver))
         print(head)
-        print("\n".join(S.say) if S.say else "  nothing new")
-        if blocked:
-            print("blocking checks failing: " + ", ".join(tty(b, 80) for b in blocked))
+        if S.say or not cold:  # a cold run that reproduced everything has said it in its first line
+            empty = status == "ok" and not any(e["t"] in ("step", "decide", "check", "claim") for e in mine)
+            print("\n".join(S.say) if S.say else "  nothing recorded: the script calls no step, decide, check or claim, so "
+                  "there is nothing to cite, check or reproduce; route each computation through step(fn, inputs...)"
+                  if empty else "  nothing new")
+        for _n, x in _wrote(here, before, skip):
+            print("  wrote " + x)
         for x in refused[:20]:
             print("refused: " + tty(x, 300))
         if len(refused) > 20:
@@ -1427,6 +1608,7 @@ def _exec_locked(path, sets, cold, strict, quiet, live):
         caught = _caught_line(mine, path) if status == "ok" else None
         if caught:
             print(caught)
+        print(gate_line)
     if status != "ok":
         return 1
     if (strict and (blocked or refused)) or (cold and not all(e["ok"] for e in n_ver)):
@@ -1447,18 +1629,418 @@ def _caught_line(evs, script):
 
 # ---------------------------------------------------------------- commands
 
+def _own_keys(base):
+    """For an observed run in a folder whose ledger holds runs of other scripts: the keys this script's own runs hold
+    in full, so that its record stands without theirs (S91), and its own latest value of each setting. None when
+    every run in the ledger is this script's."""
+    mine = events_of(S.events, base)
+    if mine is S.events:
+        return None
+    keys, S.dec_cur = set(), {}
+    for e in mine:
+        if isinstance(e, dict) and isinstance(e.get("key"), str):
+            if e.get("t") == "decide" and isinstance(e.get("name"), str):
+                S.dec_cur[e["name"]] = e["key"]
+            if e.get("t") in ("step", "ref", "decide") and not e.get("cached"):
+                keys.add(e["key"])
+    return keys
+
+
+def _python_as_is(argv):
+    """The script under the interpreter itself, with the options this one was started with: what `wf run` does when
+    the record cannot be kept. On POSIX the process becomes that interpreter, and this does not return."""
+    import subprocess
+    cmd = [sys.executable] + subprocess._args_from_interpreter_flags() + list(argv)
+    for f in (sys.stdout, sys.stderr):
+        try:
+            f.flush()
+        except Exception:
+            pass
+    if os.name == "posix":
+        os.execv(sys.executable, cmd)
+    return subprocess.call(cmd)
+
+
+def run_script(path, args=(), argv0=None, own=False):
+    """`wf run`: a script exactly as `python script.py args` runs it; a plain script is recorded as it runs
+    (contracts section 20). Nothing is added to what it prints, unless a file it wrote is not what the same code wrote
+    from the same inputs before: that goes to stderr. The exit status is the script's own. When the record cannot be
+    kept (another run holds the folder, the ledger cannot be read or written), the script runs all the same. Anything
+    that is not a plain script (a script of verbs, a file that is not Python, no file) is python's alone: the hook
+    turns commands into this one, and a command must do what was typed. `own` starts a record beside a script kept
+    outside the folder the command runs in: the hook's word for a script of the session's own folder."""
+    argv = [argv0 or path] + list(args or ())
+    path = os.path.abspath(path)
+    try:
+        plain = script_is_plain(read_script(path))
+    except Exception:  # not a file, not text, not Python: the interpreter says so in its own words
+        return _python_as_is(argv)
+    if not plain or (_is_a_tool(path) and not own):
+        return _python_as_is(argv)
+    root = _root_of(path)
+    fresh = not os.path.isdir(root)
+    try:
+        tok = _lock_take(root, "run " + os.path.basename(path), wait=0)
+    except (WfError, OSError):
+        return _python_as_is(argv)
+    passive, old_argv, code = {"started": False, "status": None}, sys.argv, None
+    try:
+        if fresh:  # a record nobody asked for stays out of version control and out of searches until somebody wants it
+            for name in (".gitignore", ".ignore"):
+                with open(os.path.join(root, name), "w", encoding="utf-8") as f:
+                    f.write("*\n")
+        code = _exec_locked(path, None, False, False, False, False, list(args or ()), argv0 or path, passive)
+    except Exception:  # wf's own trouble is never the script's
+        code = None
+    finally:
+        sys.argv = old_argv
+        for undo in (_ledger_close, lambda: _lock_drop(tok)):
+            try:
+                undo()
+            except Exception:
+                pass
+    if not passive["started"]:
+        return _python_as_is(argv)
+    return passive["status"] if passive["status"] is not None else (code or 0)
+
+
+# ---------------------------------------------------------------- the hook: `python script.py` becomes `wf run`
+
+_HOOK_PY = re.compile(
+    r"(?:^|[;&|(`\n])\s*(?:(?:[A-Za-z_]\w*=\S*|if|then|else|elif|do|while|until|!|time|nohup|exec|uv\s+run|poetry\s+run"
+    r"|timeout\s+\S+)\s+)*"
+    r"(?P<py>(?:[\w.~+/-]*/)?python(?:3(?:\.\d+)?)?)(?P<opts>(?:\s+-[BEIOPSbdqsuv]+)*)\s+"
+    r"(?P<script>\"[^\"\n$`\\]+\.py\"|'[^'\n]+\.py'|[\w.~+/-]+\.py)(?=$|[\s;&|)<>`])")
+_HOOK_CD = re.compile(r"(?:^|[;&|(\n])\s*cd\s+(\"[^\"\n$`\\]*\"|'[^'\n]*'|[^\s;&|()<>`'\"$]+)")
+_HOOK_HEREDOC = re.compile(r"<<-?\s*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([\w.+-]+))")
+
+
+def _hook_mask(cmd):
+    """For each character of a shell command: does it stand outside quotes, comments and here-document bodies? Rough,
+    and enough to tell a command word from text that only mentions one."""
+    n = len(cmd)
+    ok, i, q, pending = [True] * n, 0, None, []
+    while i < n:
+        c = cmd[i]
+        if q:
+            ok[i] = False
+            if c == "\\" and q == '"' and i + 1 < n:
+                ok[i + 1] = False
+                i += 1
+            elif c == q:
+                q = None
+        elif c == "\\":
+            i += 1
+        elif c in "'\"":
+            q, ok[i] = c, False
+        elif c == "#" and (i == 0 or cmd[i - 1] in " \t\n;"):
+            j = cmd.find("\n", i)
+            j = n if j < 0 else j
+            ok[i:j] = [False] * (j - i)
+            i = j - 1
+        elif cmd.startswith("<<", i) and not cmd.startswith("<<<", i):
+            m = _HOOK_HEREDOC.match(cmd, i)
+            if m:
+                pending.append((m.group(1) or m.group(2) or m.group(3), cmd.startswith("<<-", i)))
+                i = m.end() - 1
+        elif c == "\n" and pending:
+            j = i + 1
+            for word, dash in pending:
+                while j < n:
+                    k = cmd.find("\n", j)
+                    k = n if k < 0 else k
+                    line = cmd[j:k]
+                    ok[j:min(k + 1, n)] = [False] * (min(k + 1, n) - j)
+                    j = k + 1
+                    if (line.lstrip("\t") if dash else line) == word:
+                        break
+            pending, i = [], j - 1
+        i += 1
+    return ok
+
+
+def _hook_word(w):
+    return os.path.expanduser(w[1:-1] if w[:1] in "'\"" else w)
+
+
+def _hook_named(cmd, m, base, path):
+    """Whether a command names the script before it runs it: `cat > a.py <<EOF ... EOF` and then `python a.py`, or
+    `cp draft.py a.py && python a.py`. What the hook can read of such a script is not what will run (it may not be
+    there yet), so `wf run` judges it when it runs: it records a plain script, and anything else is python's."""
+    for w in re.finditer(r"[\w.~+/-]*" + re.escape(os.path.basename(path)) + r"(?![\w+-])", cmd[:m.start("py")]):
+        if os.path.normpath(os.path.join(base, os.path.expanduser(w.group(0)))) == path:
+            return True
+    return False
+
+
+def _hook_below(d, top):
+    d, top = os.path.normpath(d), os.path.normpath(top)
+    return d == top or d.startswith(top.rstrip(os.sep) + os.sep)
+
+
+def _hook_python_ok(py, base, memo):
+    """Can this interpreter run wf (3.9 or later)? Asked of the interpreter itself, once for each word."""
+    if py not in memo:
+        import subprocess
+        try:
+            r = subprocess.run([_hook_word(py), "-c", "import sys; print(sys.version_info >= (3, 9))"], cwd=base,
+                               capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+            memo[py] = r.returncode == 0 and r.stdout.strip() == "True"
+        except Exception:
+            memo[py] = False
+    return memo[py]
+
+
+def _wf_words():
+    """How this wf was started, as the words of a command: the single file by its path, the package as -m wf."""
+    a0 = os.path.abspath(sys.argv[0])
+    return ["-m", "wf"] if os.path.basename(a0) == "__main__.py" else [a0]
+
+
+def hook_rewrite(cmd, cwd):
+    """A shell command with each `python [options] script.py` turned into `python [options] wf.py run script.py`, when
+    the script is a plain Python file (or one the command itself names before it runs it, which `wf run` judges when
+    it runs) and is not kept in a hidden folder; None when nothing changes.
+    The interpreter, its options, the script's arguments and the rest of the command stay as typed."""
+    import shlex
+    if "python" not in cmd or len(cmd) > 100000:
+        return None
+    mask, memo, me = _hook_mask(cmd), {}, _wf_words()
+    cds = [(m.start(1), m.group(1)) for m in _HOOK_CD.finditer(cmd) if mask[m.start()] or m.start() == 0]
+    out, last = [], 0
+    for m in _HOOK_PY.finditer(cmd):
+        if not mask[m.start("py")]:
+            continue
+        base = cwd
+        for pos, d in cds:  # the folder the shell stands in when it gets here, as far as the command says
+            if pos < m.start("py"):
+                base = os.path.normpath(os.path.join(base, _hook_word(d)))
+        path = os.path.normpath(os.path.join(base, _hook_word(m.group("script"))))
+        rel = os.path.relpath(path, base)
+        if any(p.startswith(".") and p not in (".", "..") for p in (path if rel.startswith("..") else rel).split(os.sep)):
+            continue  # a tool kept in a hidden folder (a skill, an environment) is not an analysis
+        if os.path.basename(path) == "wf.py" or (len(me) == 1 and os.path.realpath(path) == os.path.realpath(me[0])):
+            continue
+        own = ""
+        if (rel == ".." or rel.startswith(".." + os.sep)) and not os.path.isdir(os.path.join(os.path.dirname(path), ".wf")):
+            # kept outside the folder the command runs in. A script of the session's own folder that the command left
+            # that folder to run (`cd /tmp && python /work/analysis.py`) is still the session's, and `run` is told so;
+            # any other is a tool, which `wf run` would run as python
+            if not _hook_below(os.path.dirname(path), cwd) or _hook_below(base, cwd):
+                continue
+            own = "--own "
+        if not _hook_named(cmd, m, base, path):  # the file as it is now is the one that will run
+            try:
+                if not script_is_plain(read_script(path)):
+                    continue
+            except Exception:  # not there, not text, not Python: python says so itself
+                continue
+        if not _hook_python_ok(m.group("py"), base, memo):
+            continue
+        out.append(cmd[last:m.start("script")] + " ".join(shlex.quote(w) for w in me) + " run " + own)
+        last = m.start("script")
+    return "".join(out) + cmd[last:] if out else None
+
+
+def _hook_entry():
+    import shlex
+    return " ".join(shlex.quote(w) for w in [sys.executable] + _wf_words() + ["hook"])
+
+
+def _hook_settings(folder, add):
+    """Put the hook into (or take it out of) FOLDER/.claude/settings.local.json: the settings of one person in one
+    project, which Claude Code does not share. Every other key of the file stays as it is."""
+    path = os.path.join(os.path.abspath(folder), ".claude", "settings.local.json")
+    d = {}
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError, RecursionError) as ex:
+            raise WfError("wf hook: %s is not JSON (%s); it is left as it is" % (tty(path), tty(ex, 80)))
+    hooks = d.get("hooks", {}) if isinstance(d, dict) else None
+    pre = hooks.get("PreToolUse", []) if isinstance(hooks, dict) else None
+    if not isinstance(pre, list):
+        raise WfError("wf hook: %s does not hold settings as Claude Code writes them; it is left as it is" % tty(path))
+    mine = lambda h: isinstance(h, dict) and re.search(r"\bwf(\.py)?['\"]? hook$", str(h.get("command", "")))
+    kept = []
+    for g in pre:  # ours, from any earlier install: out
+        if isinstance(g, dict) and isinstance(g.get("hooks"), list):
+            g = dict(g, hooks=[h for h in g["hooks"] if not mine(h)])
+            if not g["hooks"]:
+                continue
+        kept.append(g)
+    if add:
+        kept.append({"matcher": "Bash", "hooks": [{"type": "command", "command": _hook_entry()}]})
+    if kept == pre:
+        return path, False
+    d.setdefault("hooks", {})["PreToolUse"] = kept
+    if not kept:
+        del d["hooks"]["PreToolUse"]
+        if not d["hooks"]:
+            del d["hooks"]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=2)
+        f.write("\n")
+    return path, True
+
+
+@command("hook", "for Claude Code: record every `python script.py` an agent runs, with nothing for the agent to do. "
+                 "Alone it answers a PreToolUse event on stdin; --install adds it to a project",
+         arg("--install", nargs="?", const=".", metavar="DIR", help="add the hook to DIR/.claude/settings.local.json (default: this folder)"),
+         arg("--remove", nargs="?", const=".", metavar="DIR", help="take it out again"))
+def cmd_hook(a):
+    if a.install is not None or a.remove is not None:
+        path, changed = _hook_settings(a.install if a.install is not None else a.remove, a.install is not None)
+        if a.install is not None:
+            print("wf hook: %s %s\n  From the next Claude Code session in this project, `python script.py` in a Bash command "
+                  "runs as `python wf.py run script.py`: the same output and exit status, recorded in .wf/ beside the "
+                  "script. `wf brief` shows a record; `wf hook --remove` takes the hook out.\n  The hook approves nothing: "
+                  "the command it writes is checked against your permission rules like any other."
+                  % ("added to" if changed else "is already in", tty(path)))
+        else:
+            print("wf hook: %s %s" % ("removed from" if changed else "was not in", tty(path)))
+        return 0
+    try:  # a hook never stands in the way: whatever goes wrong, the command runs as the agent wrote it
+        ev = json.load(sys.stdin)
+        ti = ev.get("tool_input") if isinstance(ev, dict) else None
+        if ev.get("tool_name") == "Bash" and isinstance(ti, dict) and isinstance(ti.get("command"), str):
+            cwd = ev.get("cwd") if isinstance(ev.get("cwd"), str) and os.path.isdir(ev["cwd"]) else os.getcwd()
+            new = hook_rewrite(ti["command"], cwd)
+            if new and new != ti["command"]:  # no permissionDecision: the rewritten command meets the user's rules
+                print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": dict(ti, command=new)}}))
+    except Exception:
+        pass
+    return 0
+
+
+@command("run", "run a script exactly as python would; a plain script is recorded as it runs: nothing added to its "
+                "output, its own exit status. What the hook turns `python script.py` into",
+         arg("--own", action="store_true", help="start a record beside a script kept outside the folder the command "
+                                                "runs in (otherwise such a script is a tool, and is not recorded)"),
+         arg("script"), arg("args", nargs="...", help="arguments for the script itself"))  # "...": argparse.REMAINDER
+def cmd_run(a):
+    return run_script(a.script, a.args, argv0=a.script, own=bool(getattr(a, "own", False)))
+
+
 @command("exec", "run a script; only new work is computed", arg("script"),
+         arg("args", nargs="*", help="arguments for the script itself; put -- before one that starts with a dash"),
          arg("--set", action="append", metavar="NAME=JSON", help="override a decision for this run"),
          arg("--cold", action="store_true", help="ignore the cache and compare every result with the record"),
          arg("--strict", action="store_true", help="exit 2 when a blocking check fails"),
          arg("--live", action="store_true", help="rebuild the monitor after every cell"))
 def cmd_exec(a):
-    return exec_script(os.path.abspath(a.script), _parse_sets(a.set), cold=a.cold, strict=a.strict, live=a.live)
+    return exec_script(os.path.abspath(a.script), _parse_sets(a.set), cold=a.cold, strict=a.strict, live=a.live,
+                       args=a.args, argv0=a.script)
+
+
+def _verify_copy(src, dst):
+    """A scratch copy of an analysis folder for `wf verify`: its files without any dot entry (so without `.wf/` and its
+    cache) and without bytecode. A file over 64 MB is linked, not copied: ref() fingerprints it by size and time."""
+    os.makedirs(dst)
+    for name in sorted(os.listdir(src)):
+        s, d = os.path.join(src, name), os.path.join(dst, name)
+        if name.startswith(".") or name == "__pycache__":
+            continue
+        if os.path.isdir(s):
+            _verify_copy(s, d)
+        elif os.path.isfile(s):
+            if os.path.getsize(s) > 64 << 20:
+                os.symlink(os.path.realpath(s), d)
+            else:
+                shutil.copy2(s, d)
+
+
+@command("verify", "rerun the script from scratch in a scratch copy of its folder and compare every result, claim and "
+                   "check with the record; this folder is not touched", arg("script"))
+def cmd_verify(a):
+    """The audit rerun (S78). The copy holds the ledger and none of the cache, so no stored value is loaded: every step
+    is computed again, on the recomputed inputs, and compared with what the ledger recorded."""
+    script = os.path.abspath(a.script)
+    here, base = os.path.dirname(script), os.path.basename(script)
+    if not os.path.exists(script) or not os.path.exists(os.path.join(_root_of(script), "ledger.jsonl")):
+        print("wf verify: %s has no %s in this folder: there is nothing to compare a rerun with"
+              % (tty(base, 80), "recorded run" if os.path.exists(script) else "script"))
+        return 1
+    old = load_state(script)
+    _ledger_close()
+    if not old["runs"]:
+        print("wf verify: the ledger holds no run of %s: there is nothing to compare a rerun with" % tty(base, 80))
+        return 1
+    tmp, cwd, buf = tempfile.mkdtemp(prefix="wf-verify-"), os.getcwd(), io.StringIO()
+    try:
+        work = os.path.join(tmp, "copy")
+        _verify_copy(here, work)
+        os.makedirs(os.path.join(work, ".wf"))
+        for f in ("ledger.jsonl", "overrides.json"):
+            if os.path.exists(os.path.join(_root_of(script), f)):
+                shutil.copy2(os.path.join(_root_of(script), f), os.path.join(work, ".wf", f))
+        os.chdir(work)
+        with contextlib.redirect_stdout(buf):
+            rc = exec_script(os.path.join(work, base), dict(old["runs"][-1].get("overrides") or {}), cold=True)
+        new = load_state(os.path.join(work, base))
+        held = _files_sig(here, {base, "monitor.html"})
+        files = _wrote(work, held, {base, "monitor.html"})  # what the rerun wrote that this folder does not hold as written
+        mine = [e for e in S.events if isinstance(e, dict) and e.get("run") == S.run]
+        _ledger_close()
+    finally:
+        os.chdir(cwd)
+        shutil.rmtree(tmp, ignore_errors=True)
+    said = [x for x in buf.getvalue().split("\n")[1:]
+            if x.strip() and not x.startswith(("monitor: ", "submittable", "not submittable", "  wrote "))]
+    ver = [e for e in mine if e.get("t") == "verify"]
+    fresh = [e for e in mine if e.get("t") == "step" and e.get("status") == "ok" and not e.get("cached")]
+    if old["runs"][-1].get("observed"):  # an observed rerun writes a value that differs in full: new is what was not there
+        fresh = [e for e in fresh if e.get("key") not in old["nodes"]]
+    n_ok = sum(1 for e in ver if e.get("ok"))
+    print("wf verify: %s rerun from scratch in a scratch copy (no stored value was loaded): %d of %d results reproduced%s"
+          % (tty(base, 80), n_ok, len(ver), "" if rc != 1 else "; the rerun FAILED"))
+    for x in said[:40]:
+        print(x)
+    for n, x in files:  # said, not judged: a deliverable is not part of the record
+        print("  the rerun wrote %s %s" % ("a different" if n in (held or {}) else "a file this folder does not hold:" if n else "", x))
+    if fresh:  # steps the record does not hold: the script, its data or its packages changed after the last recorded run
+        print("  not in the record (the script or its inputs changed since the last recorded run): %s"
+              % tty(", ".join(dict.fromkeys(str(e.get("name")) for e in fresh)), 300))
+    was = {c["name"]: c for c in old["claims"] if c.get("live")}
+    now = {c["name"]: c for c in new["claims"] if c.get("live")}
+    off = {e.get("key") for e in ver if not e.get("ok")}
+    cite = [n for n, c in was.items() if off & set(c.get("evidence") or [])]
+    if cite:
+        print("  claims that cite a result that differs: %s" % tty(", ".join(cite), 300))
+    moved = [n for n in was if n in now and now[n].get("text") != was[n].get("text")]
+    for n in moved[:8]:
+        print("  claim %s now reads: %s" % (tty(n, 80), tty(now[n].get("text", ""), 300)))
+        print("    recorded: %s" % tty(was[n].get("text", ""), 300))
+    gone = [n for n in was if n not in now]
+    if gone:
+        print("  claims the rerun did not state: %s" % tty(", ".join(gone), 300))
+    cwas = {c["name"]: c for c in old["checks"] if c.get("live")}
+    cnow = {c["name"]: c for c in new["checks"] if c.get("live")}
+    flip = [n for n in cwas if n in cnow and bool(cnow[n].get("ok")) != bool(cwas[n].get("ok"))]
+    for n in flip[:8]:
+        print("  check %s: recorded %s, now %s%s" % (tty(n, 80), "pass" if cwas[n].get("ok") else "not passing",
+                                                  "pass" if cnow[n].get("ok") else "NOT PASSING",
+                                                  ": " + tty(cnow[n]["detail"], 160) if cnow[n].get("detail") else ""))
+    # an observed rerun fails only for what it leaves behind (a file it wrote, or with none the last values): a value
+    # that differed on the way and reached nothing is said above, and does not fail the verification
+    part = bool(old["runs"][-1].get("observed")) and rc == 0 and n_ok != len(ver)
+    good = rc == 0 and ver and (n_ok == len(ver) or part) and not (fresh or moved or gone or flip)
+    print(("verified: what the run leaves behind came out the same (%d of %d values on the way did not: above)"
+           % (len(ver) - n_ok, len(ver)) if part else
+           "verified: every recorded result, claim (%d) and check (%d) came out the same" % (len(was), len(cwas)))
+          if good else "NOT verified: the rerun does not give what the ledger records")
+    return 0 if good else 2
 
 
 @command("plan", "show what the script declares, without running it", arg("script"))
 def cmd_plan(a):
     script = os.path.abspath(a.script)
+    if _plain(read_script(script)):
+        print("%s is a plain Python script: it declares nothing to wf. `wf exec` records it as it runs"
+              % tty(os.path.basename(script), 80))
+        return 0
     pl = static_plan(script_cells(read_script(script)))
     for n in pl["nodes"]:
         exits = [c for c in pl["checks"] if c["on"] and c["on"][0] == n["id"]]
@@ -1521,12 +2103,9 @@ def cmd_ledger_log(a):
 @command("submit", "exit non-zero unless the last run is clean and no blocking check fails", arg("script"))
 def cmd_submit(a):
     st = load_state(os.path.abspath(a.script))
-    bad = [c["name"] for c in st["checks"] if c.get("live") and c["blocking"] and not c["ok"]]
-    refused = recheck(st, S.events)
-    if st["meta"]["status"] != "ok" or bad or refused:
-        print("not submittable: " + ("last run %s; " % st["meta"]["status"] if st["meta"]["status"] != "ok" else "") +
-              ("blocking checks failing: " + ", ".join(tty(b, 80) for b in bad) if bad else "") +
-              ("the ledger disagrees with itself" if refused and not bad else ""))
+    ok, gate_line, refused = submit_verdict(st, events_of(S.events, os.path.basename(a.script)))
+    if not ok:
+        print(gate_line)
         for x in refused[:20]:
             print("  refused: " + tty(x, 300))
         if len(refused) > 20:
@@ -1534,7 +2113,7 @@ def cmd_submit(a):
         return 2
     for x in st["integrity"][:5]:
         print("ledger: " + tty(x, 300))
-    print("submittable: last run ok, no blocking check failing")
+    print(gate_line)
     last = st["runs"][-1]["run"] if st["runs"] else None
     caught = _caught_line([e for e in st["events"] if e.get("run") == last], a.script)
     if caught:  # W: labelled, never refused (I7)

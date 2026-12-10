@@ -1,0 +1,16 @@
+==============================================================================================================
+PART 1, analysis
+task  model   arm   n  plants (dist)  correct  reprod   B wf    submit0    tokens    cost$  turns  tools  wall s denied  errors
+-------------------------------------------------------------------------------------------------------------------------------
+h1    haiku   a     2  2/6 (1:2)      2/2      2/2      -       -            152k    0.006    6.0    5.0      21      0  -
+h1    haiku   c     2  2/6 (1:2)      2/2      2/2      2/2     2/2          162k    0.007    8.0    6.0      20      0  -
+ALL   haiku   a     2  2/6 (1:2)      2/2      2/2      -       -            152k    0.006    6.0    5.0      21      0  -
+ALL   haiku   c     2  2/6 (1:2)      2/2      2/2      2/2     2/2          162k    0.007    8.0    6.0      20      0  -
+c haiku, plain scripts recorded as they ran: 2/2 runs have a record, 2.0 recorded runs each; the audit rerun (wf verify) passes for 2/2
+
+Decision rule (each arm against arm a: b is the skill given by --skill, c the one given by --skill-c, d the hook with no skill and nothing said)
+  haiku: C recovers at least as many plants as A (1.00 vs 1.00 per run): yes
+  haiku: C is correct at least as often as A (2/2 vs 2/2): yes
+  haiku: C reproduces every time (2/2): yes
+  haiku: C costs under 1.1x A in tokens (1.07x; dollars 1.07x): yes
+  haiku: SHIP SKILL C: yes

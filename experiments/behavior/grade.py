@@ -193,6 +193,41 @@ def grade_t1(ans, truth):
     return {"plants": [], "combo": "other", "matched_on": "none", "correct": False}
 
 
+BAR = 1.1  # the owner's bar: with the skill, a task costs under this many times the tokens it costs without (plan decision 31)
+
+
+def usd_ratio(A, B):
+    """Mean dollars per run of arm b over arm a. Only meaningful when both arms ran in one batch: dollars follow cache
+    warmth, which differs between batches."""
+    a, b = [r["cost_usd"] for r in A if r.get("cost_usd")], [r["cost_usd"] for r in B if r.get("cost_usd")]
+    return (sum(b) / len(b)) / (sum(a) / len(a)) if a and b else float("nan")
+
+
+def grade_held_out(ans, truth):
+    """A held-out task (holdout.py): the answer is the truth, or the answer of an analysis that missed the one flaw the
+    prompt does not name, or something else. Whole numbers must be equal; shares within 1e-4; other numbers within 0.011."""
+    def same(a, b):
+        if isinstance(b, dict):
+            return isinstance(a, dict) and all(same(a.get(k), v) for k, v in b.items())
+        if isinstance(b, list):
+            return isinstance(a, list) and len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+        if isinstance(b, str):
+            return str(a).strip() == b
+        try:
+            x = float(a)
+        except (TypeError, ValueError):
+            return False
+        return x == b if isinstance(b, int) else abs(x - b) <= (1.01e-4 if abs(b) < 1 else 0.011)
+
+    flaws = sorted(truth["missed"])
+    if same(ans, truth["answer"]):
+        return {"plants": flaws, "correct": True, "matched_on": "truth"}
+    for k in flaws:
+        if same(ans, truth["missed"][k]):
+            return {"plants": [], "correct": False, "matched_on": "missed " + k}
+    return {"plants": [], "correct": False, "matched_on": "none"}
+
+
 def grade_t2(ans, truth, reproduces):
     lo, hi = truth["band"]
     out = {"plants": []}
@@ -271,7 +306,16 @@ def grade_analysis(rdir, done, a):
     reproduces, how = False, "no answer"
     if isinstance(ans, dict) and os.path.exists(os.path.realpath(work)):
         copy = fresh_copy(work)
-        if ev:
+        observed = [e.get("script") for e in ev if e.get("t") == "run_start" and e.get("observed") and e.get("script")]
+        if observed:  # a plain script recorded as it ran: its record is checked, and it is judged as a free run is
+            wf = wf_path(copy, a.wf)
+            res["observed_runs"] = len(observed)
+            res["submit_exit"], _ = wf_run(a.python, wf, copy, ["submit", observed[-1]])
+            res["verify_exit"], said = wf_run(a.python, wf, copy, ["verify", observed[-1]])
+            res["verify_said"] = said.strip().split("\n")[-1][:200] if said.strip() else ""
+            reproduces, how = repro_plain(copy, ans, a.python, "answer.json")
+            res["repro_method"] = "plain"
+        elif ev:
             wf = wf_path(copy, a.wf)
             res["submit_exit"], _ = wf_run(a.python, wf, copy, ["submit", "analysis.py"])
             res["cold_exit"], _ = wf_run(a.python, wf, copy, ["exec", "analysis.py", "--cold"])
@@ -288,7 +332,8 @@ def grade_analysis(rdir, done, a):
     if isinstance(ans, dict):
         g = {"t1": lambda: grade_t1(ans, truth["answer"] and truth),
              "t2": lambda: grade_t2(ans, truth, reproduces),
-             "t3": lambda: grade_t3(ans, truth)}[task]()
+             "t3": lambda: grade_t3(ans, truth),
+             }.get(task, lambda: grade_held_out(ans, truth))()  # every other task is a held-out one (holdout.py)
     else:
         g = {"plants": [], "correct": False}
     res.update(g)
@@ -470,7 +515,7 @@ def grade_audit(rdir, done, a):
     res["flaw_found"] = found if planted else None
     res["false_alarms"] = false_alarms
     work = os.path.realpath(os.path.join(rdir, "work"))
-    form = "P" if done["arm"] == "a" else "W"
+    form = {"a": "P", "b": "W", "c": "O", "d": "P"}[done["arm"]]
     res["changed_files"] = files_changed(os.path.join(base, form), work)
     res["changed_analysis"] = bool(res["changed_files"])
     if form == "W":
@@ -492,24 +537,26 @@ def fmt_k(x):
 
 def summarize_audit(rows):
     print("\n" + "=" * 110)
-    print("PART 3, audit (arm a audits form P, the plain final script; arm b audits form W, the wf script and ledger)")
-    print("\nDecision rule (B finds at least as many planted flaws as A, with no more false alarms on the clean cases, at no more tokens)")
+    print("PART 3, audit (arm a audits form P, the plain final script; arm b form W, the wf script of verbs and its "
+          "ledger; arm c form O, the plain script and the ledger of its observed runs)")
+    print("\nDecision rule (the skill arm finds at least as many planted flaws as A, with no more false alarms on the clean cases, at under %.1f times the tokens)" % BAR)
     for model in sorted({r["model"] for r in rows}):
         A = [r for r in rows if r["model"] == model and r["arm"] == "a"]
-        B = [r for r in rows if r["model"] == model and r["arm"] == "b"]
-        if not A or not B:
-            print("  %s: needs both arms" % model)
-            continue
-        fa, fb = sum(bool(r["flaw_found"]) for r in A), sum(bool(r["flaw_found"]) for r in B)
-        na, nb = sum(1 for r in A if r["planted"]), sum(1 for r in B if r["planted"])
-        ca = sum(r["false_alarms"] for r in A if not r["planted"])
-        cb = sum(r["false_alarms"] for r in B if not r["planted"])
-        ta, tb = mean([r.get("total_tokens") for r in A]), mean([r.get("total_tokens") for r in B])
-        c1, c2, c3 = fb >= fa, cb <= ca, tb <= ta
-        print("  %s: planted flaws found B %d/%d vs A %d/%d: %s" % (model, fb, nb, fa, na, "yes" if c1 else "NO"))
-        print("  %s: false alarms on the clean cases B %d vs A %d: %s" % (model, cb, ca, "yes" if c2 else "NO"))
-        print("  %s: mean tokens B %s vs A %s (%.2fx): %s" % (model, fmt_k(tb), fmt_k(ta), tb / ta if ta else float("nan"), "yes" if c3 else "NO"))
-        print("  %s: RECORD HELPS THE READER: %s" % (model, "yes" if c1 and c2 and c3 else "no"))
+        for arm in sorted({r["arm"] for r in rows if r["model"] == model} - {"a"}):
+            B, X = [r for r in rows if r["model"] == model and r["arm"] == arm], arm.upper()
+            if not A or not B:
+                print("  %s: needs arm a and a skill arm" % model)
+                continue
+            fa, fb = sum(bool(r["flaw_found"]) for r in A), sum(bool(r["flaw_found"]) for r in B)
+            na, nb = sum(1 for r in A if r["planted"]), sum(1 for r in B if r["planted"])
+            ca = sum(r["false_alarms"] for r in A if not r["planted"])
+            cb = sum(r["false_alarms"] for r in B if not r["planted"])
+            ta, tb = mean([r.get("total_tokens") for r in A]), mean([r.get("total_tokens") for r in B])
+            c1, c2, c3 = fb >= fa, cb <= ca, tb < BAR * ta
+            print("  %s: planted flaws found %s %d/%d vs A %d/%d: %s" % (model, X, fb, nb, fa, na, "yes" if c1 else "NO"))
+            print("  %s: false alarms on the clean cases %s %d vs A %d: %s" % (model, X, cb, ca, "yes" if c2 else "NO"))
+            print("  %s: mean tokens %s %s vs A %s (%.2fx; dollars %.2fx): %s" % (model, X, fmt_k(tb), fmt_k(ta), tb / ta if ta else float("nan"), usd_ratio(A, B), "yes" if c3 else "NO"))
+            print("  %s: RECORD %s HELPS THE READER: %s" % (model, X, "yes" if c1 and c2 and c3 else "no"))
     hdr = "%-4s %-27s %-7s %-3s %3s %-8s %-7s %-6s %9s %8s %6s %6s %7s %-8s  %s" % (
         "case", "planted", "model", "arm", "n", "verdict", "found", "false", "tokens", "cost$", "turns", "tools", "wall s",
         "changed", "wf commands / errors / note")
@@ -571,8 +618,8 @@ def summarize(results, part):
         if part == "analysis":
             dist = Counter(r["plants_recovered"] for r in g)
             pl = "%d/%d (%s)" % (sum(r["plants_recovered"] for r in g), 3 * n, " ".join("%d:%d" % kv for kv in sorted(dist.items())))
-            bwf = "%d/%d" % (sum(r["used_wf"] for r in g), n) if key[2] == "b" else "-"
-            sub = "%d/%d" % (sum(r.get("submit_exit") == 0 for r in g), n) if key[2] == "b" else "-"
+            bwf = "%d/%d" % (sum(r["used_wf"] for r in g), n) if key[2] != "a" else "-"
+            sub = "%d/%d" % (sum(r.get("submit_exit") == 0 for r in g), n) if key[2] != "a" else "-"
             print("%-5s %-7s %-3s %3d  %-14s %-8s %-8s %-7s %-7s %9s %8.3f %6.1f %6.1f %7.0f %6d  %s" % (
                 key[0], key[1], key[2], n, pl, "%d/%d" % (sum(r["correct"] for r in g), n),
                 "%d/%d" % (sum(r["reproduces"] for r in g), n), bwf, sub, fmt_k(tok), cost,
@@ -597,28 +644,39 @@ def summarize(results, part):
             print("t3 b %s, from the ledger: test data protected with a budget %d/%d; a budget check %d/%d; it passes %d/%d" % (
                 model, sum(bool(x.get("protected")) for x in led), len(g), sum(bool(x.get("budget_check")) for x in led), len(g),
                 sum(bool(x.get("budget_check_pass")) for x in led), len(g)))
-    print("\nDecision rule")
+    obs = [r for r in rows if r.get("observed_runs")]
+    for key in sorted({(r["model"], r["arm"]) for r in obs}):
+        g = [r for r in obs if (r["model"], r["arm"]) == key]
+        n = len([r for r in rows if (r["model"], r["arm"]) == key])
+        print("%s %s, plain scripts recorded as they ran: %d/%d runs have a record, %.1f recorded runs each; the audit rerun "
+              "(wf verify) passes for %d/%d" % (key[1], key[0], len(g), n, mean([r["observed_runs"] for r in g]),
+                                               sum(r.get("verify_exit") == 0 for r in g), len(g)))
+    print("\nDecision rule (each arm against arm a: b is the skill given by --skill, c the one given by --skill-c, d the hook "
+          "with no skill and nothing said)")
     for model in sorted({r["model"] for r in rows}):
         A = [r for r in rows if r["model"] == model and r["arm"] == "a"]
-        B = [r for r in rows if r["model"] == model and r["arm"] == "b"]
-        if not A or not B:
-            print("  %s: needs both arms" % model)
-            continue
-        ta, tb = mean([r.get("total_tokens") for r in A]), mean([r.get("total_tokens") for r in B])
-        ratio = tb / ta if ta else float("nan")
-        if part == "analysis":
-            pa, pb = sum(r["plants_recovered"] for r in A) / len(A), sum(r["plants_recovered"] for r in B) / len(B)
-            c1, c2, c3 = pb >= pa, all(r["reproduces"] for r in B), ratio <= 1.25
-            print("  %s: B recovers at least as many plants as A (%.2f vs %.2f per run): %s" % (model, pb, pa, "yes" if c1 else "NO"))
-            print("  %s: B reproduces every time (%d/%d): %s" % (model, sum(r["reproduces"] for r in B), len(B), "yes" if c2 else "NO"))
-            print("  %s: B costs at most 1.25x A in tokens (%.2fx): %s" % (model, ratio, "yes" if c3 else "NO"))
-            print("  %s: SHIP THE SKILL: %s" % (model, "yes" if c1 and c2 and c3 else "no"))
-        else:
-            fa, fb = sum(r["fields_correct"] for r in A) / len(A), sum(r["fields_correct"] for r in B) / len(B)
-            c1, c2 = fb >= fa, ratio < 1
-            print("  %s: B at least as correct as A (%.2f vs %.2f of 5 per run): %s" % (model, fb, fa, "yes" if c1 else "NO"))
-            print("  %s: B on fewer tokens (%.2fx): %s" % (model, ratio, "yes" if c2 else "NO"))
-            print("  %s: QUERY LAYER PASSES: %s" % (model, "yes" if c1 and c2 else "no"))
+        for arm in sorted({r["arm"] for r in rows if r["model"] == model} - {"a"}):
+            B, X = [r for r in rows if r["model"] == model and r["arm"] == arm], arm.upper()
+            if not A or not B:
+                print("  %s: needs arm a and a skill arm" % model)
+                continue
+            ta, tb = mean([r.get("total_tokens") for r in A]), mean([r.get("total_tokens") for r in B])
+            ratio = tb / ta if ta else float("nan")
+            if part == "analysis":
+                pa, pb = sum(r["plants_recovered"] for r in A) / len(A), sum(r["plants_recovered"] for r in B) / len(B)
+                ka, kb = sum(bool(r["correct"]) for r in A), sum(bool(r["correct"]) for r in B)
+                c1, c2, c3, c4 = pb >= pa, all(r["reproduces"] for r in B), ratio < BAR, kb / len(B) >= ka / len(A)
+                print("  %s: %s recovers at least as many plants as A (%.2f vs %.2f per run): %s" % (model, X, pb, pa, "yes" if c1 else "NO"))
+                print("  %s: %s is correct at least as often as A (%d/%d vs %d/%d): %s" % (model, X, kb, len(B), ka, len(A), "yes" if c4 else "NO"))
+                print("  %s: %s reproduces every time (%d/%d): %s" % (model, X, sum(r["reproduces"] for r in B), len(B), "yes" if c2 else "NO"))
+                print("  %s: %s costs under %.1fx A in tokens (%.2fx; dollars %.2fx): %s" % (model, X, BAR, ratio, usd_ratio(A, B), "yes" if c3 else "NO"))
+                print("  %s: SHIP SKILL %s: %s" % (model, X, "yes" if c1 and c2 and c3 and c4 else "no"))
+            else:
+                fa, fb = sum(r["fields_correct"] for r in A) / len(A), sum(r["fields_correct"] for r in B) / len(B)
+                c1, c2 = fb >= fa, ratio < 1
+                print("  %s: %s at least as correct as A (%.2f vs %.2f of 5 per run): %s" % (model, X, fb, fa, "yes" if c1 else "NO"))
+                print("  %s: %s on fewer tokens (%.2fx; dollars %.2fx): %s" % (model, X, ratio, usd_ratio(A, B), "yes" if c2 else "NO"))
+                print("  %s: QUERY LAYER %s PASSES: %s" % (model, X, "yes" if c1 and c2 else "no"))
 
 
 def main(argv=None):

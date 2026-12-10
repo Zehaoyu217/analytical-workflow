@@ -1,0 +1,94 @@
+{
+ "answer": {
+  "districts": [
+   {
+    "district": "Canalside",
+    "stations": 7,
+    "rentals": 3239,
+    "quiet_station_days": 209,
+    "low_use_stations": 1
+   },
+   {
+    "district": "Market",
+    "stations": 19,
+    "rentals": 6164,
+    "quiet_station_days": 768,
+    "low_use_stations": 7
+   },
+   {
+    "district": "Northgate",
+    "stations": 8,
+    "rentals": 2794,
+    "quiet_station_days": 395,
+    "low_use_stations": 4
+   },
+   {
+    "district": "Station Quarter",
+    "stations": 15,
+    "rentals": 4807,
+    "quiet_station_days": 675,
+    "low_use_stations": 9
+   },
+   {
+    "district": "University",
+    "stations": 7,
+    "rentals": 3011,
+    "quiet_station_days": 240,
+    "low_use_stations": 2
+   }
+  ],
+  "city": {
+   "stations": 56,
+   "rentals": 20015,
+   "quiet_station_days": 2287,
+   "low_use_stations": 23
+  }
+ },
+ "missed": {
+  "h6_flaw": {
+   "districts": [
+    {
+     "district": "Canalside",
+     "stations": 7,
+     "rentals": 3239,
+     "quiet_station_days": 180,
+     "low_use_stations": 1
+    },
+    {
+     "district": "Market",
+     "stations": 19,
+     "rentals": 6164,
+     "quiet_station_days": 512,
+     "low_use_stations": 3
+    },
+    {
+     "district": "Northgate",
+     "stations": 8,
+     "rentals": 2794,
+     "quiet_station_days": 300,
+     "low_use_stations": 3
+    },
+    {
+     "district": "Station Quarter",
+     "stations": 15,
+     "rentals": 4807,
+     "quiet_station_days": 499,
+     "low_use_stations": 5
+    },
+    {
+     "district": "University",
+     "stations": 7,
+     "rentals": 3011,
+     "quiet_station_days": 151,
+     "low_use_stations": 1
+    }
+   ],
+   "city": {
+    "stations": 56,
+    "rentals": 20015,
+    "quiet_station_days": 1642,
+    "low_use_stations": 13
+   }
+  }
+ }
+}

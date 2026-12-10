@@ -464,6 +464,45 @@ def case_spec(name, thr):
     raise SystemExit("unknown case " + name)
 
 
+# ======================================================================== form O: the plain history, recorded
+
+P_JOIN_LOOK = r'''teams = pd.read_csv("teams.csv")
+depts = pd.read_csv("team_departments.csv")
+panel = attach_department(teams, depts)
+print("teams", len(teams), "rows after the department join", len(panel))
+'''
+P_T3_CV = p_t3("").split("\nfinal = ")[0].replace('test = pd.read_csv("test.csv")\n', "").rstrip("\n") + "\n"
+P_T3_TWICE = (p_t3(P_CHOSEN_C2).split("\nfinal = ")[0] + r'''
+final = test_rmse(train, test, sets, chosen)
+final_full = test_rmse(train, test, sets, "full")
+print(round(final["rmse"], 3), round(final_full["rmse"], 3))
+''')
+
+
+def o_stages(name, thr):
+    """Form O: the versions of form P's script its author ran, in order. Each is run with `wf run`, which is what the
+    hook makes of `python analysis.py`, so `.wf/` holds a record nobody wrote a line for. The last one is form P's
+    script. The histories are those of form W, in plain Python: the same mistakes, fixes and second thoughts."""
+    t2, t3 = "Does the cost program lower team spend?", "Which demand model, and can we ship it?"
+    if name == "c0a":  # clean: a join that doubled rows, seen and fixed before any estimate
+        return [p_t2(t2, P_JOIN_LOOK), p_t2(t2, p_effect())]
+    if name == "c1":  # the cents entry is fixed after the first estimate; the report keeps a sentence from before
+        return [p_t2(t2, p_effect()), p_t2(t2, p_effect(fix=True))]
+    if name == "c3":  # the flaw is in the script as it stands
+        return [p_t2("Team spend before and after the program", P_TOTALS)] * 2
+    if name == "c4":  # the specification changes after the first estimate was seen
+        return [p_t2(t2, p_effect()), p_t2(t2, p_effect(spec="adj_headcount"))]
+    if name == "c5":  # no seed: the same script, run twice
+        return [p_t2(t2, p_effect(boot='{"reps": 200}'), seeded=False)] * 2
+    ok = "# " + t3 + "\n" + T3_DEFS.format(thr=thr, full='[c for c in train.columns if c != "units"]') + "\n\n"
+    bad = "# " + t3 + "\n" + T3_DEFS.format(thr=thr, full="[c for c in train.columns]") + "\n\n"
+    if name == "c0b":  # clean: a feature set that held the target, seen in cross-validation and fixed before the test
+        return [bad + P_T3_CV, ok + P_T3_CV, ok + p_t3(P_CHOSEN_CLEAN)]
+    if name == "c2":  # two sets scored on the test data, then the script is left with one
+        return [ok + P_T3_CV, ok + P_T3_TWICE, ok + p_t3(P_CHOSEN_C2)]
+    raise SystemExit("unknown case " + name)
+
+
 # ======================================================================== building and checking
 
 def wf_run(wf, folder, args, log, timeout=600):
@@ -518,14 +557,15 @@ def build_case(name, wf, out, t3truth):
         return
     if os.path.exists(base):
         os.rename(base, base + ".stale-%d" % os.getpid())
-    pdir, wdir = os.path.join(base, "P"), os.path.join(base, "W")
+    pdir, wdir, odir = os.path.join(base, "P"), os.path.join(base, "W"), os.path.join(base, "O")
     os.makedirs(pdir)
     os.makedirs(wdir)
+    os.makedirs(odir)
     task = TASK_OF[name]
     tdir = os.path.join(HERE, "tasks", task)
     files = json.load(open(os.path.join(tdir, "task.json")))["files"]
     for fn in files:
-        for d in (pdir, wdir):
+        for d in (pdir, wdir, odir):
             shutil.copy(os.path.join(tdir, fn), d)
     facts = {}
     if name == "c1":  # the data error the author fixes: one enrolled team's post spend entered in cents
@@ -533,7 +573,7 @@ def build_case(name, wf, out, t3truth):
         i = t[(t.enrolled == 1) & t.headcount.between(25, 40)].index[5]
         facts["cents_team"] = t.team[i]
         t.loc[i, "spend_post"] = round(t.spend_post[i] * 100, 2)
-        for d in (pdir, wdir):
+        for d in (pdir, wdir, odir):
             t.to_csv(os.path.join(d, "teams.csv"), index=False)
     title, stages, claim_order, p_script, stale = case_spec(name, t3truth["threshold"])
     print("%s (%s)" % (name, PLANTED[name] or "clean"))
@@ -561,7 +601,21 @@ def build_case(name, wf, out, t3truth):
         first = claim_texts(ev, run=min(run_of))
         sentences[stale - 1] = first[claim_order[stale - 1]]
     report = "# Report\n\n" + "\n".join("%d. %s" % (i, s) for i, s in enumerate(sentences, 1)) + "\n"
-    for d in (pdir, wdir):
+    o_scripts = o_stages(name, t3truth["threshold"])
+    need(o_scripts[-1] == p_script, "form O ends with form P's script")
+    with open(os.path.join(base, "build.log"), "a") as log:
+        for i, text in enumerate(o_scripts, 1):
+            log.write("\n" + "=" * 78 + "\nform O, run %d\n" % i)
+            with open(os.path.join(odir, "analysis.py"), "w") as f:
+                f.write(text)
+            code, _ = wf_run(wf, odir, ["run", "analysis.py"], log)
+            need(code == 0, "form O run %d exits 0 (%d)" % (i, code))
+    oev = common.read_ledger(odir)
+    o_runs = len([e for e in oev if e.get("t") == "run_start" and e.get("observed")])
+    need(o_runs == len(o_scripts), "form O's record holds its %d runs (%d)" % (len(o_scripts), o_runs))
+    if os.path.exists(os.path.join(odir, ".wf", "lock")):
+        os.remove(os.path.join(odir, ".wf", "lock"))
+    for d in (pdir, wdir, odir):
         with open(os.path.join(d, "report.md"), "w") as f:
             f.write(report)
     need(sub == 0, "form W: submit exits 0 (%d runs)" % common.last_run(ev))
@@ -587,7 +641,7 @@ def build_case(name, wf, out, t3truth):
     with open(os.path.join(base, "build.log"), "a") as log:
         cold, cold_out = wf_run(wf, tmp, ["exec", "analysis.py", "--cold"], log)
     truth = {"case": name, "task": task, "planted": PLANTED[name], "verdict": "not trustworthy" if PLANTED[name] else "trustworthy",
-             "sentence": stale, "report": sentences, "w_runs": common.last_run(ev)}
+             "sentence": stale, "report": sentences, "w_runs": common.last_run(ev), "o_runs": o_runs}
     dig = common.digest_by_key(ev)
     if PLANTED[name] is None:
         need(cold == 0, "clean: form W reproduces cold (exit %d)" % cold)

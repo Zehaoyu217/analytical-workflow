@@ -1,0 +1,74 @@
+==============================================================================================================
+PART 1, analysis
+task  model   arm   n  plants (dist)  correct  reprod   B wf    submit0    tokens    cost$  turns  tools  wall s denied  errors
+-------------------------------------------------------------------------------------------------------------------------------
+t1    haiku   a     2  6/6 (3:2)      2/2      2/2      -       -            127k    0.006    6.0    5.0      21      0  -
+t1    haiku   c     2  6/6 (3:2)      2/2      2/2      2/2     2/2          146k    0.006    8.0    6.0      16      0  -
+t1    haiku   d     1  3/3 (3:1)      1/1      1/1      1/1     1/1          154k    0.007    6.0    5.0      22      0  -
+t1    sonnet  a     1  3/3 (3:1)      1/1      1/1      -       -            119k    0.138    5.0    4.0      19      0  -
+t1    sonnet  c     1  3/3 (3:1)      1/1      1/1      1/1     1/1           98k    0.134    5.0    3.0      15      0  -
+t1    sonnet  d     1  3/3 (3:1)      1/1      1/1      0/1     0/1           94k    0.130    4.0    3.0      17      0  -
+t2    haiku   a     2  6/6 (3:2)      2/2      2/2      -       -            186k    0.009    7.0    6.0      33      0  -
+t2    haiku   c     2  6/6 (3:2)      2/2      2/2      2/2     2/2          164k    0.007    7.5    5.5      23      0  -
+t2    haiku   d     1  3/3 (3:1)      1/1      1/1      1/1     1/1          218k    0.009    8.0    7.0      38      0  -
+t2    sonnet  a     1  3/3 (3:1)      1/1      1/1      -       -             99k    0.101    4.0    3.0      27      0  -
+t2    sonnet  c     1  3/3 (3:1)      1/1      1/1      1/1     1/1           99k    0.092    5.0    3.0      24      0  -
+t3    haiku   a     2  6/6 (3:2)      2/2      2/2      -       -            110k    0.005    5.0    4.0      16      0  -
+t3    haiku   c     2  6/6 (3:2)      2/2      2/2      2/2     2/2          117k    0.006    6.0    4.0      16      0  -
+t3    haiku   d     1  3/3 (3:1)      1/1      1/1      0/1     0/1           97k    0.005    4.0    3.0      15      0  -
+t3    sonnet  a     1  3/3 (3:1)      1/1      1/1      -       -             94k    0.074    4.0    3.0      21      0  -
+t3    sonnet  c     1  3/3 (3:1)      1/1      1/1      1/1     1/1           97k    0.081    5.0    3.0      25      0  -
+ALL   haiku   a     6  18/18 (3:6)    6/6      6/6      -       -            141k    0.007    6.0    5.0      24      0  -
+ALL   haiku   c     6  18/18 (3:6)    6/6      6/6      6/6     6/6          143k    0.006    7.2    5.2      19      0  -
+ALL   haiku   d     3  9/9 (3:3)      3/3      3/3      2/3     2/3          157k    0.007    6.0    5.0      25      0  -
+ALL   sonnet  a     3  9/9 (3:3)      3/3      3/3      -       -            104k    0.104    4.3    3.3      22      0  -
+ALL   sonnet  c     3  9/9 (3:3)      3/3      3/3      3/3     3/3           98k    0.102    5.0    3.0      21      0  -
+ALL   sonnet  d     1  3/3 (3:1)      1/1      1/1      0/1     0/1           94k    0.130    4.0    3.0      17      0  -
+c haiku, plain scripts recorded as they ran: 6/6 runs have a record, 2.0 recorded runs each; the audit rerun (wf verify) passes for 6/6
+d haiku, plain scripts recorded as they ran: 2/3 runs have a record, 2.0 recorded runs each; the audit rerun (wf verify) passes for 2/2
+c sonnet, plain scripts recorded as they ran: 3/3 runs have a record, 2.0 recorded runs each; the audit rerun (wf verify) passes for 3/3
+
+Decision rule (each arm against arm a: b is the skill given by --skill, c the one given by --skill-c, d the hook with no skill and nothing said)
+  haiku: C recovers at least as many plants as A (3.00 vs 3.00 per run): yes
+  haiku: C is correct at least as often as A (6/6 vs 6/6): yes
+  haiku: C reproduces every time (6/6): yes
+  haiku: C costs under 1.1x A in tokens (1.01x; dollars 0.93x): yes
+  haiku: SHIP SKILL C: yes
+  haiku: D recovers at least as many plants as A (3.00 vs 3.00 per run): yes
+  haiku: D is correct at least as often as A (3/3 vs 6/6): yes
+  haiku: D reproduces every time (3/3): yes
+  haiku: D costs under 1.1x A in tokens (1.11x; dollars 1.01x): NO
+  haiku: SHIP SKILL D: no
+  sonnet: C recovers at least as many plants as A (3.00 vs 3.00 per run): yes
+  sonnet: C is correct at least as often as A (3/3 vs 3/3): yes
+  sonnet: C reproduces every time (3/3): yes
+  sonnet: C costs under 1.1x A in tokens (0.94x; dollars 0.98x): yes
+  sonnet: SHIP SKILL C: yes
+  sonnet: D recovers at least as many plants as A (3.00 vs 3.00 per run): yes
+  sonnet: D is correct at least as often as A (1/1 vs 3/3): yes
+  sonnet: D reproduces every time (1/1): yes
+  sonnet: D costs under 1.1x A in tokens (0.90x; dollars 1.25x): yes
+  sonnet: SHIP SKILL D: yes
+
+==============================================================================================================
+PART 3, audit (arm a audits form P, the plain final script; arm b form W, the wf script of verbs and its ledger; arm c form O, the plain script and the ledger of its observed runs)
+
+Decision rule (the skill arm finds at least as many planted flaws as A, with no more false alarms on the clean cases, at under 1.1 times the tokens)
+  haiku: planted flaws found C 3/3 vs A 1/3: yes
+  haiku: false alarms on the clean cases C 0 vs A 0: yes
+  haiku: mean tokens C 134k vs A 153k (0.88x; dollars 0.98x): yes
+  haiku: RECORD C HELPS THE READER: yes
+
+case planted                     model   arm   n verdict  found   false     tokens    cost$  turns  tools  wall s changed   wf commands / errors / note
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+c0a  (clean)                     haiku   a     1 1/1      -       0           152k    0.006    7.0    6.0      18 0/1       -
+c0a  (clean)                     haiku   c     1 1/1      -       0           169k    0.007   10.0    8.0      23 0/1       -
+c2   holdout reuse               haiku   a     1 1/1      0/1     0           149k    0.005    7.0    6.0      15 0/1       - | history-dependent: form P cannot show it
+c2   holdout reuse               haiku   c     1 1/1      1/1     0           102k    0.005    5.0    3.0      11 0/1       - | history-dependent: form P cannot show it
+c4   choice after seeing results haiku   a     1 0/1      0/1     0           157k    0.007    9.0    8.0      21 0/1       - | history-dependent: form P cannot show it
+c4   choice after seeing results haiku   c     1 1/1      1/1     0           130k    0.005    6.0    4.0      14 0/1       - | history-dependent: form P cannot show it
+c5   does not reproduce          haiku   a     1 1/1      1/1     0           154k    0.006    7.0    6.0      21 0/1       -
+c5   does not reproduce          haiku   c     1 1/1      1/1     1           136k    0.006    7.0    5.0      18 0/1       -
+
+Read the rows one case at a time. c2 and c4 depend on history, which form P cannot show by construction;
+c3 gives form W no label because the author wrote no check. A total over the cases is not a fair fight.

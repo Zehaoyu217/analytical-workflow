@@ -18,6 +18,7 @@ SHIM_TAIL = r'''
 # ---- notebook shim: the verbs as plain calls, each result compared with the recorded run ----
 # register_digester and register_serializer come with the shared code above, so results are hashed and described
 # the way the recorded run did it.
+globals().setdefault("__file__", os.path.join(os.getcwd(), "analysis.py"))  # wf gives a script its path: here, this folder
 _WF = {"expected": {}, "frozen": {}, "overrides": {}, "n": {}, "log": [], "claims": [], "checks": [], "used": {},
        "taken": set()}
 
@@ -58,6 +59,8 @@ class Handle:
 
 
 def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None, **params):
+    own = own_words(fn, len(args), {k: v for k, v in (("name", None if name in (None, "") else str(name)), ("seed", seed))
+                                    if v is not None})
     name = name or getattr(fn, "__name__", "step")
     i = _WF["n"].get(name, 0)
     _WF["n"][name] = i + 1
@@ -65,8 +68,11 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
     e = exp[i] if i < len(exp) else None
     vals = [a.value if isinstance(a, Handle) else copy.deepcopy(a) for a in args]
     kv = {k: (v.value if isinstance(v, Handle) else copy.deepcopy(v)) for k, v in params.items()}
+    kv.update(own)  # a word the function itself takes reaches it too, as in the kernel
     if seed is None:  # the seed the recorded run used; only a step it did not record falls back to name and position
         seed = e["seed"] if e and e.get("seed") is not None else seed_for(name, e["occ"] if e else i)
+    if wants_seed(fn, len(args), kv):  # a required seed parameter gets the step's seed, as in the kernel
+        kv["seed"] = seed
     seed_all(seed)
     h = Handle(name, fn(*vals, **kv))
     status = "not in the recorded run" if e is None else verdict(h.out, h.digest, e["out"], e["digest"])
@@ -106,7 +112,7 @@ def check(name, on, pred, *, blocking=False, kind="contract", note=""):
         r = pred(*[h.d for h in hs])
         ok, detail = (bool(r[0]), str(r[1])) if isinstance(r, tuple) else (bool(r), "")
     except Exception as ex:
-        ok, detail = False, "predicate raised %s: %s" % (type(ex).__name__, ex)
+        ok, detail = False, pred_error(ex, [h.d for h in hs])
     _WF["checks"].append((name, ok, detail, blocking))
     return ok
 
@@ -139,7 +145,8 @@ check_budget = check_lineage = check_confirmatory = check_reviewed = _recorded
 
 
 def claim(name, template, primary=None, kind="finding", **results):
-    text, _ = render_claim(template, {a: h.d for a, h in results.items()})
+    plain = plain_values(results)  # text and numbers are typed into the sentence, as in the kernel
+    text, _ = render_claim(type_in(template, plain), {a: h.d for a, h in results.items() if a not in plain})
     _WF["claims"].append((_uniq("claim", name), text))
     return text
 

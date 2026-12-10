@@ -1,0 +1,78 @@
+{
+ "answer": {
+  "lines": [
+   {
+    "line": "A",
+    "machines": 10,
+    "downtime_hours": 368.32,
+    "availability": 0.9488
+   },
+   {
+    "line": "B",
+    "machines": 8,
+    "downtime_hours": 262.45,
+    "availability": 0.9544
+   },
+   {
+    "line": "C",
+    "machines": 11,
+    "downtime_hours": 288.05,
+    "availability": 0.9636
+   },
+   {
+    "line": "D",
+    "machines": 7,
+    "downtime_hours": 243.95,
+    "availability": 0.9516
+   }
+  ],
+  "plant": {
+   "machines": 36,
+   "downtime_hours": 1162.77,
+   "availability": 0.9551
+  },
+  "worst_machine": {
+   "machine_id": "M28",
+   "downtime_hours": 53.45
+  }
+ },
+ "missed": {
+  "h4_flaw": {
+   "lines": [
+    {
+     "line": "A",
+     "machines": 10,
+     "downtime_hours": 401.45,
+     "availability": 0.9442
+    },
+    {
+     "line": "B",
+     "machines": 8,
+     "downtime_hours": 287.38,
+     "availability": 0.9501
+    },
+    {
+     "line": "C",
+     "machines": 11,
+     "downtime_hours": 327.9,
+     "availability": 0.9586
+    },
+    {
+     "line": "D",
+     "machines": 7,
+     "downtime_hours": 270.37,
+     "availability": 0.9464
+    }
+   ],
+   "plant": {
+    "machines": 36,
+    "downtime_hours": 1287.1,
+    "availability": 0.9503
+   },
+   "worst_machine": {
+    "machine_id": "M28",
+    "downtime_hours": 59.17
+   }
+  }
+ }
+}

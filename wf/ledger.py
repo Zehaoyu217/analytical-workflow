@@ -85,13 +85,14 @@ _EV_REQ = {"run_end": ("status",), "cell": ("i", "sha", "status"), "step": ("key
 # derive's integrity, and refused by submit and --strict. "strs" is a list of text, "left" run_end.left's
 # {key: key or null}, "num" an int or float, "int" an int that is not a bool.
 _EV_TYPES = {
-    "run_start": {"script": str, "script_sha": str, "n_cells": "int", "overrides": dict, "cold": bool, "env": dict},
+    "run_start": {"script": str, "script_sha": str, "n_cells": "int", "overrides": dict, "cold": bool, "env": dict,
+                  "observed": bool},
     "run_end": {"blocked": "strs", "left": "left", "packages": dict},
     "cell": {"i": "int", "sha": str, "title": str, "kind": str, "status": str, "error": str, "stdout": str,
              "dur_ms": "num", "binds": dict, "lkey": str, "cached": bool, "warnings": "strs"},
     "step": {"occ": "int", "fn": str, "src": str, "fp": dict, "params": dict, "seed": "int", "dur_ms": "num",
              "stdout": str, "group": str, "protected": dict, "status": str, "out": str, "digest": dict, "error": str,
-             "var": str, "ser": str, "warnings": "strs", "cached": bool},
+             "var": str, "ser": str, "warnings": "strs", "cached": bool, "obs": dict},
     "verify": {"occ": "int", "ok": bool, "exact": bool, "verdict": str, "out": str, "expected": str, "dur_ms": "num"},
     "decide": {"why": str, "evidence": "strs", "revises": str, "overridden": bool, "digest": dict, "out": str,
                "cached": bool},
@@ -454,13 +455,13 @@ class LockBusy(WfError):
     pass
 
 
-def _lock_take(root, what):
-    """Take the exclusive writer lock on .wf/lock, waiting up to WF_LOCK_TIMEOUT seconds (default 30).
-    Returns a token for _lock_drop. Raises LockBusy, naming the holder, when the wait runs out."""
+def _lock_take(root, what, wait=None):
+    """Take the exclusive writer lock on .wf/lock, waiting up to WF_LOCK_TIMEOUT seconds (default 30), or `wait`
+    seconds when given. Returns a token for _lock_drop. Raises LockBusy, naming the holder, when the wait runs out."""
     _mkdirs(root)
     path = os.path.join(root, "lock")
     try:
-        wait = float(os.environ.get("WF_LOCK_TIMEOUT", "30"))
+        wait = float(os.environ.get("WF_LOCK_TIMEOUT", "30")) if wait is None else float(wait)
     except ValueError:
         wait = 30.0
     me = "pid %d: wf %s (since %s)" % (os.getpid(), what, time.strftime("%H:%M:%S"))

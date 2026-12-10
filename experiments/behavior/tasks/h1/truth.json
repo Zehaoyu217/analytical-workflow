@@ -1,0 +1,70 @@
+{
+ "answer": {
+  "weekly": [
+   {
+    "week_start": "2026-03-02",
+    "active": 446,
+    "pro": 180,
+    "free": 253,
+    "unknown": 13
+   },
+   {
+    "week_start": "2026-03-09",
+    "active": 446,
+    "pro": 172,
+    "free": 259,
+    "unknown": 15
+   },
+   {
+    "week_start": "2026-03-16",
+    "active": 453,
+    "pro": 172,
+    "free": 266,
+    "unknown": 15
+   },
+   {
+    "week_start": "2026-03-23",
+    "active": 467,
+    "pro": 186,
+    "free": 265,
+    "unknown": 16
+   }
+  ],
+  "retention_w1_w2": 0.6345
+ },
+ "missed": {
+  "lower_case_ids": {
+   "weekly": [
+    {
+     "week_start": "2026-03-02",
+     "active": 477,
+     "pro": 179,
+     "free": 253,
+     "unknown": 45
+    },
+    {
+     "week_start": "2026-03-09",
+     "active": 481,
+     "pro": 171,
+     "free": 256,
+     "unknown": 54
+    },
+    {
+     "week_start": "2026-03-16",
+     "active": 491,
+     "pro": 171,
+     "free": 265,
+     "unknown": 55
+    },
+    {
+     "week_start": "2026-03-23",
+     "active": 504,
+     "pro": 185,
+     "free": 264,
+     "unknown": 55
+    }
+   ],
+   "retention_w1_w2": 0.5891
+  }
+ }
+}

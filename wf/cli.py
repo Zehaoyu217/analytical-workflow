@@ -1,7 +1,7 @@
 """Command line: `python -m wf <command> script.py ...`, or `python wf.py ...` for the single-file build."""
 import argparse, os, sys, tempfile, time, traceback
 
-from . import export, kernel, monitor, query  # noqa: F401  importing a module registers its commands
+from . import brief, export, kernel, monitor, query  # noqa: F401  importing a module registers its commands
 from .base import COMMANDS, VERSION, WfError, tty
 
 
@@ -29,7 +29,17 @@ def main(argv=None):
         p = sub.add_parser(name, help=c["help"])
         for names, kw in c["args"]:
             p.add_argument(*names, **kw)
-    a = ap.parse_args(argv)
+    argv, rest = sys.argv[1:] if argv is None else list(argv), []
+    if argv[:1] == ["exec"] and "--" in argv:  # every word after `--` is the script's, wherever wf's own options stand
+        i = argv.index("--")
+        argv, rest = argv[:i], argv[i + 1:]
+    own = argv[:2] == ["run", "--own"]
+    if len(argv) >= 2 + own and argv[0] == "run" and not argv[1 + own].startswith("-"):
+        a = argparse.Namespace(cmd="run", script=argv[1 + own], args=argv[2 + own:], own=own)  # every word after the script is the script's
+    else:
+        a = ap.parse_args(argv)
+        if rest:
+            a.args = list(a.args or []) + rest
     try:
         return COMMANDS[a.cmd]["fn"](a) or 0
     except WfError as ex:

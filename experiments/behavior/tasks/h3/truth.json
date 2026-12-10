@@ -1,0 +1,68 @@
+{
+ "answer": {
+  "queues": [
+   {
+    "queue": "Billing",
+    "ratings": 1990,
+    "avg_rating": 3.58,
+    "csat": 0.5457
+   },
+   {
+    "queue": "Onboarding",
+    "ratings": 1182,
+    "avg_rating": 4.18,
+    "csat": 0.7893
+   },
+   {
+    "queue": "Technical",
+    "ratings": 2027,
+    "avg_rating": 3.85,
+    "csat": 0.6512
+   }
+  ],
+  "overall": {
+   "ratings": 5199,
+   "avg_rating": 3.82,
+   "csat": 0.6422
+  },
+  "csat_by_channel": {
+   "chat": 0.6806,
+   "email": 0.5549,
+   "phone": 0.6648
+  }
+ },
+ "missed": {
+  "h3_flaw": {
+   "queues": [
+    {
+     "queue": "Billing",
+     "ratings": 2101,
+     "avg_rating": 3.39,
+     "csat": 0.5169
+    },
+    {
+     "queue": "Onboarding",
+     "ratings": 1260,
+     "avg_rating": 3.92,
+     "csat": 0.7405
+    },
+    {
+     "queue": "Technical",
+     "ratings": 2131,
+     "avg_rating": 3.66,
+     "csat": 0.6194
+    }
+   ],
+   "overall": {
+    "ratings": 5492,
+    "avg_rating": 3.62,
+    "csat": 0.608
+   },
+   "csat_by_channel": {
+    "chat": 0.6524,
+    "email": 0.506,
+    "phone": 0.6424
+   }
+  }
+ }
+}

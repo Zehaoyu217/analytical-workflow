@@ -15,7 +15,7 @@ import ast, bisect, copy, io, json, os, re, tokenize
 from collections import Counter
 
 from .base import arg, command, tty
-from .core import render_claim, view_of
+from .core import render_claim, typed_numbers, view_of
 from .derive import _summ
 from .island import load_state
 
@@ -488,7 +488,21 @@ def _q_effect(a, b, limit=4):
             (fl if isinstance(x, float) or isinstance(y, float) else other).append(
                 "%s %s -> %s" % (_qn(k), _g(x) if not isinstance(x, str) else _qs(x, 60), _g(y) if not isinstance(y, str) else _qs(y, 60)))
         return (fl + other)[:limit] or ["identical"]
-    return ["output changed"] if a.get("out") != b.get("out") else ["identical"]
+    if a.get("out") == b.get("out"):
+        return ["identical"]
+    x, y = (_summ(da) if da else ""), (_summ(db) if db else "")  # a number or a short list is said, not only flagged
+    if da.get("type") in ("scalar", "list") and db.get("type") in ("scalar", "list") and x != y and len(x) + len(y) <= 120:
+        return ["%s -> %s" % (_qs(x, 60), _qs(y, 60))]
+    if da.get("type") == "file" and db.get("type") == "file":  # a written file: its first line that differs, if kept
+        ha, hb = da.get("head") or [], db.get("head") or []
+        for i in range(max(len(ha), len(hb))):
+            u, w = ha[i] if i < len(ha) else "", hb[i] if i < len(hb) else ""
+            if u != w:
+                return ["line %d: %s -> %s" % (i + 1, _qs(u, 70), _qs(w, 70))]
+        bits = ["%s %s -> %s" % (k, format(da[k], ","), format(db[k], ",")) for k in ("lines", "bytes")
+                if isinstance(da.get(k), int) and isinstance(db.get(k), int) and da[k] != db[k]]
+        return bits[:limit] or ["the same size, other content" + (" after line %d" % len(ha) if ha else "")]
+    return ["output changed"]
 
 
 def _q_path(ix, key):
@@ -511,6 +525,15 @@ def _call(ix, n):
     nodes = ix.nodes
     if n["kind"] == "ref":
         return "%s = ref(%s, %s)" % (_qn(n["name"]), _qd(json.dumps(n.get("location"))), _q_val(n.get("fingerprint"), 40))
+    o = n.get("obs")
+    if isinstance(o, dict):  # an observed result (contracts section 20): the statement that made it, where it stands
+        src = " ".join(str(n.get("src") or "").split())
+        at = " (line %d)" % o["line"] if isinstance(o.get("line"), int) else ""
+        if o.get("how") == "wrote":
+            return "%s, written by%s: %s" % (_qn(n["name"]), at, _qd(src[:160]) or "the script")
+        if o.get("how") == "seen" or not src:
+            return "%s, as the script found it%s" % (_qn(n["name"]), at)
+        return "%s%s" % (_qd(src[:200]), at)
     args = ["%s=%s" % (_qn(i["arg"]), _qn(nodes[i["key"]]["name"])) for i in n.get("inputs") or [] if i["key"] in nodes]
     args += ["%s=%s" % (_qn(k), _q_val(v, 30)) for k, v in (n.get("params") or {}).items()]
     return "%s = %s(%s)" % (_qn(n["name"]), _qn(n.get("fn") or "fn"), ", ".join(args))
@@ -518,12 +541,14 @@ def _call(ix, n):
 
 def _q_revision_pairs(ix, old, new):
     """Results computed with the old value of a decision, each beside its version computed with the new one."""
-    nodes, pairs = ix.nodes, []
+    nodes, pairs, last = ix.nodes, [], {}
     for k in sorted(ix.desc(old["key"]), key=lambda k: nodes[k]["first_seq"]):
         x = nodes[k]
-        if x["kind"] != "step" or new["key"] in ix.anc(k):
-            continue
-        y = next((y for y in ix.versions(x["name"]) if new["key"] in ix.anc(y["key"])), None)
+        if x["kind"] == "step" and new["key"] not in ix.anc(k):
+            last[(x["name"], x.get("occ", 0))] = x  # the version just before the revision: an earlier one of the
+    for x in sorted(last.values(), key=lambda x: x["first_seq"]):  # same name changed for another reason (S90)
+        ys = [y for y in ix.versions(x["name"]) if new["key"] in ix.anc(y["key"])]
+        y = next((y for y in ys if y.get("occ", 0) == x.get("occ", 0)), ys[0] if ys else None)
         if y:
             pairs.append((x, y))
     return pairs
@@ -629,6 +654,8 @@ def _q_path_names(ix, path):
 
 
 def _q_order(n):
+    if isinstance(n.get("obs"), dict):  # a plain script protects nothing by a verb: the order rule has nothing to say
+        return []
     return ["order: %s, because %s" % (n["tag"], _qd(n["tag_why"]))] if n.get("tag") else []
 
 
@@ -757,6 +784,12 @@ def _q_why_claim(ix, o):
 
     rows = ["  %s  <- %s" % (", ".join(vals), source(k)) for k, vals in cites.items()]
     L += ["numbers"] + _q_take(rows, 5, lambda rest: "  and %d more cited results" % len(rest))
+    try:  # what the author typed into the text: labelled for the reader, whatever the run printed (S73)
+        typed = typed_numbers(o.get("template") or "")
+    except ValueError:
+        typed = []
+    if typed:
+        L.append("  %s  <- typed in the template, not filled from a result" % _qs(", ".join(typed), 120))
     lin = ix.claim_lineage(o)
     # every cited result, the primary first (Y2); the decisions and checks behind them all come from lin
     data = [nodes[k] for k in dict.fromkeys([o.get("primary")] + list(cites) + list(o.get("evidence") or []))
@@ -1349,8 +1382,7 @@ def q_show(st, ref, code=False):
     used = [_qn(x["name"]) for x in ix.consumers(n["key"])]
     if used:
         L.append("feeds: " + _q_names(used, 10))
-    if n.get("tag"):
-        L.append("order: %s, because %s" % (n["tag"], _qd(n["tag_why"])))
+    L += _q_order(n)
     if code:
         L += ["code:"] + ["  " + _qs(l.expandtabs(4), 0) for l in str(n.get("src") or "").splitlines()]
     return L

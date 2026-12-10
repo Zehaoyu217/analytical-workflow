@@ -1,0 +1,7 @@
+{
+ "name": "h4",
+ "files": [
+  "machines.csv",
+  "stoppages.csv"
+ ]
+}
