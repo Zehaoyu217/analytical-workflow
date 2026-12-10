@@ -165,7 +165,8 @@ def build_notebook(st, target, overrides=None):
 
 @command("export", "write a standalone notebook for a claim, a result, or the whole script (--target '*')", arg("script"),
          arg("--target", required=True, help="a claim name, a result's name, key or variable, or '*' for the whole script"),
-         arg("-o", "--out", required=True), arg("--set", action="append", metavar="NAME=JSON"))
+         arg("-o", "--out", required=True, help="the notebook file to write"),
+         arg("--set", action="append", metavar="NAME=JSON", help="override a decision in the notebook, as exec --set does"))
 def cmd_export(a):
     path = os.path.abspath(a.script)
     if not os.path.exists(path):

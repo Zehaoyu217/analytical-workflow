@@ -14,16 +14,16 @@ All take the script first: `python wf.py <command> analysis.py ...`.
 
 | Command | Answers | Shape |
 |---|---|---|
-| `lessons analysis.py [--json] [--type TYPE]` | What did this analysis teach? | One block per lesson: fix, revision, selection, replication, budget, open flag or failure, and authored lessons and caveats, each with cause and effect. `--json`: one object per line with `type`, `title`, `lines` and `ids`. `--type open` shows only open flags and failures |
+| `lessons analysis.py [--json] [--type TYPE]` | What did this analysis teach? | One block per lesson: fix, revision, selection, replication, budget, open flag or failure, dropped, and authored lessons and caveats, each with cause and effect. `dropped`: a check whose last outcome was a failure and that is no longer in the script (`dropped     <check> failed in run N (<detail>) and is no longer in the script`). `--json`: one object per line with `type`, `title`, `lines` and `ids`. `--type open` shows only open flags and failures; `--type dropped` only dropped checks |
 | `lessons analysis.py --export FILE` | Keep the lessons beyond this ledger | Appends the lesson lines to a shared file; nothing syncs automatically |
-| `why analysis.py X` | Why does this claim or result say what it says? | Its numbers and the result each came from; the call; the data path; every decision behind it with reason, revisions and reviews; the checks on the path, failures first; why it is confirmatory or exploratory |
+| `why analysis.py X` | Why does this claim or result say what it says? | Its numbers and the result (or the decision that chose it) each came from; the call and the data path of each cited result; every decision behind them with reason, revisions and reviews; the checks on the path that are still in the script, failures first; why it is confirmatory or exploratory |
 | `trace analysis.py X` | The story of a result or decision over time | Every version, why each was replaced and what that did to the output, what it feeds, which claims rest on it |
 | `trace analysis.py COLUMN` | Where does this column go? | Where it is born, carried and ends, with its distribution at each hop; the new columns that come out where it ends; where it is named; claims downstream. Matched by name: there is no column-level lineage |
 | `diff analysis.py A B` | What differs between two versions? | The cause, followed to the root (a decision, code, a helper, a constant, a parameter or a rewired input), then the fields that moved |
 | `find analysis.py [filters]` | Which things match? | One line per hit. An answer stays one screen of 30 lines: when more match, it lists 29 and a last line saying how many more and how to narrow. `--all` lifts the cut; `--limit N` lists at most N |
 | `show analysis.py X [--code]` | Everything about one result | The call, the output fields or column summary, its checks, its order tag. `--code` adds the function source |
 | `graph analysis.py` | The whole graph, for another tool | JSON: nodes and edges of ten types (`input`, `decides`, `evidence`, `cites`, `checks`, `revises`, `supersedes`, `reviews`, `counts`, `replicates`) |
-| `status analysis.py` | Where things stand | Runs, last status, counts of results, dead ends, checks, decisions and claims |
+| `status analysis.py` | Where things stand | Runs, last status, counts of results, dead ends, failed results, checks, decisions and claims |
 | `status analysis.py --at K`, `log analysis.py` | The ledger at a position | `--at K` gives the summary as of ledger position K; `log` lists the ledger's events with their positions |
 
 ### `find` filters

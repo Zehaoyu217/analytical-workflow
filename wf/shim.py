@@ -76,10 +76,10 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
     return h
 
 
-def ref(location, fingerprint, name=None):
+def ref(location, fingerprint=None, name=None):
     # data by reference: .value is the location, and the step opens the data itself
     loc = str(location)
-    fpv = str(fingerprint(loc) if callable(fingerprint) else fingerprint)
+    fpv = str(file_fingerprint(loc) if fingerprint is None else fingerprint(loc) if callable(fingerprint) else fingerprint)
     return Handle(name or loc, loc, "ref", {"type": "ref", "location": _j(loc), "fingerprint": _j(fpv)}, chash([loc, fpv]))
 
 

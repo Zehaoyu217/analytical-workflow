@@ -527,7 +527,7 @@ check("first", rs[0], lambda d: d["n"] == 0)
         rc, out = wf(d, "status", "analysis.py", "--at", str(end1))
         self.assertEqual(rc, 0, out)
         self.assertEqual(out.splitlines()[0], "analysis.py: 1 runs, last ok (as of event %d)" % end1)
-        self.assertIn("results 20 (+0 dead ends)", out)
+        self.assertIn("results 20 (+0 dead ends, 0 failed)", out)
         self.assertIn("results 22", wf(d, "status", "analysis.py")[1])
         rc, out = wf(d, "log", "analysis.py")
         lines = out.strip().splitlines()
@@ -834,13 +834,17 @@ k = decide("k", 3)
             ('claim("c2", "score {e.score:>10}", e=e)', 1, "format spec"),
             ('claim("c3", "score {e.score:,.2f} and {p.v:.1%}", e=e, p=p)', 0, "different order tags"),
             ('claim("c4", "p is {p.v}, under .049 and 25% CI, unlike a 95% CI", p=p)', 0, "writes .049, 25% by hand"),
-            ('claim("c5", "k is {k}", k=k)', 0, "a value someone chose"),
+            ('claim("c5", "k is {k}", k=k)', 0, None),  # Y3: citing a decision states a choice, without a warning
         ]
         for line, rc_want, why in cases:
             d = project(head + line + "\n")
             rc, out = wf(d, "exec", "analysis.py")
             self.assertEqual(rc, rc_want, line + "\n" + out)
-            self.assertIn(why, out, line)
+            if why is None:
+                self.assertIn('claim c5: k is 3', out)
+                self.assertNotIn("warning", out, line)
+            else:
+                self.assertIn(why, out, line)
             self.assertClean(out)
             if why == "writes .049, 25% by hand":
                 self.assertNotIn("95%", [x for x in out.split("\n") if "by hand" in x][0])
@@ -1534,6 +1538,270 @@ for store in ["007", "a]b", "12"]:
                            text=True, capture_output=True, timeout=60)
         self.assertEqual(json.loads(r.stdout or "null"), ['res["007"]', 'res["a]b"]', "res[12]", "res[0]", "res[-3]",
                                                           'res["-0"]', "x[0]", "clean", 'res["k"]'], r.stderr)
+
+
+try:
+    import pandas  # noqa: F401
+    PD_SKIP = None
+except ImportError:
+    PD_SKIP = "needs pandas"
+
+
+class WorkPackageW(unittest.TestCase):
+    """W: tables wf could not describe, failed results the script catches, aliases of protected data (O1)."""
+
+    # W 1 ------------------------------------------------------------------------------------------------------------
+    @unittest.skipIf(PD_SKIP, PD_SKIP)
+    def test_w_01_repeated_column_names_and_missing_nullable_columns_hash_and_digest(self):
+        d = project('''# %% defs
+import pandas as pd
+
+
+def twice():
+    a = pd.DataFrame({"x": [1, 2, 3], "y": [0.5, None, 2.5]})
+    return pd.concat([a, a], axis=1)
+
+
+def nullable():
+    return pd.DataFrame({"i": pd.array([None] * 3, dtype="Int64"), "b": pd.array([None] * 3, dtype="boolean"),
+                         "f": pd.array([None] * 3, dtype="Float64"), "s": pd.array([None] * 3, dtype="string"),
+                         "i2": pd.array([1, None, 3], dtype="Int64"), "b2": pd.array([True, None, True], dtype="boolean"),
+                         "f2": pd.array([0.5, None, 1.5], dtype="Float64"), "s2": pd.array(["u", None, "u"], dtype="string")})
+
+
+# %% run
+t1 = step(twice)
+t2 = step(nullable)
+check("four_columns", t1, lambda d: d["cols"] == 4 and d["columns"]["x#2"]["mean"] == 2.0)
+check("all_missing", t2, lambda d: d["columns"]["i"]["nulls"] == 3 and "min" not in d["columns"]["i"])
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("could not be hashed", out)
+        st = state(d)
+        dg1, dg2 = (st["nodes"][[k for k, n in st["nodes"].items() if n["name"] == nm][0]]["digest"] for nm in ("twice", "nullable"))
+        self.assertEqual([c["name"] for c in dg1["columns"]], ["x", "y", "x", "y"])
+        self.assertEqual(list(dg1["head"][0]), ["x", "y", "x#2", "y#2"])
+        self.assertEqual(dg1["head"][1], {"x": 2, "y": None, "x#2": 2, "y#2": None})
+        cols = {c["name"]: c for c in dg2["columns"]}
+        for c in ("i", "b", "f"):
+            self.assertEqual((cols[c]["nulls"], [k for k in ("min", "max", "mean") if k in cols[c]]), (3, []), c)
+        self.assertEqual((cols["s"]["nulls"], cols["s"]["unique"], cols["s"]["top"]), (3, 0, []))
+        self.assertEqual([cols["i2"][k] for k in ("nulls", "min", "max", "mean")], [1, 1.0, 3.0, 2.0])
+        self.assertEqual([cols["f2"][k] for k in ("min", "max", "mean")], [0.5, 1.5, 1.0])
+        self.assertEqual([cols["b2"][k] for k in ("nulls", "min", "max")], [1, 1.0, 1.0])
+        self.assertEqual(cols["s2"]["top"], [["u", 2]])
+        self.assertTrue(checks(d)["four_columns"]["ok"] and checks(d)["all_missing"]["ok"], checks(d))
+        rc, out = wf(d, "exec", "analysis.py", "--cold")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("2 of 2 results reproduced", out)
+        nb = os.path.join(tmpdir("nbw"), "all.ipynb")
+        rc, out = wf(d, "export", "analysis.py", "--target", "*", "-o", nb)
+        self.assertEqual(rc, 0, out)
+        rc, out = run_notebook(nb)
+        self.assertEqual(rc, 0, out[-2000:])
+        self.assertIn("2 of 2 results match the recorded run.", out)
+
+    # W 2 ------------------------------------------------------------------------------------------------------------
+    def test_w_02_failed_steps_the_script_caught_are_named(self):
+        d = project('''# %% defs
+from wf import WfError
+
+
+def load():
+    return [1, 2, 3]
+
+
+def fit_a(xs):
+    raise ValueError("no convergence")
+
+
+def fit_b(xs):
+    return 1 / 0
+
+
+# %% run
+xs = step(load)
+fits = {}
+for f in (fit_a, fit_b):
+    try:
+        fits[f.__name__] = step(f, xs)
+    except WfError:
+        pass
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        warn = "warning: 2 steps failed and the script went on: fit_a, fit_b (wf find analysis.py --status error)"
+        self.assertEqual(out.rstrip("\n").splitlines()[-1], warn, out)
+        rc, out = wf(d, "status", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("results 3 (+0 dead ends, 2 failed)", out)
+        rc, out = wf(d, "submit", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn(warn, out.splitlines())
+        # a script that catches nothing prints no such line
+        write(d, "analysis.py", read(os.path.join(d, "analysis.py")).replace("for f in (fit_a, fit_b)", "for f in ()"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("failed and the script went on", out)
+        self.assertIn("results 1 (+2 dead ends, 0 failed)", wf(d, "status", "analysis.py")[1])
+        self.assertNotIn("failed and the script went on", wf(d, "submit", "analysis.py")[1])
+
+    # W 3 ------------------------------------------------------------------------------------------------------------
+    W3_DEFS = '''# %% defs
+def load():
+    return list(range(100))
+
+
+def split(xs):
+    return {"train": xs[::2], "test": xs[1::2]}
+
+
+def part(s, which):
+    return s[which]
+
+
+def copy_it(xs):
+    return list(xs)
+
+
+def prep(xs):
+    return [x * 2 for x in xs]
+
+
+def fit_a(xs):
+    return {"mean": sum(xs) / len(xs)}
+
+
+def fit_b(xs):
+    return {"max": max(xs)}
+
+
+def fit_c(xs):
+    return {"min": min(xs)}
+
+
+def score(m):
+    return {"score": m["mean"] / 100}
+
+
+# %% run
+raw = step(load)
+s = step(split, raw)
+hold = step(part, s, which="test", protect=True, budget=1)
+'''
+
+    def test_w_03_an_alias_of_protected_data_shares_its_budget(self):
+        d = project(self.W3_DEFS + '''h2 = step(copy_it, hold)
+a = step(fit_a, h2)
+b = step(fit_b, h2)
+c = step(fit_c, h2)
+check_budget("holdout_once", hold, blocking=True)
+check_budget("copy_once", h2)
+check_confirmatory("a_conf", a)
+check_confirmatory("b_conf", b)
+check_confirmatory("c_conf", c)
+''')
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("FAIL check holdout_once (count, blocking): 3 of 1 uses", out)
+        self.assertIn("FAIL check copy_once (count): 3 of 1 uses", out)
+        ck = checks(d)
+        self.assertEqual([ck[n]["ok"] for n in ("a_conf", "b_conf", "c_conf")], [True, False, False])
+        self.assertEqual(ck["b_conf"]["detail"], "part was used beyond its budget of 1")
+        st = state(d)
+        name_of = {k: n["name"] for k, n in st["nodes"].items()}
+        tags = {n["name"]: n["tag"] for n in st["nodes"].values() if n["name"].startswith("fit_")}
+        self.assertEqual(tags, {"fit_a": "confirmatory", "fit_b": "exploratory", "fit_c": "exploratory"})
+        hk = [k for k, n in name_of.items() if n == "part"][0]
+        self.assertEqual([n["protected"] for n in st["nodes"].values() if n["name"] == "copy_it"],
+                         [{"budget": 1, "alias_of": hk}])
+        self.assertEqual([(x["name"], x["used"], sorted(name_of[k] for k in x["consumers"])) for x in st["counts"]["budgets"]],
+                         [("part", 3, ["fit_a", "fit_b", "fit_c"])])
+        rc, out = wf(d, "submit", "analysis.py")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("blocking checks failing: holdout_once", out)
+        self.assertNotIn("refused", out)  # submit recomputes the kernel's answer
+        # a peek through the alias is a use of the holdout
+        d = project(self.W3_DEFS + '''h2 = step(copy_it, hold)
+a = step(fit_a, h2)
+print(len(h2.value))
+check_budget("holdout_once", hold, blocking=True)
+''')
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("FAIL check holdout_once (count, blocking): 2 of 1 uses, 1 peeks", out)
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 2)
+        # legit: a step that changes the data is a use, and what descends from it is free
+        d = project(self.W3_DEFS + '''p = step(prep, hold)
+m = step(fit_a, p)
+sc = step(score, m)
+check_budget("holdout_once", hold, blocking=True)
+check_confirmatory("is_confirmatory", sc, blocking=True)
+''')
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("ok check holdout_once (count, blocking): 1 of 1 uses", out)
+        self.assertIn("ok check is_confirmatory (order, blocking)", out)
+        self.assertEqual([n.get("protected") for n in state(d)["nodes"].values() if n["name"] == "prep"], [None])
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 0)
+
+
+class Phase6(unittest.TestCase):
+    """What the behavior experiment's pilot and the real-analysis trial asked for."""
+
+    def test_p_01_a_file_ref_needs_no_fingerprint(self):
+        d = project("# %% data\nraw = 0\n")
+        data = os.path.join(d, "data.csv")
+        write(d, "data.csv", "a,b\n1,2\n3,4\n")
+        write(d, "analysis.py", '''# %% data
+import csv
+
+
+def load(path):
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    return {"rows": len(rows), "total": sum(int(r["a"]) for r in rows)}
+
+
+raw = step(load, ref(%r), name="raw")
+claim("total", "a sums to {r.total}", r=raw)
+''' % data)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("fingerprint sha256:", out)
+        self.assertNotIn("warning", out)
+        self.assertIn("a sums to 4", out)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertIn("nothing new", out)
+        nb = os.path.join(d, "all.ipynb")
+        self.assertEqual(wf(d, "export", "analysis.py", "--target", "*", "-o", nb)[0], 0)
+        rc, out = run_notebook(nb)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("1 of 1 results match the recorded run.", out)
+        write(d, "data.csv", "a,b\n1,2\n3,4\n5,6\n")  # the file changes: the step that reads it is recomputed
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("a sums to 9", out)
+        os.rename(data, data + ".gone")
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("no fingerprint was given and it is not a file wf can read", out)
+        self.assertNotIn("Traceback", out)
+
+    def test_p_02_a_review_needs_its_verdict(self):
+        d = project("# %% a\nraw = step(lambda: {\"n\": 1}, name=\"raw\")\ncheck_reviewed(\"signed\", raw, blocking=True)\n")
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        before = len(ledger_events(d))
+        for flags in ([], ["--ok", "--reject"]):
+            rc, out = wf(d, "review", "analysis.py", "raw", *flags)
+            self.assertEqual((rc, out.strip()), (1, "review takes exactly one verdict: --ok or --reject"))
+        self.assertEqual(len(ledger_events(d)), before)  # nothing was recorded
+        wf(d, "exec", "analysis.py")
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 2)  # still unreviewed: the gate holds
+        self.assertEqual(wf(d, "review", "analysis.py", "raw", "--ok", "--by", "lead")[0], 0)
+        wf(d, "exec", "analysis.py")
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 0)
 
 
 if __name__ == "__main__":

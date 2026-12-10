@@ -4,12 +4,12 @@ import ast, contextlib, copy, functools, hashlib, inspect, io, itertools, json, 
 
 from .base import VERBS, VERSION, WfError, _parse_sets, arg, command, tty
 from .cells import call_targets, read_script, script_cells, split_cells, static_plan
-from .core import (_SERIALIZERS, _canon, _j, _key, _ser_for, _ser_label, _sha, chash, digest, override_like,
+from .core import (_SERIALIZERS, _canon, _j, _key, _ser_for, _ser_label, _sha, chash, digest, file_fingerprint, override_like,
                    register_digester, register_serializer, render_claim, seed_all, seed_from, verdict, view_of)
 from .derive import _anc_closure, _family, _summ, recheck
 from .island import js_json, load_state
-from .ledger import (CHECK_KINDS, CLAIM_KINDS, NO_RESULT, S, LockBusy, _ledger_close, _cpath, _lock_take, _log, _open,
-                     _lock_drop)
+from .ledger import (CHECK_KINDS, CLAIM_KINDS, EVENT_TYPES, NO_RESULT, S, LockBusy, _ledger_close, _cpath, _lock_take,
+                     _log, _open, _lock_drop)
 from .monitor import view
 
 _KRUN = {"sites": {}, "site_n": {}, "pos": {}, "mod": {}, "gl": {}, "arrow": None, "prefixes": None,
@@ -602,6 +602,15 @@ def _fn_label(a):
     return "%s.%s" % (m, q)
 
 
+def _prot(key, prot):
+    """The protection a step's handle carries: its own, or for an alias (W3: a step whose result has the content hash
+    of the protected input it takes) the budget of the data it copies, so reading it is a peek of that data."""
+    r = S.alias.get(key)
+    if r is None:
+        return prot
+    return {"budget": (S.idx[r].get("protected") or {}).get("budget", 1), "alias_of": r}
+
+
 def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None, **params):
     """Compute something. Reuses the cached result when the function, its inputs and its parameters are unchanged."""
     _not_in_step("step", name if name is not None else _fn_name(fn) if callable(fn) else "")
@@ -669,7 +678,8 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
 
     if have and not S.cold and os.path.exists(_cpath(key)):
         _log("step", key=key, name=name, occ=occ, cached=True, var=var)
-        return _issue(key, name, "step", first["out"], first["digest"], in_keys, first.get("protected"), first.get("group"))
+        return _issue(key, name, "step", first["out"], first["digest"], in_keys, _prot(key, first.get("protected")),
+                      first.get("group"))
 
     buf, t0, err, out, caught = io.StringIO(), time.time(), None, None, []
     S.in_step = name or "step"
@@ -714,7 +724,8 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
         S.say.append("  %s %-18s %s" % ("=" if ok else "!", tty(name, 60), v if ok else
                                         "DIFFERS from the recorded result (%s)" % _pkg_diff(first["run"]) if v == "differs"
                                         else "summary matches only (not a full check; %s)" % _pkg_diff(first["run"])))
-        return _issue(key, name, "step", first["out"], first["digest"], in_keys, first.get("protected"), first.get("group"))
+        return _issue(key, name, "step", first["out"], first["digest"], in_keys, _prot(key, first.get("protected")),
+                      first.get("group"))
     try:
         ser = _cache_store(key, out, oh)
     except Exception as ex:
@@ -739,7 +750,7 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
     if pyw:
         S.say.append("    %d warning%s, first: %s" % (len(pyw), "" if len(pyw) == 1 else "s",
                                                      tty(pyw[0][len("python warning: "):], 200)))
-    return _issue(key, name, "step", oh, dg, in_keys, prot, group)
+    return _issue(key, name, "step", oh, dg, in_keys, _prot(key, prot), group)
 
 
 def decide(name, value, why="", evidence=()):
@@ -791,19 +802,26 @@ def trials(group):
     return _issue(key, "trials:" + group, "count", chash(val), digest(val), val=val)
 
 
-def ref(location, fingerprint, name=None):
-    """A by-reference input: data too large to copy, such as a DuckDB table. `fingerprint` is a string, or a
-    function of the location evaluated every run; a step that takes this handle gets a new key exactly when the
+def ref(location, fingerprint=None, name=None):
+    """A by-reference input: a data file, or data too large to copy, such as a DuckDB table. `fingerprint` is a
+    string, or a function of the location evaluated every run, or nothing for a file (wf fingerprints its content); a step that takes this handle gets a new key exactly when the
     fingerprint changes. `.value` is the location: the step opens the data itself."""
     _not_in_step("ref", location)
     loc = str(location)
     name = loc if name is None or name == "" else str(name)
     occ = S.rocc.get(name, 0)
     S.rocc[name] = occ + 1
-    try:
-        fpv = fingerprint(loc) if callable(fingerprint) else fingerprint
-    except Exception as ex:
-        raise WfError("ref('%s'): the fingerprint function raised %s: %s" % (name, type(ex).__name__, ex))
+    if fingerprint is None:
+        try:
+            fpv = file_fingerprint(loc)
+        except OSError as ex:
+            raise WfError("ref('%s'): no fingerprint was given and it is not a file wf can read (%s): pass "
+                          "fingerprint=, a string or a function of the location" % (tty(name, 80), type(ex).__name__))
+    else:
+        try:
+            fpv = fingerprint(loc) if callable(fingerprint) else fingerprint
+        except Exception as ex:
+            raise WfError("ref('%s'): the fingerprint function raised %s: %s" % (name, type(ex).__name__, ex))
     fpv = str(fpv)
     key = _key("ref", name, loc, fpv)
     dg = {"type": "ref", "location": _j(loc), "fingerprint": _j(fpv)}
@@ -925,9 +943,12 @@ def check_budget(name, protected, **kw):
     src, args = "uses(%s) <= %s" % (_rname(r), (r["protected"] or {}).get("budget", 1) if r else "?"), {"helper": "check_budget"}
     if bad:
         return _check(name, recs, False, "; ".join(bad), "count", kw.get("blocking", False), src, kw.get("note"), args)
-    b, fam = (r["protected"] or {}).get("budget", 1), _family(r["key"], S.slot_keys, S.key_slots)
-    # V: counted over the slot, so the uses of the versions an upstream edit replaced count too
-    cons, peeks = {c for q in fam for c in S.cons.get(q, [])}, sum(len(S.peeks.get(q, [])) for q in fam)
+    p = S.alias.get(r["key"], r["key"])  # W3: an alias counts against the protected data it copies
+    b, fam = (r["protected"] or {}).get("budget", 1), _family(p, S.slot_keys, S.key_slots, None, S.aliases_of)
+    # V: counted over the slot, so the uses of the versions an upstream edit replaced count too; W3: and over its
+    # aliases, which are not uses themselves
+    cons = {c for q in fam for c in S.cons.get(q, []) if c not in fam}
+    peeks = sum(len(S.peeks.get(q, [])) for q in fam)
     used = len(cons) + peeks
     return _check(name, recs, used <= b, "%d of %d uses%s" % (used, b, ", %d peeks" % peeks if peeks else ""),
                   "count", kw.get("blocking", False), src, kw.get("note"), args)
@@ -974,16 +995,16 @@ def _order_tag(k):
     if e is None or e["t"] != "step":
         return None, "it is not a recorded step"
     anc = _anc_of(k)
-    ps = [p for p in S.prot if p in anc]
+    ps = [p for p in S.prot if p in anc and p not in S.alias]  # an alias (W3) is counted with the data it copies
     if not ps:
         return "exploratory", "no protected data in its lineage, so it was found by looking"
     first = lambda x: S.first[x]
     name = lambda x: S.idx[x]["name"]
     why = None
     for p in ps:
-        fam = _family(p, S.slot_keys, S.key_slots)  # V: over every key that filled its slot
+        fam = _family(p, S.slot_keys, S.key_slots, None, S.aliases_of)  # V: over every key that filled its slot; W3
         b, pk = S.idx[p]["protected"]["budget"], [x for q in fam for x in S.peeks.get(q, [])]
-        cons = sorted({c for q in fam for c in S.cons.get(q, []) if c in S.idx}, key=first)
+        cons = sorted({c for q in fam for c in S.cons.get(q, []) if c in S.idx and c not in fam}, key=first)
         cons_set, within = set(cons), set(cons[:max(0, b - len(pk))])
         touch = min([first(x) for x in cons] + pk + [10 ** 12])
         for m in sorted(anc | {k}, key=first):
@@ -1072,10 +1093,7 @@ def claim(name, template, primary=None, kind="finding", **results):
     if hand:
         warns.append("the template writes %s by hand, outside the placeholders; a number in a claim should come from a "
                      "result" % ", ".join(hand))
-    for a, r in sorted(recs.items()):
-        if r["kind"] == "decision":
-            warns.append("it cites the decision %s as %s: that number is a value someone chose, not a computed result"
-                         % (r["name"], a))
+    # a cited decision is how a claim states a choice (Y3): no warning; `wf why` labels its number as chosen
     tags = {}
     for a, r in sorted(recs.items()):
         if r["kind"] == "step":
@@ -1406,11 +1424,25 @@ def _exec_locked(path, sets, cold, strict, quiet, live):
         if len(refused) > 20:
             print("refused: ... and %d more" % (len(refused) - 20))
         print("monitor: " + tty(os.path.relpath(out, os.getcwd()), 300))
+        caught = _caught_line(mine, path) if status == "ok" else None
+        if caught:
+            print(caught)
     if status != "ok":
         return 1
     if (strict and (blocked or refused)) or (cold and not all(e["ok"] for e in n_ver)):
         return 2
     return 0
+
+
+def _caught_line(evs, script):
+    """W: the warning that steps failed in a run that ended ok (the script caught the WfError), or None. Labelled,
+    never prevented (I7): the run report and `wf submit` print the same line."""
+    names = [e.get("name") for e in evs if e.get("t") == "step" and e.get("status") == "error"]
+    if not names:
+        return None
+    return "warning: %d step%s failed and the script went on: %s (wf find %s --status error)" % (
+        len(names), "" if len(names) == 1 else "s", tty(", ".join(dict.fromkeys(str(n) for n in names)), 200),
+        tty(os.path.relpath(script, os.getcwd()), 120))
 
 
 # ---------------------------------------------------------------- commands
@@ -1450,9 +1482,9 @@ def cmd_status(a):
     s = st["summary"]
     print("%s: %d runs, last %s%s" % (tty(st["meta"]["script"], 120), len(st["runs"]), st["meta"]["status"],
                                       "" if a.at is None else " (as of event %d)" % a.at))
-    print("results %d (+%d dead ends) | checks %d pass, %d blocking, %d flagged | decisions %d (%d revised) | claims %d confirmatory, %d exploratory"
-          % (s["results"], s["dead_ends"], s["checks_pass"], s["checks_block"], s["checks_flag"], s["decisions"],
-             s["revised"], s["claims_conf"], s["claims_expl"]))
+    print("results %d (+%d dead ends, %d failed) | checks %d pass, %d failing, %d flagged | decisions %d (%d revised) | claims %d confirmatory, %d exploratory"
+          % (s["results"], s["dead_ends"], s.get("failed", 0), s["checks_pass"], s["checks_block"], s["checks_flag"],
+             s["decisions"], s["revised"], s["claims_conf"], s["claims_expl"]))
     for x in st["integrity"][:5]:
         print("ledger: " + tty(x, 300))
     if len(st["integrity"]) > 5:
@@ -1463,10 +1495,12 @@ def cmd_status(a):
 @command("log", "list ledger events, one line each (the page's ledger view)", arg("script"),
          arg("--from", dest="frm", type=int, metavar="K", help="from event K"),
          arg("--to", type=int, metavar="K", help="up to event K"),
-         arg("--kind", metavar="KIND", help="one event type: run_start, run_end, cell, step, verify, decide, count, ref, "
-                                            "check, claim, review, peek, repair"),
+         arg("--kind", metavar="KIND", help="one event type: " + ", ".join(EVENT_TYPES)),
          arg("--limit", type=int, default=30, metavar="N", help="at most N lines (default 30)"))
 def cmd_ledger_log(a):
+    if a.kind is not None and a.kind not in EVENT_TYPES:  # no event can have it: name the types, as find does (S69)
+        print("--kind is one of %s, not '%s'" % (", ".join(EVENT_TYPES), tty(a.kind, 80)))
+        return 1
     st = load_state(os.path.abspath(a.script))
     evs = [e for e in st["events"] if (a.frm is None or e["seq"] >= a.frm) and (a.to is None or e["seq"] <= a.to)
            and (a.kind is None or e["t"] == a.kind)]
@@ -1501,13 +1535,22 @@ def cmd_submit(a):
     for x in st["integrity"][:5]:
         print("ledger: " + tty(x, 300))
     print("submittable: last run ok, no blocking check failing")
+    last = st["runs"][-1]["run"] if st["runs"] else None
+    caught = _caught_line([e for e in st["events"] if e.get("run") == last], a.script)
+    if caught:  # W: labelled, never refused (I7)
+        print(caught)
     return 0
 
 
 @command("review", "record a review of the current version of a result or decision", arg("script"), arg("target"),
-         arg("--ok", action="store_true"), arg("--reject", action="store_true"),
-         arg("--by", default="reviewer"), arg("--note", default=""))
+         arg("--ok", action="store_true", help="record the verdict ok"),
+         arg("--reject", action="store_true", help="record the verdict reject"),
+         arg("--by", default="reviewer", help="who reviewed (default reviewer)"),
+         arg("--note", default="", help="a note kept with the review"))
 def cmd_review(a):
+    if a.ok == a.reject:  # a review with no verdict used to record ok, and check_reviewed gates on it
+        print("review takes exactly one verdict: --ok or --reject")
+        return 1
     script = os.path.abspath(a.script)
     try:
         tok = _lock_take(_root_of(script), "review " + os.path.basename(script))

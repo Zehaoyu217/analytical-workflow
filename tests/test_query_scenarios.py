@@ -4,7 +4,7 @@ Run: python -m unittest tests.test_query_scenarios        (WF_CMD chooses the wf
 """
 import json, os, re, shutil, statistics, subprocess, sys, time, unicodedata, unittest
 
-from tests.helpers import HERE, by_name, build_demo, copy_demo, edit, state, tmpdir, wf
+from tests.helpers import HERE, by_name, build_demo, copy_demo, edit, ledger_events, state, tmpdir, wf
 
 SCREEN = 30
 EDGE_TYPES = {"input", "decides", "evidence", "cites", "checks", "revises", "supersedes", "reviews", "counts", "replicates"}
@@ -388,9 +388,9 @@ class QueryScenarios(unittest.TestCase):
         self.assertTrue(self.q(d, "why", "est@2").startswith("est@2 = f(n=2)"))
         self.assertTrue(self.q(d, "why", "a@b").startswith("a@b = f(n=3)"))
         self.assertTrue(self.q(d, "why", "est@1").startswith("est = f(n=1)"))  # a version is not ambiguous
-        # each number names its source kind and order tag; a decision has no order tag
+        # each number names its source kind and order tag; a decision has no order tag: its number is chosen (Y3)
         out = self.q(d, "why", "chosen")
-        self.assertRegex(out, r"\n  ancova  <- spec [0-9a-f]{8} \(decision\)\n  1\.0  <- est [0-9a-f]{8} \(result, exploratory\)\n")
+        self.assertRegex(out, r"\n  ancova  <- decision spec \(chosen, run 1\)\n  1\.0  <- est [0-9a-f]{8} \(result, exploratory\)\n")
         # find --up follows a claim's cited results; nothing is downstream of a claim
         self.assertEqual([l.split()[1] for l in lines(self.q(d, "find", "--up", "claim:chosen"))], ["est", "spec"])
         rc, out = wf(d, "find", "analysis.py", "--down", "claim:chosen")
@@ -415,6 +415,168 @@ class QueryScenarios(unittest.TestCase):
         rc, out = wf(d, "find", "--help")
         self.assertIn("Without --all an answer stays one screen of 30 lines: when more hits match than fit, it lists 29 and a last line",
                       re.sub(r"\s+", " ", out))
+
+
+# Work package Y: the shape of a real scoring analysis redone through wf. Four methods scored over one scope; the
+# segment checks are renamed between the two runs (the first one failing and blocking, the second passing); a claim
+# cites four results, one cites two decisions, one types a number by hand, and one cites eleven results.
+TRIAL = '''# %% defs
+def panel_rows(n_seg):
+    return {"rows": 53 * 13 * n_seg, "segments": n_seg}
+
+
+def scope_panel(panel, lo, hi):
+    return {"rows": panel["rows"], "origins": hi - lo + 1, "segments": panel["segments"]}
+
+
+def forecast(method, bias):
+    return {"method": method, "bias": bias}
+
+
+def complete(scope, fc):
+    return {"rows": scope["rows"], "bias": fc["bias"]}
+
+
+def score(comp, h_hi):
+    return {"rows": comp["rows"] // 32, "ape": 0.04 + comp["bias"] / 100.0}
+
+
+def metrics(scored):
+    return {"mape": scored["ape"] * 100, "n_rows": scored["rows"]}
+
+
+def oracle_path(lo, hi, mode):
+    return {"rows": (hi - lo + 1) * 13 * 32, "bias": -2.7, "mode": mode}
+
+
+def paired(a, b):
+    return {"mean_diff": a["ape"] - b["ape"]}
+
+
+# %% decisions
+origin_lo = decide("origin_lo", 39, why="the first origin whose target weeks are all inside the data")
+origin_hi = decide("origin_hi", 91, why="the last origin whose target weeks are all inside the data")
+h_hi = decide("h_hi", 13, why="the forecast window of the question")
+oracle_mode = decide("oracle_mode", "known", why="the oracle knows the plan")
+
+# %% load and score
+panel = step(panel_rows, 32, name="panel")
+scope = step(scope_panel, panel, origin_lo, origin_hi, name="scope")
+check("SCOPE_CHECK", scope, lambda d: (d["rows"] > 0, "%d rows" % d["rows"]))
+check("SEG_CHECK", panel, lambda d: (d["segments"] == SEGS, "%d segments" % d["segments"]), blocking=True)
+comp, scored, fm = {}, {}, {}
+for m, b in (("mboost", 0.0), ("kumo", 0.4), ("naive", 1.4)):
+    fc = step(forecast, m, b, name="fc_" + m)
+    comp[m] = step(complete, scope, fc, name="complete_" + m)
+    scored[m] = step(score, comp[m], h_hi, name="scored_" + m)
+    fm[m] = step(metrics, scored[m], name="metrics_" + m)
+orc = step(oracle_path, origin_lo, origin_hi, oracle_mode, name="oracle_path")
+scored["oracle"] = step(score, orc, h_hi, name="scored_oracle")
+check("scored_oracle_rows", scored["oracle"], lambda d: d["rows"] == 53 * 13)
+fm["oracle"] = step(metrics, scored["oracle"], name="metrics_oracle")
+pair = step(paired, scored["mboost"], scored["kumo"], name="paired")
+check("interval_present", pair, lambda d: d["mean_diff"] < 1)
+
+# %% claims
+claim("firm_mape", "Firm MAPE: mboost {a.mape:.2f}%, Kumo {b.mape:.2f}%, naive {c.mape:.2f}%, oracle {d.mape:.2f}%",
+      a=fm["mboost"], b=fm["kumo"], c=fm["naive"], d=fm["oracle"])
+claim("window", "Origins {lo} to {hi}", lo=origin_lo, hi=origin_hi)
+claim("typed", "mboost {a.mape:.2f}% over 13 weeks", a=fm["mboost"])
+claim("everything", "All: {a.mape:.2f} {b.mape:.2f} {c.mape:.2f} {d.mape:.2f} {e.ape:.3f} {f.ape:.3f} {g.ape:.3f} {h.ape:.3f} {i.rows} {j.rows} {k.rows}",
+      a=fm["mboost"], b=fm["kumo"], c=fm["naive"], d=fm["oracle"], e=scored["mboost"], f=scored["kumo"], g=scored["naive"],
+      h=scored["oracle"], i=comp["mboost"], j=comp["kumo"], k=comp["naive"])
+'''
+TRIAL_RUNS = ({"SCOPE_CHECK": "scope_is_53_origins_x_34_segments", "SEG_CHECK": "segments_are_34", "SEGS": "34"},
+              {"SCOPE_CHECK": "scope_rows_are_53_origins_x_32_segments", "SEG_CHECK": "segments_are_32", "SEGS": "32"})
+
+
+class RealTrial(unittest.TestCase):
+    """Y: what a real analysis redone through wf tripped on, end to end (one test per item Y1 to Y5)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.d, cls.exec_out, cls.status_out = tmpdir("trial"), [], []
+        for subs in TRIAL_RUNS:
+            text = TRIAL
+            for k, v in subs.items():
+                text = text.replace(k, v)
+            with open(os.path.join(cls.d, "analysis.py"), "w", encoding="utf-8") as f:
+                f.write(text)
+            rc, out = wf(cls.d, "exec", "analysis.py")
+            assert rc == 0, out
+            cls.exec_out.append(out)
+            cls.status_out.append(wf(cls.d, "status", "analysis.py")[1])
+
+    def q(self, *args):
+        rc, out = wf(self.d, args[0], "analysis.py", *args[1:])
+        self.assertEqual(rc, 0, "%s: %s" % (" ".join(args), out))
+        self.assertLessEqual(len(lines(out)), SCREEN, out)
+        return out
+
+    def test_y1_queries_list_only_checks_still_in_the_script(self):
+        gone, live = ("scope_is_53_origins_x_34_segments", "segments_are_34"), ("scope_rows_are_53_origins_x_32_segments", "segments_are_32")
+        for args in (("why", "firm_mape"), ("why", "scope"), ("why", "metrics_mboost"), ("show", "panel"), ("show", "scope"),
+                     ("trace", "panel"), ("trace", "scope")):
+            out = self.q(*args)
+            for g in gone:
+                self.assertNotIn(g, out, "%s lists the check %s, which is no longer in the script:\n%s" % (" ".join(args), g, out))
+        out = self.q("why", "firm_mape")
+        for c in live:
+            self.assertIn(c, out)
+        self.assertIn("no longer in the script", self.q("why", "check:segments_are_34"))  # asked by name, it still answers
+
+    def test_y2_why_a_claim_covers_every_cited_result(self):
+        L = lines(self.q("why", "firm_mape"))
+        out = "\n".join(L)
+        for m in ("mboost", "kumo", "naive", "oracle"):
+            self.assertIn("\nmetrics_%s = metrics(scored=scored_%s)  [current]  run 1\n" % (m, m), out + "\n")
+        paths = [l for l in L if l.startswith("  data path: ")]
+        self.assertEqual(paths, ["  data path: panel > scope > complete_mboost > scored_mboost > metrics_mboost",
+                                 "  data path: ... > scope > complete_kumo > scored_kumo > metrics_kumo",
+                                 "  data path: ... > scope > complete_naive > scored_naive > metrics_naive",
+                                 "  data path: oracle_path > scored_oracle > metrics_oracle"], out)
+        for dname in ("origin_lo", "origin_hi", "h_hi", "oracle_mode"):  # the union of every cited result's decisions
+            self.assertIn("\n  %s = " % dname, out)
+        self.assertIn("scored_oracle_rows", out)  # a check on the path of one cited result only
+        self.assertNotIn("interval_present", out)  # a check on a result that is not upstream of any cited result
+        self.assertEqual(L[-1], "order: exploratory, because no protected data in its lineage, so it was found by looking")
+        # eleven cited results do not fit as blocks: one line each, then the line that says what to ask next
+        L = lines(self.q("why", "everything"))
+        out = "\n".join(L)
+        self.assertNotIn("data path: ", out)
+        for n in ("metrics_mboost", "metrics_oracle", "scored_naive", "complete_mboost", "complete_naive"):
+            self.assertIn("\n%s = " % n, out)
+        for dname in ("origin_lo", "origin_hi", "h_hi", "oracle_mode"):
+            self.assertIn("\n  %s = " % dname, out)
+        self.assertEqual(L[-1], "the call, data path, decisions and checks of one cited result: wf why analysis.py metrics_mboost")
+
+    def test_y3_a_claim_may_cite_a_decision_to_state_a_choice(self):
+        run1 = self.exec_out[0]
+        i = run1.index('claim window: Origins 39 to 91')
+        self.assertFalse(run1[i:].split("\n")[1].strip().startswith("warning"), run1[i:])
+        self.assertNotIn("someone chose", run1)
+        ev = [e for e in ledger_events(self.d) if e["t"] == "claim" and e["name"] == "window"]
+        self.assertTrue(ev and not ev[0].get("warnings"), ev)
+        out = self.q("why", "window")
+        self.assertIn("\nnumbers\n  39  <- decision origin_lo (chosen, run 1)\n  91  <- decision origin_hi (chosen, run 1)\n", out)
+        # a number typed by hand still warns
+        self.assertIn("warning: the template writes 13 by hand", run1)
+
+    def test_y4_lessons_name_a_failing_check_that_left_the_script(self):
+        line = "dropped     segments_are_34 failed in run 1 (32 segments) and is no longer in the script"
+        self.assertIn(line, lines(self.q("lessons")))
+        self.assertEqual(lines(self.q("lessons", "--type", "dropped")), ["lessons from analysis.py (2 runs), type dropped", line])
+        js = [json.loads(l) for l in lines(self.q("lessons", "--json"))]
+        drop = [x for x in js if x["type"] == "dropped"]
+        self.assertEqual([x["title"] for x in drop], [line[12:]])
+        self.assertTrue(drop[0]["ids"])
+        self.assertNotIn("scope_is_53_origins_x_34_segments", self.q("lessons"))  # it passed when it left: nothing to learn
+        self.assertIn("| checks 4 pass, 0 ", self.status_out[1])  # status does not count it
+
+    def test_y5_status_counts_failing_blocking_checks(self):
+        self.assertIn("| checks 3 pass, 1 failing, 0 flagged |", self.status_out[0])
+        self.assertIn("| checks 4 pass, 0 failing, 0 flagged |", self.status_out[1])
+        self.assertNotIn("blocking", self.status_out[0] + self.status_out[1])
 
 
 if __name__ == "__main__":

@@ -3,13 +3,13 @@
 **Build plan and handoff · v0.2 · 2026-12-07**
 
 For the lead agent, its implementer subagents, and the owner.
-Status: v0.1 was built in full (phases 0 to 5) and verified adversarially. This version folds in what the build learned. Appendix A still carries the POC source for phase 0.
+Status: v0.1 was built in full (phases 0 to 5) and verified adversarially. This version folds in what the build learned, and carries the built tool as a tree that builds and tests itself (Appendices A to C).
 
 ---
 
 ## 0. Read this first
 
-This one file holds the plan, the contracts, the contract schemas, and the full source of the built tool (v0.2), with a demo analysis. It is meant to be handed to a lead agent as is, in a closed environment with no repository and no network.
+This one file holds the plan, the contracts, and the built tool (v0.2) as the tree it is built from: the `wf/` package, the packager that joins it into one file, a demo, and the tests. It is meant to be handed to a lead agent as is, in a closed environment with no repository and no network.
 
 | Sections | What they are | Status |
 |---|---|---|
@@ -19,8 +19,9 @@ This one file holds the plan, the contracts, the contract schemas, and the full 
 | 7, 8 | What the POC proved and what the v0.1 build measured; what the POC gets wrong or skips, and what the build closed | Evidence |
 | 9 to 12 | Build phases, orchestration for a lead plus subagents, acceptance scenarios, behavior experiment | The work |
 | 13, 14 | Decisions taken and still open, and the kickoff prompt | Start here when ready to build |
-| Appendix A | The built tool (`wf.py`) and its demo, embedded with file markers, generated from the build | **Normative**: the tool this plan describes |
-| Appendix B | The two contract schemas, embedded with file markers | **Normative**, with section 4 |
+| Appendix A | The tool: the `wf/` package, the packager and the demo, as file blocks generated from the tree | **Normative**: the tool this plan describes |
+| Appendix B | The contracts: `contracts/README.md` (the lead's record of decisions) and the two schemas, as file blocks | **Normative**, with section 4 |
+| Appendix C | The tests and their helpers, as file blocks, with a table of what each covers | The floor (rule 2) |
 
 Five rules for reading it:
 
@@ -53,30 +54,43 @@ The v0.1 build kept notes on every place the plan was wrong, silent or unsafe. T
 - **§13, §14.** v0.1 decisions marked taken, three left open. The kickoff prompt follows the process above.
 - **After the final verification.** Holdout uses are counted by the protected step's slot, not its key (gap 54); four more fixes (gaps 55 to 58, S64 to S68).
 - **After the architecture review (end of the v0.1 build).** Appendix A is now the built tool, not the POC, so a new build starts from working code: regenerate, verify, adapt. Section 2 draws a threat-model line with a stop rule, and I2 says wf assumes an honest process. Four mechanisms were removed because they cost more than they bought: the patch grammar, digest sketches, slot keeping for skipped cells, and the refusal of digesters for built-in types. Section 9 makes a smoke run by fresh agents part of "done". Appendix B prints the schemas compactly.
+- **After the trials of phase 6.** The behavior experiment was run (182 runs) and section 12 carries its results, an audit part, and what a next experiment should measure; the skill's description and page changed from it (section 5). wf was used on a real analysis, which changed five answers of the query layer (gap 71). The holdout budget follows an unchanged copy (decision 29, was O1), `ref(path)` fingerprints a file itself, and `review` needs its verdict (gaps 67 to 72).
+- **After a cold rebuild from this file alone.** An agent given only this file regenerated the tool and ran it, but could not do phase 0 as it was written: cutting the single file back into modules is not mechanical, and the packager, the tests and the lead's contract notes were named here but not carried (gaps 59 to 66). So the appendices now carry the tree instead of the single file: the package, the packager and the demo (A), the contracts with `contracts/README.md` (B), the tests (C). `dist/wf.py` is built from them and checked by its sha256 (§0, S70). §4.11 lists every command and option, generated from the parser, with exit codes command by command (S71). §4.13 says what the packager writes. `wf log --kind` refuses a kind that is not an event type (S69). Phase 0 (§9) and the kickoff (§14) start from the built tree.
 
-### Regenerate and run the built tool
+### Regenerate, build and test the tool
 
-Save this as `split.py` next to the plan and run it. It writes `wf.py`, the demo `demo/session.py`, and the two schemas under `contracts/`.
+Put this file in an empty folder, save the script below beside it as `split.py`, and run the commands that follow from that folder. `split.py` writes every file block of the appendices: the `wf/` package, `tools/`, `demo/`, `contracts/` and `tests/`.
 
 ```python
 import os, re, sys
-text = open(sys.argv[1], encoding="utf-8").read()
-pat = r"<!-- wf:file (\S+) -->\n````[a-z]*\n(.*?)\n````\n<!-- wf:end -->"
-for path, body in re.findall(pat, text, re.S):
+text = open(sys.argv[1], encoding="utf-8", newline="").read()
+pat = r"<!-- wf:file (\S+) -->\n(`{4,})[a-z]*\n(.*?)\2\n<!-- wf:end -->"
+for path, fence, body in re.findall(pat, text, re.S):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    open(path, "w", encoding="utf-8").write(body + "\n")
+    open(path, "w", encoding="utf-8", newline="").write(body)
     print("wrote", path)
 ```
 
+A block is a marker line that names the path, a fence line of four or more backticks, the file's text, the same fence again, and an end-marker line. The fence is longer than any run of backticks in the file, so nothing inside a file can close its block, and each file comes out byte for byte as the repository has it. The two schemas are the exception: they come out as the compact JSON printed here.
+
 ```bash
-python split.py wf-build-plan.md
-WF_CMD="$PWD/wf.py" python demo/session.py work   # replays an 11-run analysis; writes work/monitor.html
-python wf.py lessons work/analysis.py               # what the analysis taught, derived from the ledger
-python wf.py why work/analysis.py effect            # why the main claim says what it says
-python wf.py submit work/analysis.py                # exits 0: the last run is ok and no blocking check fails
+python split.py wf-build-plan.md                        # writes the tree
+python tools/package.py                                 # builds dist/wf.py from wf/, and prints its sha256
+python -m unittest discover -s tests -t .               # the suite on the package, about 90 seconds
+WF_CMD=dist python -m unittest discover -s tests -t .   # the same suite on the single file
+python demo/session.py work                             # replays an 11-run analysis; writes work/monitor.html
+python -m wf lessons work/analysis.py                   # what the analysis taught, derived from the ledger
+python -m wf why work/analysis.py effect                # why the main claim says what it says
+python -m wf submit work/analysis.py                    # exits 0: the last run is ok and no blocking check fails
 ```
 
-The demo needs Python 3.10 or later with pandas and numpy. `wf.py` imports only the standard library. Its `# ==== ... wf/<module>.py` lines mark where each module of the package begins, so it can be split back into the `wf/` package (section 4.13). The acceptance tests are in the repository's `tests/` (Appendix A maps them to section 11); in a closed environment without it, phase 0 writes them from section 11 against the regenerated tool.
+<!-- wf:gen build -->
+The build is wf 0.2.0: `dist/wf.py` has 7,196 lines and 397,125 bytes, and its sha256 is `4bbfb3e7e1edcce1d441f50d6b865e964e036ad2aceb02537a0c85a6d6325d28`. The suite has 117 tests. In a tree split from this file 104 of them run and 13 skip, because they read files the plan does not carry (`skills/wf/SKILL.md`, `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl`, `tests/fixtures/poc/notebooks`, `tools/check_skills.py`); in the repository none skip for that reason.
+<!-- wf:gen-end build -->
+
+Check the build before anything else. `python tools/package.py` must print that sha256, and its last line must be `package: wf-build-plan.md unchanged: it carries this tree`: the packager regenerates this plan's appendices from the tree, and from a tree that `split.py` wrote it must get this file back. If either differs, the split or the build went wrong: stop there. Then both runs of the suite must end `OK`, with every skip naming the file it needs (Appendix C lists them). Only then change the package; after every change run `python tools/package.py` again, which rebuilds `dist/wf.py` and rewrites the generated parts of this plan to match, and rerun the suite (section 9, phase 0).
+
+`python -m wf` runs the package from the folder that holds `wf/`. `python dist/wf.py` is the same tool as one file, which is what the skill ships; in it, lines `# ==== ... wf/<module>.py` mark where each module begins (4.13). The demo deletes the folder it is given before it writes, so give it one that holds nothing else. The demo and the tests need Python 3.10 or later with pandas and numpy; `wf` itself imports only the standard library.
 
 ### Constraints assumed here
 
@@ -212,14 +226,14 @@ Two design rules keep the views honest. **One reducer:** `derive` is the only co
 | Review | An approval or rejection bound to one node key. Any change to the thing reviewed gives it a new key, so the review no longer applies. |
 | Version | Nodes that share a name, in order of first appearance. `name@2` is the second. The latest current one is what the bare name means. |
 | Repeat | A check or claim name used again in the same run. The repeats are recorded as `name#2`, `name#3`. Not to be confused with a version. |
-| Ref | A by-reference handle, `ref(location, fingerprint)`, for data too large to copy. Its key follows the fingerprint. |
+| Ref | A by-reference handle, `ref(location, fingerprint)`, for a data file or for data too large to copy. Its key follows the fingerprint; for a file wf computes it. |
 | Lesson | A contrast with a cause and an effect: a fix, a revision, a selection, a replication. Derived from the ledger, or written by the agent as a claim of kind `lesson`. |
 
 ---
 
 ## 4. Contracts (normative)
 
-Section 4 and the schemas in Appendix B are the contract. The v0.1 build kept its decisions in a contracts file beside the schemas; they are folded in below, each in the subsection it belongs to. A build from this plan keeps the same arrangement: section 4 is the starting contract, and the lead records every further decision in `contracts/README.md` (section 10).
+Section 4 and the schemas in Appendix B are the contract. The v0.1 build kept its decisions in a contracts file beside the schemas; they are folded in below, each in the subsection it belongs to. A build from this plan keeps the same arrangement: section 4 is the starting contract, and the lead records every further decision in `contracts/README.md` (section 10). Appendix B carries that file as the v0.1 build left it, and a new build continues it.
 
 ### 4.1 Public API
 
@@ -234,7 +248,7 @@ check_lineage(name, target, must_not=(), must=(), *, blocking=False) -> bool  # 
 check_confirmatory(name, result, *, blocking=False) -> bool                   # order
 check_reviewed(name, result, *, blocking=False) -> bool                       # review
 claim(name, template, primary=None, kind="finding", **results) -> str   # kind: finding, lesson or caveat
-ref(location, fingerprint, name=None) -> Handle                         # build
+ref(location, fingerprint=None, name=None) -> Handle                       # build
 register_digester(type, fn)                                             # build
 register_serializer(type, dump, load)                                   # build
 ```
@@ -244,6 +258,7 @@ Rules:
 - `inputs` and `params` may be handles or plain JSON-able literals. Handles become edges. Literals become part of the node key.
 - `name` defaults to the function name. One name per logical result. In a loop, pass `name=`.
 - `pred` receives the `.d` view of each handle in `on`. It returns a bool, or `(bool, detail_text)`.
+- `.d` is what the digest shows of the value, not the digest record. For a step that returns a dict, a list or a scalar it is that value itself (cut where the digest cuts a large one), so a predicate reads `d["x"]`, never `d["value"]["x"]`. For a table it is `{rows, cols, nulls, columns}`. For anything else it is the digest. The sample lines in 4.3 show digests as the ledger records them, with the dict of a record under `value`.
 - `must` in `check_lineage` accepts handles or function names. A function name is satisfied when a step that ran that function is upstream. This is how "a required function must have run" is expressed.
 - `claim` raises if any keyword value is not a handle the runner issued. Template fields look like `{alias.path:format}` and resolve against the digest recorded in the ledger.
 - `primary` names the result that decides whether the claim is confirmatory. It defaults to the first result the template cites.
@@ -253,7 +268,7 @@ Build additions. All three are verbs: they are injected into the script, exporte
 
 - `register_digester(type, fn)`. `fn(obj)` returns a small plain-JSON dict with a `"type"` field. `digest()` consults registrations first (latest wins, by `isinstance`). It lives in the WF-CORE block (4.13), so notebooks digest the same way (S19).
 - `register_serializer(type, dump, load)`. `dump(obj) -> bytes`, `load(bytes) -> obj`. The cache file is `.wf/cache/<key>.bin` with `ser = "custom:<module>.<qualname>"`. Its content hash is sha256 over a type tag plus the dump bytes, so it is stable across processes (S20). It lives in WF-CORE.
-- `ref(location, fingerprint, name=None)`. A by-reference handle for data too large to copy. `fingerprint` is a string, or a callable `fingerprint(location) -> str` evaluated every run. `.value` is the location string; the step opens the data itself. The kernel stays agnostic (I8): a DuckDB fingerprint is the caller's function, shown in the skill's reference.
+- `ref(location, fingerprint=None, name=None)`. A by-reference handle for a data file or for data too large to copy. `fingerprint` is a string, or a callable `fingerprint(location) -> str` evaluated every run. Omitted, the location must be a readable file, and the fingerprint is a hash of its bytes up to 64 MB and its size and modification time beyond (`core.file_fingerprint`, inside the block notebooks inline, so an exported notebook computes the same key): `step(pd.read_csv, ref("data.csv"), name="raw")` is how a script reads a file (gap 68). `.value` is the location string; the step opens the data itself. The kernel stays agnostic (I8): a DuckDB fingerprint is the caller's function, shown in the skill's reference.
 
 ### 4.2 On-disk layout
 
@@ -288,6 +303,8 @@ One JSON object per line. Common fields: `seq` (strictly increasing integer), `t
 | `review` | `wf review` | `key`, `name`, `verdict` (`ok` or `reject`), `by`, `note?` |
 | `peek` | A protected result was read outside a step | `key`, `name` |
 | `repair` | Opening the ledger found a torn last line (build) | `dropped_bytes`, `dropped` (the fragment, cut to 300 characters) |
+
+These thirteen types, in this order, are one list in the code (`ledger.EVENT_TYPES`, the keys of the table that says what type each field has). `wf log --kind` takes exactly these (S69).
 
 Build additions in detail. They are optional in the schema, so POC ledgers stay valid. The build writes them.
 
@@ -430,7 +447,7 @@ Everything below is recomputed from the ledger. The build's `derive()` is the ex
 
 **Checks.** Latest outcome per name, plus the history of changes. Derive tolerates check events that could not be evaluated (4.7).
 
-**Counts.** $k$ per group over every alternative ever computed. Uses and peeks per protected result. A use is a distinct step that takes the protected result directly as an input, including through a handle read from a global or closure (4.5). A use through an intermediate step is not counted: `h2 = step(copy, hold)` followed by three fits on `h2` spends one use (gap 34, open decision O1).
+**Counts.** $k$ per group over every alternative ever computed. Uses and peeks per protected result. A use is a distinct step that takes the protected result directly as an input, including through a handle read from a global or closure (4.5). A step that takes protected data and returns it unchanged (the same content hash) is an alias of it: protected with the same budget, not itself a use, and its consumers and peeks count against the original, through any chain of aliases. A step that changes the data at all (a slice, a renamed column) is one use, and what is built on its result is not counted: a prep, fit and score chain spends one (gap 34, decision 29).
 
 **Recomputed by submit.** `wf submit` recomputes the ledger-derived checks (budget, review, order, lineage) from the ledger and refuses when they disagree with the recorded outcomes (I2).
 
@@ -621,29 +638,94 @@ Rules:
 
 ### 4.11 CLI
 
+`wf <command> script ...`: `python -m wf` for the package, `python wf.py` for the single file. `script` is the path of the `# %%` script; its ledger is `.wf/` beside it. `wf --help` lists the commands, `wf <command> --help` one command's arguments, `wf --version` the version.
+
+The next two tables are the whole command line. They are generated from the command registry, which is what `cli.main` gives to argparse, so they list what the parser takes and nothing else; a test compares them with `--help` (S71). Commands are in the order `--help` lists them in the package.
+
+<!-- wf:gen cli -->
+| Command, with every argument | Does (the parser's help) |
+|---|---|
+| `wf why script ref` | why a claim or result says what it says |
+| `wf trace script ref` | the story of a result, a decision or a column over time (NAME@N: around version N) |
+| `wf show script ref [--code]` | one result in full |
+| `wf diff script a b` | two versions: what caused the difference and what it did |
+| `wf lessons script [--json] [--type TYPE] [--export FILE]` | fixes, revisions, selections, replications, dropped checks and open flags, with cause and effect |
+| `wf find script [--kind KIND] [--name NAME] [--status STATUS] [--tag TAG] [--group GROUP] [--run RUN] [--col COL] [--text TEXT] [--up X] [--down X] [--limit N] [--all]` | filter results, refs, decisions, checks and claims on any mix of dimensions |
+| `wf graph script` | the whole graph as JSON nodes and typed edges |
+| `wf view script` | rebuild the HTML monitor from the ledger |
+| `wf exec script [--set NAME=JSON] [--cold] [--strict] [--live]` | run a script; only new work is computed |
+| `wf plan script` | show what the script declares, without running it |
+| `wf status script [--at K]` | one-screen summary of the ledger |
+| `wf log script [--from K] [--to K] [--kind KIND] [--limit N]` | list ledger events, one line each (the page's ledger view) |
+| `wf submit script` | exit non-zero unless the last run is clean and no blocking check fails |
+| `wf review script target [--ok] [--reject] [--by BY] [--note NOTE]` | record a review of the current version of a result or decision |
+| `wf apply script patch` | append checks composed in the monitor to the script, after validation |
+| `wf gc script` | remove the cache files of results that are not current; the ledger is not touched |
+| `wf export script --target TARGET -o OUT [--set NAME=JSON]` | write a standalone notebook for a claim, a result, or the whole script (--target '\*') |
+
+| Command | Option | Meaning (the parser's help; empty where it has none) |
+|---|---|---|
+| `show` | `--code` | also print its source, uncut |
+| `lessons` | `--json` | one JSON object per lesson, one per line |
+| `lessons` | `--type TYPE` | only lessons of this type (open: flags and failures; dropped: failing checks that left the script) |
+| `lessons` | `--export FILE` | append the lessons to a shared JSON-lines file, skipping those already in it |
+| `find` | `--kind KIND` | result, ref, decision, count, check or claim |
+| `find` | `--name NAME` | a name, or a pattern with \* ? [ ]; a plain word matches every name that contains it |
+| `find` | `--status STATUS` | current, dead or error (results); pass, fail or flag (checks) |
+| `find` | `--tag TAG` | a result's order tag: confirmatory or exploratory |
+| `find` | `--group GROUP` | the results of one group, as named in step(..., group=...) |
+| `find` | `--run RUN` | what run number RUN first recorded |
+| `find` | `--col COL` | the tables that carry this column |
+| `find` | `--text TEXT` | text in a name, source, reason, value, parameter, warning, check detail or claim, case ignored |
+| `find` | `--up X` | only what X rests on (a claim: the results it cites and everything upstream of them) |
+| `find` | `--down X` | only what rests on X |
+| `find` | `--limit N` | list at most N hits. Without --all an answer stays one screen of 30 lines: when more hits match than fit, it lists 29 and a last line saying how many more match and how to narrow |
+| `find` | `--all` | no one-screen cut: list every hit, or the first N with --limit N |
+| `exec` | `--set NAME=JSON` | override a decision for this run; may be repeated |
+| `exec` | `--cold` | ignore the cache and compare every result with the record |
+| `exec` | `--strict` | exit 2 when a blocking check fails |
+| `exec` | `--live` | rebuild the monitor after every cell |
+| `status` | `--at K` | the status as derived from the events with seq <= K (the page's replay) |
+| `log` | `--from K` | from event K |
+| `log` | `--to K` | up to event K |
+| `log` | `--kind KIND` | one event type: run_start, run_end, cell, step, verify, decide, count, ref, check, claim, review, peek, repair |
+| `log` | `--limit N` | at most N lines (default 30) |
+| `review` | `--ok` | record the verdict ok |
+| `review` | `--reject` | record the verdict reject |
+| `review` | `--by BY` | who reviewed (default reviewer) |
+| `review` | `--note NOTE` | a note kept with the review |
+| `export` | `--target TARGET` | a claim name, a result's name, key or variable, or '\*' for the whole script; required |
+| `export` | `-o, --out OUT` | the notebook file to write; required |
+| `export` | `--set NAME=JSON` | override a decision in the notebook, as exec --set does; may be repeated |
+<!-- wf:gen-end cli -->
+
+What each command does, and how it exits. This table is written by hand and describes the tool as it behaves; the test of S71 checks that it has a row for every command.
+
 | Command | Does | Exit codes |
 |---|---|---|
-| `wf exec script.py [--set N=JSON] [--cold] [--strict] [--live]` | Run; compute only what is new | 0; 1 a cell failed; 2 strict or cold failure; 3 locked |
-| `wf plan script.py` | Print and draw what the script declares, without running | 0 |
-| `wf view script.py` | Rebuild the monitor from the ledger | 0 |
-| `wf status script.py [--at K]` | One-screen summary; with `--at`, the state at ledger position K as the replay shows it | 0 |
-| `wf log script.py` | The event list: the Ledger view's twin | 0 |
-| `wf submit script.py` | Gate: last run clean, no blocking check failing, and the ledger-derived checks agree when recomputed | 0 or 2 |
-| `wf export script.py --target T -o out.ipynb [--set N=JSON]` | Standalone notebook (4.10); `T` may be `*` | 0 or 1 |
-| `wf review script.py NAME (--ok or --reject) --by WHO [--note TEXT]` | Record a review of the current version | 0, 1 or 3 |
-| `wf apply script.py patch.json` | Validate a data-form patch from the monitor and append the lines it names (4.9) | 0, 1 or 3 |
-| `wf gc script.py` | Drop cache files of dead ends | 0 or 3 |
-| `wf lessons script.py [--json] [--export FILE]` | What the analysis taught, with cause and effect; `--export` appends new lessons to a shared file | 0 |
-| `wf why script.py X` | Why a claim or result says what it says | 0 or 1 |
-| `wf trace script.py X` | The story of a result, a decision or a column | 0 or 1 |
-| `wf diff script.py A B` | Two versions: cause and effect | 0 or 1 |
-| `wf find script.py [filters]` | One line per match | 0 or 1 |
-| `wf show script.py X [--code]` | One result in full, bounded | 0 or 1 |
-| `wf graph script.py` | Nodes and typed edges as JSON | 0 |
+| `why` | Why a claim or result says what it says | 0. 1 the address does not resolve |
+| `trace` | The story of a result, a decision or a column; `NAME@N` centres it on version N | 0. 1 the address does not resolve |
+| `show` | One result in full, bounded; `--code` prints its source uncut | 0. 1 the address does not resolve |
+| `diff` | Two versions: what caused the difference and what it did | 0. 1 either address does not resolve |
+| `lessons` | What the analysis taught, with cause and effect; `--json` one JSON object per line; `--export` appends the lessons a shared file does not have yet | 0, also when there are none, and for a `--type` no lesson has. 1 `--export` cannot write the file |
+| `find` | One line per match, on any mix of filters (4.12) | 0 at least one match. 1 no match, a value a filter does not take (`--kind`, `--status`, `--group`, `--run`, `--limit`), or an `--up` or `--down` address that does not resolve; the line names what it takes |
+| `graph` | Nodes and typed edges as JSON | 0 |
+| `view` | Rebuild the monitor from the ledger | 0 |
+| `exec` | Run; compute only what is new | 0 the run ended ok, even with a blocking check failing: that is for `--strict` and `submit`. 1 a cell failed, or the script cannot be read. 2 the run ended ok but, with `--strict`, a blocking check fails or the ledger is refused (4.6), or, with `--cold`, a result was not reproduced. 3 locked. A failed cell gives 1 whatever the flags |
+| `plan` | Print what the script declares, without running it, and rebuild the monitor, which draws it | 0. 1 the script cannot be read |
+| `status` | One-screen summary; with `--at K`, the state at ledger position K as the replay shows it | 0, also with no ledger and for a K outside it (the answer is `0 runs, last planned`, or the whole ledger) |
+| `log` | The event list, the Ledger view's twin: one line per event, the last `--limit` lines when more match | 0, also when no event matches (`no event matches`). 1 `--kind` is not an event type of 4.3; the line names the types (S69) |
+| `submit` | Gate: last run clean, no blocking check failing, and the ledger-derived checks agree when recomputed | 0 submittable. 2 not, which includes a script that was never run |
+| `review` | Record a review of the current version of a result or decision, with exactly one verdict: `--ok` or `--reject` | 0 recorded. 1 nothing current has that name or key, or the verdict is missing or given twice (nothing is recorded). 3 locked |
+| `apply` | Validate a data-form patch from the monitor and append the lines it names (4.9) | 0 appended. 1 the patch is invalid or cannot be read, and nothing changed. 3 locked |
+| `gc` | Drop the cache files of results that are not current; the ledger is not touched | 0, also when there is no cache. 3 locked |
+| `export` | Standalone notebook (4.10); `--target` may be `*` | 0 written. 1 no script at that path, no folder for the output, or a target that is not a live claim or a current result |
 
-**Exit codes.** 0 ok. 1 a cell failed, or the command could not do what was asked: an invalid patch, an export target that is not live, a query that finds nothing or an address that does not resolve. 2 `--strict`, `--cold` or `submit` failed. 3 another run holds the lock.
+**Exit codes.** 0: the command did what was asked. 1: it could not. For `exec` that is a failed cell. For the others it is a name or address that does not resolve, a `find` with no match, a value an option does not take, an invalid patch, or a file that cannot be read or written. 2: a gate refused: `submit`, `exec --strict`, `exec --cold`. 3: another wf process holds the lock; only `exec`, `review`, `apply` and `gc` take it, and readers never wait. Three more hold for every command. A damaged ledger, an operating-system error or an error inside wf exits 1 with one line on stderr and no traceback (an internal error's traceback goes to a file under `.wf/`, S61). An interrupt exits 130. A command line the parser rejects (an unknown command or option, a missing argument, text where `--at`, `--from`, `--to` or `log --limit` wants a number) exits 2 with a usage message before anything runs: that is argparse's code, and it is the same number as a refused gate.
 
-**Registry.** A module adds a command with `@command(name, help, arg(...), ...)` from `base.py` (4.13). The function takes the parsed arguments and returns an exit code. `cli.main` builds argparse from the registry, so each owner edits only its own module. Commands by owner: kernel `exec plan status log submit review apply gc`; monitor `view`; export `export`; query `why trace show diff lessons find graph`.
+The codes are not even across commands of one kind, and the table says what each does today rather than what a rule would give (gap 64). A listing with nothing to list exits 0 from `log` and `lessons` and 1 from `find`. A script path that does not exist exits 1 from `exec`, `plan` and `export`, 2 from `submit`, 1 from the queries that look something up, and 0 from `status`, `log`, `lessons`, `graph`, `gc` and `view`, which answer as for an empty ledger (`view` writes a page). `find` and `log --kind` refuse a value they do not take; `lessons --type` and `status --at` accept any. `find --limit 0` is refused, `log --limit 0` is read as 2. One of these was changed, because it touched a gate: `review` with neither `--ok` nor `--reject` recorded `ok`, and `check_reviewed` reads that verdict, so `review` now takes exactly one of the two and otherwise exits 1 and records nothing (gap 67).
+
+**Registry.** A module adds a command with `@command(name, help, arg(...), ...)` from `base.py` (4.13). The function takes the parsed arguments and returns an exit code. `cli.main` builds argparse from the registry, so each owner edits only its own module. Commands by owner: kernel `exec plan status log submit review apply gc`; monitor `view`; export `export`; query `why trace show diff lessons find graph`. `--help` lists commands in the order their modules were first imported. That order differs between the two builds in one place: `export` is last in the package and before `view` in the single file.
 
 ### 4.12 Query layer: the ledger as a knowledge graph
 
@@ -806,7 +888,7 @@ decision outliers             bba1c7f9  run 7  current {"method": "winsorize", "
 
 ### 4.13 Packaging rules
 
-The tool ships as one file, but several owners write it in parallel. So it is built as a package, `wf/`, that `python -m wf` runs from the repo root, and phase 5 concatenates the modules into `dist/wf.py`. These rules make the concatenation safe. A layout test enforces 1 to 3.
+The tool ships as one file, but several owners write it in parallel. So it is built as a package, `wf/`, that `python -m wf` runs from the repo root, and phase 5 concatenates the modules into `dist/wf.py`. These rules make the concatenation safe. A layout test enforces 1 to 3, and the packager, `tools/package.py` (Appendix A), refuses to build a module that breaks one.
 
 **Module order.** The import graph is acyclic, and a module imports only modules before it: `base`, `core`, `ledger`, `cells`, `derive`, `shim`, `island`, `query`, `export`, `monitor`, `kernel`, `cli`.
 
@@ -817,15 +899,24 @@ The tool ships as one file, but several owners write it in parallel. So it is bu
 5. **The WF-CORE block** in `core.py`, between `# ==== WF-CORE-BEGIN ====` and `# ==== WF-CORE-END ====`, stays self-contained: its own imports, no names from other modules. It is pasted into notebooks verbatim. It holds hashing, digests, seeds, claim rendering, and the digester and serializer registries.
 6. **The command registry.** `base.py` holds the version, the verbs (`VERBS`, `CHECK_VERBS`), `WfError`, the command registry and `--set` parsing. Importing a module registers its commands; `cli.main` builds argparse from the registry (4.11). No owner edits a shared argument parser.
 
+**What the packager writes.** `tools/package.py` is the reference; this is what to check it against. `dist/wf.py` is, in order: a header (the shebang line, then a docstring that names the version and the sources hash); any `from __future__` lines; then the text of each module in the module order above, followed by `__init__` and `__main__`. Each module sits under a line of `# `, 64 `=` and ` wf/<module>.py`, with its relative imports removed (`from .a import b as c` leaves `c = b`) and the blank lines at its ends trimmed. `__init__` comes after `cli` because it only sets `__version__` and `__all__`; `__main__` comes last because it calls `main()` when the file is run. The module order is read from the `Import graph` line of `contracts/README.md`.
+
+- **The sources hash** in the header is the first 32 hex digits of sha256 over, for each of those modules in that order, the bytes `wf/<module>.py`, a NUL, the module's text and a NUL, and then `wf/monitor.template.html`, a NUL and the template's text.
+- **The template.** In the package `monitor.py` has the top-level line `_TEMPLATE_INLINE = None`, and `_template()` reads `wf/monitor.template.html` from beside the module. The packager replaces that line with `_TEMPLATE_INLINE = """..."""  # wf/monitor.template.html`: a triple-quoted literal of the template's text in which every backslash is doubled, every third double quote in a row and every double quote at the very end is written `\"`, and a control character other than newline and tab is written `\xNN`.
+- **Checks.** The build stops, with one line per problem and nothing written, when a module breaks a rule above, when the single file does not parse, when the literal does not evaluate to the template exactly, or when the WF-CORE block differs from `core.py`'s. Two builds of the same sources are byte-identical.
+- **After the single file.** The packager copies it to `skills/wf/wf.py` where `skills/wf/SKILL.md` exists, rewrites the generated parts of this plan where the plan is in the folder (the appendices, section 0's numbers and 4.11's tables), and writes the sha256 of every build source to `.specs/wf/MANIFEST.sha256`. In a tree split from this plan the rewrite changes nothing (S70).
+
+Three things in the package cannot be found by reading names, so a tool that cuts the single file back into modules gets them wrong; the package is carried so that nobody has to. The kernel fills a script's namespace with `globals()[v] for v in VERBS`, so `kernel.py` must import every verb, `register_digester` and `register_serializer` included, though it never names them otherwise. `__init__`'s `__all__` names its exports as strings. And the order in which modules are first imported is the order of commands in `--help` (4.11).
+
 Interfaces between owners: `island.load_state(script)` opens the ledger beside the script and returns the derived state plus `meta`, `plan` and `export.shim`. `monitor.build_island(script)` adds `ask`; `monitor.render(island)` returns the page; `monitor.view(script)` writes it. Status, submit, queries and export read `load_state`.
 
-Tests choose the wf under test with `WF_CMD`: `pkg` (default, `python -m wf`), `poc`, `dist`, or a path to a `wf.py`. Tests drive the CLI and import `wf` only for pure functions (`derive`, `render`). The same suite therefore runs against the POC, the package and the single file.
+Tests choose the wf under test with `WF_CMD`: `pkg` (default, `python -m wf`), `poc` (the repository's `poc/wf.py`), `dist`, or a path to a `wf.py`. A value that is a path that exists is taken whole, so it may hold spaces; any other value is split as a shell would split it, so `-I /path/to/wf.py` passes a flag to Python. Tests drive the CLI and import `wf` only for pure functions (`derive`, `render`). The same suite therefore runs against the POC, the package and the single file.
 
 ---
 
 ## 5. The skill
 
-The protocol lives in the tool. The skill is a decision table and seven rules. Draft:
+The protocol lives in the tool. The skill is a decision table, one whole script and seven rules. The draft below is v0.1's; the built page is `skills/wf/SKILL.md` in the repository, and what the trials of phase 6 changed in it is listed after the draft.
 
 ````markdown
 ---
@@ -863,6 +954,14 @@ Rules
 The monitor is `monitor.html` beside the script. For a rerun without you: `python wf.py export analysis.py --target <claim or result> -o rerun.ipynb`.
 ````
 
+What the built page has that the draft does not, each from a measured failure (section 12, gap 68):
+
+- **A description that says when.** "Use when an analysis will be handed over, reviewed, revisited in a later session or reported from, when it holds data back for a confirmatory result, or to read or audit an analysis that was run with wf. A quick one-off number does not need it." The draft's "any data analysis" sends every small task through wf, where it costs 1.6 times the tokens and changes no answer.
+- **One whole script that runs as it stands**, about 35 lines: two files read with `ref`, a look cell, a join with `check_rows`, a check on a table's summary, a check on two results, a decision, a seeded bootstrap that takes no seed argument, and a claim citing results and the decision. With only the table of rows, every agent opened the API page, and the weaker model's first run failed about once per analysis.
+- **Three sentences under the script**: a handle is its data only inside a step (`h.value` elsewhere); a check's function gets one argument per handle, each the small view, never the rows; a claim cites fields by dotted path.
+- **Run the tool where it is.** `python <the skill's folder>/wf.py ...`; the draft's "copy it beside the script" was refused by the agents' sandbox seven times in one pilot.
+- **Rows for reading a data file, for a join (`check_rows`, which argument is which), and for auditing an analysis someone else ran** (ask, do not run; what `fix`, `open flag`, `budget` and `dropped` mean in `lessons`). The holdout row names `check_budget`.
+
 Two modes, same tool:
 
 - **Trace-first (default, for discovery).** No plan is required. The agent explores, the ledger records, and the graph is a map of what was tried.
@@ -874,7 +973,7 @@ What the skill's reference files must also say, from the v0.1 build:
 - A what-if notebook and `wf exec --set` can differ on unseeded randomness downstream of an override (4.4).
 - Look cells must not have side effects (gap 17).
 - Never open a ledger or cache you did not make: cached results are pickles, and loading one runs code (gap 13).
-- A DuckDB table goes in through `ref(location, fingerprint)`, with the fingerprint function written by the caller (4.1).
+- A DuckDB table goes in through `ref(location, fingerprint)`, with the fingerprint function written by the caller; a file goes in through `ref(path)` alone (4.1).
 
 ---
 
@@ -970,7 +1069,7 @@ The result is worth reading. Exploration says -6.0% with a tight interval. The h
 
 | Measure | Plan budget | Measured |
 |---|---|---|
-| POC regenerated from Appendix A | 21 of 21 | 21 of 21 on the POC, and again on the package split from it |
+| POC regenerated from Appendix A of plan v0.1 | 21 of 21 | 21 of 21 on the POC, and again on the package split from it |
 | Unchanged rerun of the demo | Under 1 s beyond startup, 3 lines or fewer | 0.18 s, 3 lines |
 | S25: unchanged `exec` on the large fixture (24,000 events) | Under 2 s beyond startup | 0.46 s |
 | S25: `wf view` on the large fixture | Under 3 s | 0.25 s |
@@ -996,7 +1095,7 @@ The v0.1 build since covered scale on the large fixture (S25, S29, S38) and conc
 
 ## 8. What the POC gets wrong or skips
 
-A build must close 1 to 12, 16, 18, 19, 21, 22, 24 to 33, 39, 41 and 44. The others are limits to state plainly, not bugs to fix. Gaps 24 to 38 were found by the adversarial verifier of the v0.1 build, after every scenario passed; gaps 39 to 46 by the packaging work and the hardening round. Status is what the v0.1 build did; a new build starts from the "What to build" column.
+A build must close 1 to 12, 16, 18, 19, 21, 22, 24 to 33, 39, 41 and 44. The others are limits to state plainly, not bugs to fix. Gaps 24 to 38 were found by the adversarial verifier of the v0.1 build, after every scenario passed; gaps 39 to 46 by the packaging work and the hardening round; gaps 59 to 66 by an agent that rebuilt from this file alone, after the build. Status is what the v0.1 build did; a new build starts from the "What to build" column.
 
 | # | Gap | What to build | Status in the v0.1 build |
 |---|---|---|---|
@@ -1033,7 +1132,7 @@ A build must close 1 to 12, 16, 18, 19, 21, 22, 24 to 33, 39, 41 and 44. The oth
 | 31 | Hand-appended ledger lines, or a script calling the ledger writer, made `submit` pass: it trusted recorded outcomes (I2) | `submit` recomputes the ledger-derived checks; non-increasing `seq` reported; a review written during a run ignored and reported (I2) | Fixed in the hardening round, as detection (see 35). Best effort, frozen: do not extend |
 | 32 | Replay to a position and the event list had no CLI (I11) | `wf status --at K` and `wf log` (4.11) | Fixed in the hardening round |
 | 33 | Python's `json.dumps` and JavaScript's `JSON.stringify` disagree on numbers (`1.0` vs `1`, `1e-07` vs `1e-7`), so the two notebooks differed, and an override arrived as float in one and int in the other | JavaScript number formatting for overrides; an integral override takes the numeric type of the script's value (4.5, 4.10) | Fixed in the hardening round (S53) |
-| 34 | Holdout budget through a copy: `h2 = step(copy, hold)` followed by three fits on `h2` spends one use. Counting every descendant would also charge a legitimate prep, fit and score chain. | A design decision (O1) | Kept. Open |
+| 34 | Holdout budget through a copy: `h2 = step(copy, hold)` followed by three fits on `h2` spends one use. Counting every descendant would also charge a legitimate prep, fit and score chain. | A step that returns protected data unchanged is an alias: same budget, not a use, its consumers count against the original (4.7) | Fixed (decision 29, `test_w_03`) |
 | 35 | In-process code can still write the ledger. The script runs in the runner's process. | Detection only (I2). Not a security boundary. | Kept |
 | 36 | Content hashes follow JSON: `{1: "x"}` hashes like `{"1": "x"}`, and a list like a tuple | State it | Kept |
 | 37 | `var` is empty for computed subscript keys, such as `res[name + str(k)] = step(...)` | State it | Kept |
@@ -1058,6 +1157,20 @@ A build must close 1 to 12, 16, 18, 19, 21, 22, 24 to 33, 39, 41 and 44. The oth
 | 57 | After `gc`, a recomputed key was not compared with its record, so an unseeded step's claims kept the old numbers | Compared; a difference is a `verify` event and a warning; views read the latest ok event of a key (S67) | Fixed in the final verification |
 | 58 | `wf apply` could write a line that does not parse (`res[007]`), so every command refused the script | Integer subscripts only for canonical integers; every written line must parse (S68) | Fixed in the final verification |
 | 53 | The smoke run's agents tripped on claim paths with brackets, on `find --kind decide` and unknown groups answering only "no match", and on `find --text` not reading step warnings | A hint naming dotted paths; `find` names the values it takes; `--text` reads warnings | Fixed in phase 6 |
+| 59 | The plan carried the single file, and phase 0 began by cutting it back into modules. The cut is not mechanical: the packager removes every relative import, and three dependencies cannot be found by reading names (verbs looked up through `globals()`, `__all__`'s strings, the order in which modules register commands) | Carry the tree the single file is built from; build it, and check it by its sha256 (section 0, 4.13, S70) | Fixed after the cold rebuild |
+| 60 | `tools/package.py`, `tools/plan_appendix.py`, `contracts/README.md` and the tests were named and not carried. The sources hash, the template literal and the place of `__init__` and `__main__` were unstated, so a rebuilt single file could not match | Appendices A to C carry them; 4.13 says what the packager writes; the packager runs in a tree split from the plan and leaves the plan unchanged | Fixed after the cold rebuild |
+| 61 | A file block ended at the first line of four backticks followed by the end marker, so a file holding that could not be carried, and an empty file came back as one newline | The fence is longer than any run of backticks in the file, and the block holds the file's bytes (S70) | Fixed after the cold rebuild |
+| 62 | 4.11 listed no options for `log`, and its exit-code paragraph contradicted its rows | 4.11's command and option tables are generated from the parser and tested against `--help`; exit codes are stated command by command, as the tool behaves (S71). Every option has help text | Fixed after the cold rebuild |
+| 63 | `wf log --kind bogus` answered `no event matches` and exited 0. The event types were written out in two places, and the ledger's list left out `peek` | One list in the ledger module, in 4.3's order; an unknown kind exits 1 and names the types, as `find` does (S69) | Fixed after the cold rebuild |
+| 64 | Commands of one kind exit differently: an empty listing is 0 from `log` and `lessons` and 1 from `find`; a script that does not exist is 1, 2 or 0 by command, and `view` writes a page for it; `lessons --type` and `status --at` accept any value; a rejected command line exits 2, the code of a refused gate; `--help` orders the commands differently in the two builds | State what each command does (4.11). Changing any of it is a decision for the owner | Kept, and stated |
+| 65 | The ownership table's globs missed real files: `tests/test_hardening.py` had no owner, `tests/test_package.py` matched no glob, and `tests/__init__.py`, which `unittest discover -t .` needs, was nowhere | Table corrected; a test matches every carried file to exactly one owner | Fixed after the cold rebuild |
+| 66 | Small things the plan left unsaid: what `.d` is for a dict result; that the demo deletes its target folder; that `WF_CMD` was split as a command line, so a path with spaces broke | Said (4.1, section 0); a `WF_CMD` that is a path that exists is taken whole | Fixed after the cold rebuild |
+| 67 | `wf review script NAME` with neither `--ok` nor `--reject` recorded the verdict `ok`, and with both it recorded `reject`: an approval by default, on the event `check_reviewed` gates on | `review` takes exactly one of `--ok` and `--reject`; otherwise one line, exit 1, nothing recorded (`test_p_02_a_review_needs_its_verdict`) | Fixed: a gate, so inside the stop rule |
+| 68 | The skill arm of the behavior experiment read the API page in every run and its first run failed about once per analysis (Haiku): the skill page showed rows of a table, not a whole script, and the three things agents got wrong were not on it (a check function gets the summary view, a step function takes no seed, a handle is not its value outside a step). A file needed a hand-written fingerprint function to be read by reference | The skill page carries one whole script that runs as it stands; `ref(path)` with no fingerprint hashes the file (`test_p_01_a_file_ref_needs_no_fingerprint`); the tool is run from the skill's folder, not copied; a row for auditing someone else's analysis | Fixed; measured in section 12 |
+| 69 | A table with repeated column names, or with a nullable column that is all missing, could not be described: the step failed with "could not be hashed or described" | Tables are digested by position, repeated names become `name#2`, and a column with no values has no min, max or mean | Fixed (`test_w_01`) |
+| 70 | A step error that the script catches itself left the run ok, and nothing said so: `submit` passed and `status` did not count the failed results | The run report, `status` (`F failed`) and `submit` name the caught failures. Still exit 0: recorded and labelled, never refused (I7) | Fixed (`test_w_02`) |
+| 71 | Found by using wf on a real analysis (a published forecast comparison, 29 results, 6 claims): `why` listed a check that had been renamed away as passing; `why` on a claim explained only the first of the results it cites; citing a decision in a claim drew the typed-number warning; a failing check that was then deleted left no trace in `lessons`; `status` said "0 blocking" for "none failing" | Queries list only checks still in the script; `why` on a claim gives each cited result its call and data path, and falls back to one line each beyond a screen; a cited decision is labelled `chosen`, with no warning; a new lesson type `dropped`; `status` says `N failing` | Fixed (class `RealTrial`) |
+| 72 | The behavior experiment's rule compared total tokens, and both arms were at the ceiling on every measure of correctness, so the experiment could price wf but not show a gain. An audit of a finished analysis, the reader's side, was not in the design | Section 12 now carries the audit part, the results, and what a next experiment needs: tasks long enough to lose the thread | Stated |
 
 ---
 
@@ -1066,7 +1179,7 @@ A build must close 1 to 12, 16, 18, 19, 21, 22, 24 to 33, 39, 41 and 44. The oth
 Each phase ends with commands whose output is pasted into the report. "Done" without output is not done. Every merge of a phase is followed by an adversarial verification (section 10). A verification that breaks an invariant adds a hardening round, owned by the package whose code broke, and that round lands before the next phases are verified.
 
 ```text
-phase 0  contracts and fixtures (lead) ................ commit pinned; every brief starts from it
+phase 0  regenerate, contracts, fixtures (lead) ....... commit pinned; every brief starts from it
 phase 1  kernel (A)  ||  phase 2  monitor (B) ......... merge, verify, harden if an invariant broke
 phase 3  export (C)  ||  phase 4  query (D) ........... built from the merged 1+2; verified after the hardening lands
 phase 5  packaging (E) ................................ may run alongside 3, 4 and the hardening round
@@ -1074,18 +1187,18 @@ phase 6  smoke run, then behavior experiment (F) ...... smoke run is part of don
 phase 7  hook layer (G, optional) ..................... not run in the v0.1 build
 ```
 
-### Phase 0: contracts and fixtures (lead)
+### Phase 0: regenerate, contracts and fixtures (lead)
 
-- Regenerate the POC from Appendix A and run it: 21 of 21.
-- Split the POC kernel into the `wf/` package by the rules in 4.13, and run the 21 scenarios again against the package, so the split is faithful before anything changes.
-- Write `contracts/`: the two schemas from Appendix B (`split.py` writes them), and `contracts/README.md` with the ownership table of section 10 and a place for every decision the lead takes during the build.
-- Put the verbs, `WfError`, the command registry and API stubs in `base.py`, so parallel packages never edit one argument parser.
-- Freeze fixtures: the POC ledger, the island it derives, the three exported notebooks, and a large fixture of at least 20,000 events and 1,000 nodes from a generator script, with its frozen island.
-- Port the scenarios to `unittest`. Add the contract tests (both schemas validate the fixtures; `alive` equals derive on the prefix at every position of the POC ledger) and the layout tests of 4.13.
+- Regenerate the tree and build it, exactly as section 0 says: split, `python tools/package.py`, check the sha256 and that the packager left this plan unchanged, then the suite on the package and on the single file. Nothing changes before both runs are green. There is nothing to cut apart: the package is carried, and `dist/wf.py` is built from it.
+- Read `contracts/README.md` (Appendix B). It is the previous lead's record: the ownership table of section 10, the packaging rules, and every decision that build took. Continue it. Write the decisions the new requirements need into it, and show them to the owner before phase 1.
+- `base.py` holds the verbs, `WfError`, the command registry and `--set` parsing, so parallel packages never edit one argument parser. A new command is one `@command` in its owner's module, with help text on every option; 4.11's tables follow when the packager runs.
+- For each new requirement, write its scenario into section 11 and a test named for it, and show the test failing before the change (section 10, rule 4).
+- Fixtures. The frozen fixtures are not in this file, and Appendix C lists the tests that skip without them: the contract tests on the POC ledger, and every browser scenario (S28 to S33). The large fixture can be rebuilt here: `python tests/fixtures/large/make_large.py OUT` writes it (at least 20,000 events and 1,000 nodes), and its frozen island is the island of `OUT/monitor.html` (`tests.helpers.island`), saved as gzipped JSON in `tests/fixtures/large/island.json.gz`. The POC fixtures (its ledger, the island derived from it, three notebooks it exported) can only be rebuilt from the POC, which is Appendix A of plan v0.1, with the repository's `tools/freeze_fixtures.py`. Where they cannot be had, those tests stay skipped: say so in the report, and do not count S28 to S33 as covered.
+- After any change to the package, the tests, the contracts or the demo, run `python tools/package.py`. It rebuilds `dist/wf.py` and rewrites the generated parts of this plan, so the plan the build hands on carries the tree it built. `test_package_is_deterministic_and_current` fails until it has run.
 - Record baseline numbers on the large fixture.
 - Commit, and pin that commit. Every implementer brief names it as its base.
 
-Pass: both schemas validate the fixtures. S1 to S17 and Q1 to Q4 are green against the POC and against the package. The contract and layout tests are green.
+Pass: the build has the sha256 section 0 states, and the packager leaves the plan unchanged. The suite is green on the package and on the single file, with no skip beyond those Appendix C lists and those of the machine (Node, Playwright, DuckDB, `jsonschema`). The contract and layout tests are green. The contracts carry the decisions for the new requirements.
 
 ### Phase 1: kernel (work package A)
 
@@ -1118,7 +1231,7 @@ Pass: Q1 to Q4 and S38 to S43 are green. Every default answer on the fixtures is
 ### Phase 5: skill packaging (work package E, alongside phases 3 and 4 and the hardening round)
 
 - `skills/wf/SKILL.md` from section 5, plus `reference/` files for the API, the check presets, the query commands and the troubleshooting list.
-- `tools/package.py` concatenates the package into `dist/wf.py` by the rules in 4.13, with the monitor template inlined, so the tool is one file. It depends on the packaging rules, not on finished modules. Rebuild the single file from the final tree at the end.
+- `tools/package.py` concatenates the package into `dist/wf.py` by the rules in 4.13, with the monitor template inlined, so the tool is one file. It depends on the packaging rules, not on finished modules. Rebuild the single file from the final tree at the end. The packager also rewrites the generated parts of this plan (`tools/plan_appendix.py`): the appendices, section 0's numbers and 4.11's tables.
 - Bundle source in `.specs/wf/`.
 
 Pass: the skills checker reports zero findings for `skills/wf/` (the library's own `check_skills.py` where it exists, otherwise the stand-in of section 0). S37 is green.
@@ -1187,14 +1300,16 @@ File ownership:
 
 | Owner | Files |
 |---|---|
-| Lead | `wf/base.py` (version, verbs, `WfError`, command registry, `--set` parsing), `wf/island.py` (`load_state`), `wf/cli.py`, `wf/__init__.py`, `wf/__main__.py`, `contracts/**`, `demo/**`, `tests/helpers.py`, `tests/schemacheck.py`, `tests/run_ipynb.py`, `tests/test_contracts.py`, `tests/test_scenarios.py`, `tests/test_layout.py`, `tests/fixtures/**`, `tools/freeze_fixtures.py`, `tools/split.py` |
+| Lead | `wf/base.py` (version, verbs, `WfError`, command registry, `--set` parsing), `wf/island.py` (`load_state`), `wf/cli.py`, `wf/__init__.py`, `wf/__main__.py`, `contracts/**`, `demo/**`, `tests/__init__.py`, `tests/helpers.py`, `tests/schemacheck.py`, `tests/run_ipynb.py`, `tests/test_contracts.py`, `tests/test_scenarios.py`, `tests/test_layout.py`, `tests/test_hardening.py`, `tests/fixtures/**`, `tools/freeze_fixtures.py`, `tools/split.py`, `tools/plan_appendix.py` |
 | A kernel | `wf/core.py`, `wf/ledger.py`, `wf/kernel.py`, `wf/cells.py`, `wf/derive.py`, `tests/test_kernel_*.py` |
 | B monitor | `wf/monitor.py`, `wf/monitor.template.html`, `tests/browser/**`, `tests/test_monitor_*.py` |
 | C export | `wf/export.py`, `wf/shim.py`, `tests/test_export_*.py` |
 | D query | `wf/query.py`, `tests/test_query_*.py` |
-| E packaging | `skills/wf/**`, `.specs/wf/**`, `tools/package.py`, `tests/test_package_*.py` |
+| E packaging | `skills/wf/**`, `.specs/wf/**`, `tools/package.py`, `tools/check_skills.py`, `dist/wf.py`, `tests/test_package.py` |
 | F experiment | `experiments/**` |
 | G hooks | `skills/wf/hooks/**` |
+
+Every file the plan carries matches exactly one row, and a test checks it against this table and the copy in `contracts/README.md`. `tests/test_hardening.py` holds the hardening tests of every package in one file, so the lead owns it: an implementer puts a new hardening test in its own package's test file, or hands it to the lead. `tests/__init__.py` is empty, and makes `tests` the package that `python -m unittest discover -s tests -t .` needs.
 
 The schema checker in `tests/schemacheck.py` is standard library only; `jsonschema` cross-checks when it is installed.
 
@@ -1222,7 +1337,7 @@ The schema checker in `tests/schemacheck.py` is standard library only; `jsonsche
 
 S1 to S17 and Q1 to Q4 are in the POC and listed in section 7. S18 to S43 were written for the v0.1 build. S44 onward come from the adversarial verification of that build: one per rule it forced. In the v0.1 build all 48 scenarios then defined passed before the verifier broke invariants that none of them reached.
 
-Run everything with `python -m unittest discover -s tests -t .`. Set `WF_CMD` to choose the wf under test (4.13).
+Run everything with `python -m unittest discover -s tests -t .`. Set `WF_CMD` to choose the wf under test (4.13). Appendix C carries the tests and says which scenario each file covers. Most scenarios are a line here and a test there: the test is the exact statement. S69 to S71 come from the cold rebuild.
 
 | # | Scenario | Pass condition |
 |---|---|---|
@@ -1277,6 +1392,9 @@ Run everything with `python -m unittest discover -s tests -t .`. Set `WF_CMD` to
 | S66 | Two current results share a variable name (`df` rebound; two `append` lines) | `wf apply` refuses a reference to that name, naming the results; the composer does not offer it |
 | S67 | An unseeded step, `gc`, and its key coming back | The recomputed result is compared with the record; the difference is a `verify` event and a warning; claims read the new digest |
 | S68 | A result under the string key `"007"` | The patch writes `res["007"]`; no patch line that fails to parse is ever written |
+| S69 | `wf log --kind` with a value that is not an event type of 4.3 (`bogus`, `steps`, `STEP`, an empty value, one holding a newline), then with each of the thirteen types | Exit 1 and one line that names the types in 4.3's order, in `find`'s wording, the value printed safely; every type is accepted, and one that no event has still answers `no event matches`, exit 0. `--help` prints the same list. The ledger is not touched |
+| S70 | This file split into an empty folder by section 0's `split.py`, then `python tools/package.py` there. Separately, files that hold fences of three, four and five backticks and both block markers, and an empty file | Every block is the repository's file. `dist/wf.py` is byte-identical to the build's and has the sha256 section 0 states. The packager reports the plan unchanged, and it is. Each hostile file comes back byte for byte |
+| S71 | 4.11's tables against `wf --help` and every command's `--help` | The same commands; for each, the same options, each with help text. The exit-code table has one row per command, in the same order |
 
 ---
 
@@ -1299,7 +1417,30 @@ The question the POC cannot answer: does the skill make a real agent's analysis 
 
 **Recall test.** A second, smaller run for the query layer. Start a fresh session on a finished ledger with no other context. Ask three questions: what was concluded, why one specific number is what it is, and what was tried and dropped. Arm A may read the script and the files. Arm B may also use `wf lessons`, `wf why` and `wf trace`. Score correctness against the ledger, and count tokens read. Three ledgers, three runs per cell.
 
+**Audit test** (added by the v0.2 build, because the first two parts measure the author and the record is for the reader). An auditor gets a finished analysis, its report and its data, in one of two forms that state the same numbers: the plain final script (arm A), or the wf script with its ledger and the skill (arm B). Seven cases built from one scripted author history each: two clean, and five with one planted flaw (a stale number in the report, a holdout scored twice with the better result reported, a join that inflates a total with no check written, a specification changed after the estimate was seen, a number from an unseeded step). The auditor writes a verdict and a list of problems by kind; grading is exact. Two of the cases depend on history, which a final script cannot show by construction: report every case on its own row and never a total.
+
 **Decision rule.** Ship the skill when B recovers at least as many planted findings as A, reproduces every time, and costs no more than 1.25 times A in tokens. If B explores less than A, the friction is in the skill text or the run report: fix those and rerun the losing task before touching the kernel. For the recall test, B should answer at least as correctly as A on fewer tokens read. If it does not use the queries, shorten the skill rows that point to them before changing the tool.
+
+**Results of the v0.2 build** (182 headless runs on two current models, a small and a mid-size one; harness and tables in `experiments/behavior/`).
+
+| Part | Measure | Without wf | With wf |
+|---|---|---|---|
+| Analysis, 30 runs per arm | Planted findings recovered, answer correct, reproduces | all, in every run | all, in every run |
+| | Tokens per run, small / mid model | 149k / 97k | 396k / 180k (2.65x, 1.85x); 240k / 155k (1.61x, 1.60x) with the revised skill page |
+| Recall, 18 runs per arm | Fields right | 90 of 90 | 90 of 90 |
+| | Tokens per run | 236k / 170k | 206k / 124k (0.87x, 0.73x) |
+| Audit, 28 runs per arm | Flaws a final script can show (3 cases) | 12 of 12 | 12 of 12 |
+| | Flaws only history shows (2 cases) | 0 of 8 | 8 of 8 |
+| | False alarms on the clean cases | 0 | 0 |
+| | Tokens per audit | 161k / 117k | 297k / 185k (1.84x, 1.57x) |
+
+What follows from it:
+
+- The analysis rule fails on cost and cannot speak on correctness: both arms sat at the ceiling. On a short analysis in one sitting, wf buys the record, not a better answer, for about three fixed turns (load the skill, run, read the report). The skill's description was changed to say when to reach for it (section 5), and one revision of the skill page took the cost from 2.65x to 1.61x on the small model.
+- The recall rule passes: the ledger is cheaper to question than the files are to read, and as correct.
+- The audit shows what the record adds for a reader, and its limit: the two history flaws are invisible in a final script, and an author who commits every step to version control would leave that history too.
+- Hooks (section 6) stay unbuilt: no run needed enforcing. In the model-choice task the skill arm protected the test data in 8 of 10 runs but wrote a budget check in 2 of 10; `lessons` reports an overspent budget either way.
+- The measure to change next time: total tokens follow the number of turns, so a ratio on a four-turn task prices the fixed turns and little else. Report the fixed cost in turns, and use tasks long enough to lose the thread (several sessions, or a context summarized part way), which is where the claim for wf lies and where nothing has been measured.
 
 ---
 
@@ -1307,18 +1448,18 @@ The question the POC cannot answer: does the skill make a real agent's analysis 
 
 ### Taken
 
-Rows 1 to 12 are v0.1's defaults as the build applied them. Rows 13 to 21 are decisions the build had to take where v0.1 was silent. Rows 22 to 24 are the owner's, after the architecture review.
+Rows 1 to 12 are v0.1's defaults as the build applied them. Rows 13 to 21 are decisions the build had to take where v0.1 was silent. Rows 22 to 24 are the owner's, after the architecture review. Rows 25 to 28 follow the cold rebuild from this file alone. Rows 29 and 30 follow the trials of phase 6.
 
 | # | Decision | Chosen |
 |---|---|---|
 | 1 | Name and location | `wf`. Ledger in `.wf/` beside the script. |
 | 2 | Canonical form | The `# %%` script. Notebooks are exports, per claim and whole-script. |
-| 3 | Serialization | Pickle for anything, parquet for tables when it round-trips, by-reference handles with a caller's fingerprint function (DuckDB is one use) |
+| 3 | Serialization | Pickle for anything, parquet for tables when it round-trips, by-reference handles with a caller's fingerprint function (DuckDB is one use) or, for a file, wf's own |
 | 4 | Gate policy | Checks advisory unless marked blocking. `wf submit` is the gate. Holdout budget 1. |
 | 5 | Detail panel during replay | Follows the replay position |
 | 6 | Visual style | The POC's token block |
 | 7 | Test runner | Standard library `unittest`, to stay dependency-free |
-| 8 | Hook layer | Deferred until after the behavior experiment. No hooks before phase 7. |
+| 8 | Hook layer | Deferred until after the behavior experiment. No hooks before phase 7. After the experiment: not built, nothing in 182 runs needed enforcing (section 12) |
 | 9 | Tolerance for "same result" | Relative $10^{-9}$ on digest numbers when hashes differ, and only when the digest shows the whole value; otherwise "summary matches only", which is not a reproduction (refined by the owner after the review, 4.10) |
 | 10 | Where the builders run | Wherever Fable and Opus are available. The closed environment is the target, not the workshop. |
 | 11 | Lessons across analyses | `wf lessons --json` lines, and `wf lessons --export FILE` with a defined lesson identity. A project memory keeps the sentence and the ledger ids as pointers. |
@@ -1332,9 +1473,15 @@ Rows 1 to 12 are v0.1's defaults as the build applied them. Rows 13 to 21 are de
 | 19 | `wf apply` | Data-form patches: nine forms, the lines written by wf (4.9; replaced the whitelist grammar after the review) |
 | 20 | Exit codes | 0 ok; 1 failed or could not do what was asked, including a query miss; 2 gate failed; 3 locked (4.11) |
 | 21 | One CLI, many owners | A command registry in `base.py`; the package concatenates into one file (4.13) |
-| 22 | What Appendix A carries | The built tool and its demo, generated from the build and tested to equal it; the POC stays in plan v0.1 |
+| 22 | What Appendix A carries | The built tool, generated from the build and tested to equal it; the POC stays in plan v0.1. Since the cold rebuild it is carried as its tree (row 25) |
 | 23 | I2 | The honest-process assumption stated; ledger checks are best-effort tamper detection; prevention belongs to hooks |
 | 24 | A hash chain (O2) | Not built: it would detect only what the threat-model line puts outside |
+| 25 | What the plan carries | The tree the tool is built from, as file blocks: the package, the packager and the demo (A), the contracts with the lead's `README.md` (B), the tests (C). The single file is built from it and checked by its sha256, not printed. No tool to cut the single file back into modules: with the package carried, none is needed |
+| 26 | Tests that need what the plan does not carry | Marked `@needs(path)`: they skip and name the file. The frozen fixtures, the skill folder and the POC stay in the repository |
+| 27 | 4.11 | The command and option tables are generated from the command registry and tested against `--help`. Exit codes are stated per command as the tool behaves; where commands of one kind differ, nothing was changed (gap 64) |
+| 28 | `wf log --kind` | A value that is not an event type exits 1 and names the types, as `find` does for its filters. A type that no event has still answers `no event matches`, exit 0 |
+| 29 | The holdout budget through an intermediate step (was O1) | A step that returns protected data unchanged is an alias of it and its consumers count against the original; a step that changes the data is one use, and a prep, fit and score chain is left alone (4.7) |
+| 30 | When the skill is for | An analysis that will be handed over, reviewed, revisited or reported from, or that holds data back; not a quick one-off number. From the behavior experiment (section 12) |
 
 ### Open
 
@@ -1342,29 +1489,28 @@ Defaults are what the plan assumes if nothing is said.
 
 | # | Decision | Default |
 |---|---|---|
-| O1 | What a holdout budget counts when protected data flows through an intermediate step. Today only direct consumers count, so a copy step launders the budget (gap 34). Counting every descendant would also charge a legitimate prep, fit and score chain. | Direct consumers only, stated as a limit |
-| O3 | Whether to vendor the skills library's checker into the plan or the repository, or write its rules here. Phase 5's pass condition depends on it, and the v0.1 build did not have it. | The stand-in's stated rules (section 0); run the library's checker before shipping there |
+| O3 | Whether to vendor the skills library's checker into the plan or the repository, or write its rules here. Phase 5's pass condition depends on it, and the v0.1 build did not have it. | The stand-in's stated rules (section 0); run the library's checker before shipping there. Still open after the v0.2 build: no such checker was on the build machine |
 
 ---
 
 ## 14. Kickoff prompt
 
 ```text
-You are the lead for building `wf`, an analytical workflow kernel. The plan, the contracts, the contract
-schemas and the built tool (v0.2) with a demo are in wf-build-plan.md. Read sections 0 to 14 before doing
-anything. Skim the headings of the appendices.
+You are the lead for building `wf`, an analytical workflow kernel. The plan, the contracts and the built
+tool (v0.2) are in wf-build-plan.md: the tool is carried as its tree, with the packager, a demo and the
+tests. Read sections 0 to 14 before doing anything. Skim the headings of the appendices.
 
-Step 1. Regenerate the tool and run the demo exactly as section 0 says. Paste the last lines of each
-command. If any fails, stop and tell me.
+Step 1. Put wf-build-plan.md in an empty folder and do exactly what section 0 says: split, build, check
+the sha256 and that the packager left the plan unchanged, run the suite on the package and on the single
+file, run the demo. Paste the last lines of each command. If any fails, stop and tell me.
 
 Step 2. Open the generated work/monitor.html and read section 7 against it, so you know what the product
 should feel like.
 
-Step 3. Phase 0 from section 9, starting from the tool: split wf.py into the wf/ package at its module
-markers by the rules in 4.13, write contracts/ from section 4 and Appendix B, freeze the fixtures, and get
-the acceptance tests of section 11 green (the repository's tests/ if you have it, otherwise write them).
-Commit and pin that commit. Show me the contracts and what the new requirements change in them before you
-go on.
+Step 3. Phase 0 from section 9, starting from the tree you built: read contracts/README.md and continue
+it, write a scenario and a failing test for each new requirement, and rebuild the fixtures you can. Tell
+me which tests still skip and why. Commit and pin that commit. Show me the contracts and what the new
+requirements change in them before you go on.
 
 Step 4. Build only what the new requirements change, in the phases of section 9, with one Opus subagent
 per work package, using the task template and the file ownership table in section 10, all starting from
@@ -1373,8 +1519,9 @@ commands, the attack list of section 10 and the threat-model line of section 2 o
 works inside the line becomes a scenario and a hardening task for the package that owns the code; one
 round, then the stop rule.
 
-Step 5. Rebuild the single file from the final tree. Run the phase 6 smoke run with fresh agents that get
-only the skill, and fix what they trip on.
+Step 5. Rebuild the single file from the final tree with python tools/package.py, which also rewrites
+the generated parts of the plan. Run the phase 6 smoke run with fresh agents that get only the skill, and
+fix what they trip on.
 
 Rules. You alone change contracts. Record every decision you take, and every small cross-package fix you
 make yourself, in contracts/README.md. One owner per file. No new dependencies, no network, no hooks
@@ -1402,39 +1549,18 @@ Claude Code documentation, read on 2026-12-06:
 
 ---
 
-## Appendix A: the built tool
+## Appendix A: the tool
 
-Normative: this is the tool the plan describes, as built (version 0.2.0.dev0, 6987 lines, sha256 `65bc22500e2324c5c3c02a3d6dce217dce3b5e680a795170b3f2bd247bf61dda`). `split.py` (section 0) writes it to `wf.py`, with the demo analysis to `demo/session.py`. It is generated from the build by `tools/plan_appendix.py`, and a test checks that it equals `dist/wf.py`, so this file always carries the tool it describes. A new build starts here: regenerate, run the demo and the acceptance tests, then change what the new requirements change (section 9).
+Normative: this is the tool the plan describes, as built. It is carried as the tree it is built from: the `wf/` package, the packager and the demo here, the contracts in Appendix B and the tests in Appendix C. `split.py` (section 0) writes every block to the path its marker names, byte for byte as the repository has it. `dist/wf.py`, the single file, is not printed: `python tools/package.py` builds it from the package by the rules of 4.13, and section 0 states its sha256. The appendices are generated from the tree by `tools/plan_appendix.py`, and a test splits this file into an empty folder, builds there, and checks that the single file and this plan come out the same (S70). A new build starts here: split, build, run the tests, then change what the new requirements change (section 9).
 
-The acceptance tests are in the repository, not here: several of them need fixtures that are not text (a frozen large ledger), Node and Playwright. Section 11 states every scenario; this table says where each is tested.
+### The package
 
-| Test file | Covers | Tests |
-|---|---|---|
-| `tests/test_contracts.py` | the schemas; replay at every ledger position equals derive (4.6) | 8 |
-| `tests/test_export_scenarios.py` | S6, S34 to S36 | 4 |
-| `tests/test_hardening.py` | one test per hardening rule: S44 to S59 (round 1), then round 2 and the architecture review | 34 |
-| `tests/test_kernel_scenarios.py` | S18 to S27 | 10 |
-| `tests/test_layout.py` | the packaging rules (4.13), on every module | 3 |
-| `tests/test_monitor_browser.py` | S28 to S33 | 7 |
-| `tests/test_package.py` | S37; the single file is current, the plan carries it, the skill folder passes its checker | 5 |
-| `tests/test_query_scenarios.py` | S38 to S43 | 9 |
-| `tests/test_scenarios.py` | S1 to S17; Q1 to Q4 | 21 |
+The modules of `wf/` in build order (4.13), then the monitor's page template, which the packager inlines.
 
-### `wf.py`
+### `wf/base.py`
 
-<!-- wf:file wf.py -->
+<!-- wf:file wf/base.py -->
 ````python
-#!/usr/bin/env python3
-"""wf 0.2.0.dev0: run an analysis as a recorded, reproducible workflow. One file, standard library only.
-
-    python wf.py exec analysis.py      run a `# %%` script; only new work is computed
-    python wf.py --help                every command
-
-Generated by tools/package.py from the wf/ package and wf/monitor.template.html (sources sha256 7196fe52fc0fa6f735eb1016f622108c).
-Do not edit this file: change the modules and rebuild.
-"""
-
-# ================================================================ wf/base.py
 """Names every module shares: the version, the verbs, the error type, and the command registry.
 
 Packaging contract (contracts/README.md): every module in wf/ imports its siblings only as
@@ -1443,7 +1569,7 @@ define the same top-level name, so tools/package.py can concatenate them into on
 """
 import json
 
-VERSION = "0.2.0.dev0"
+VERSION = "0.2.0"
 VERBS = {"step", "decide", "check", "claim", "trials", "check_rows", "check_budget",
          "check_lineage", "check_confirmatory", "check_reviewed",
          "ref", "register_digester", "register_serializer"}   # build additions (contracts/README.md, API)
@@ -1504,16 +1630,20 @@ def tty(text, limit=200):
     if limit and len(s) > limit:
         s = s[:limit] + "... (+%d characters)" % (len(s) - limit)
     return s
+````
+<!-- wf:end -->
 
+### `wf/core.py`
 
-# ================================================================ wf/core.py
+<!-- wf:file wf/core.py -->
+````python
 """Hashing, digests, seeds and claim rendering.
 
 The block between the WF-CORE markers is inlined verbatim into exported notebooks (see shim.py),
 so it must stay self-contained: standard library only, its own imports, no names from other modules.
 """
 # ==== WF-CORE-BEGIN ====  (this block is inlined verbatim into exported notebooks)
-import copy, hashlib, json, math, random, re, string, sys, zlib
+import copy, hashlib, json, math, os, random, re, string, sys, zlib
 
 _DIGESTERS, _SERIALIZERS = [], []   # (type, fn) and (type, dump, load); the latest registration wins
 
@@ -1679,20 +1809,23 @@ def digest(o):
     pd, np = _pd(), _np()
     if pd is not None and isinstance(o, pd.DataFrame):
         cols = []
-        for c in list(o.columns)[:40]:
-            s = o[c]
-            if isinstance(s, pd.DataFrame):  # a repeated column name: describe the first of them
-                s = s.iloc[:, 0]
+        for i, c in enumerate(list(o.columns)[:40]):
+            s = o.iloc[:, i]  # by position: a repeated column name is described once for each of its columns (W)
             d = {"name": str(c), "dtype": str(s.dtype), "nulls": int(s.isna().sum())}
             if pd.api.types.is_numeric_dtype(s) and s.dtype.kind in "biuf":
-                if len(s):
-                    d.update(min=_j(float(s.min())), max=_j(float(s.max())), mean=_j(float(s.mean())))
+                x = s.dropna()  # a nullable column (Int64, boolean, Float64) with no values has no min, max or mean
+                if len(x):
+                    d.update(min=_j(float(x.min())), max=_j(float(x.max())), mean=_j(float(x.mean())))
             else:
                 d["unique"] = int(s.nunique(dropna=True))
                 d["top"] = [[_j(k if isinstance(k, (str, int, float, bool)) else str(k)), int(v)]
                             for k, v in s.value_counts(dropna=True).head(3).items()]
             cols.append(d)
-        head = json.loads(o.head(5).to_json(orient="records", date_format="iso", default_handler=str))
+        h = o.head(5)
+        names = _uniq_names([str(c) for c in o.columns])
+        if names != [str(c) for c in o.columns]:  # head rows are JSON objects: a repeated name is shown as name#2
+            h = h.set_axis(names, axis=1)
+        head = json.loads(h.to_json(orient="records", date_format="iso", default_handler=str))
         ix = o.index  # the head rows do not show the index: say whether it is the default 0..n-1 (section 16)
         rng = type(ix).__name__ == "RangeIndex" and ix.start == 0 and ix.step == 1
         return {"type": "table", "rows": int(len(o)), "cols": int(o.shape[1]),
@@ -1719,14 +1852,34 @@ def digest(o):
     return d
 
 
+def _uniq_names(names):
+    """Column names as keys of a JSON object: the second and later uses of a name become name#2, name#3, ... (a name
+    already taken is skipped)."""
+    taken, seen, out = set(names), {}, []
+    for n in names:
+        if n in seen:
+            k = seen[n] + 1
+            while "%s#%d" % (n, k) in taken:
+                k += 1
+            seen[n] = k
+            n = "%s#%d" % (n, k)
+            taken.add(n)
+        else:
+            seen[n] = 1
+        out.append(n)
+    return out
+
+
 def view_of(dg):
-    """What predicates and claim templates receive: a record's dict, a table's summary, a scalar."""
+    """What predicates and claim templates receive: a record's dict, a table's summary, a scalar. A repeated column
+    name is keyed name#2, name#3, ... as in the digest's head rows."""
     t = dg.get("type")
     if t in ("record", "list", "scalar"):
         return dg.get("value")
     if t == "table":
+        cs = dg["columns"]
         return {"rows": dg["rows"], "cols": dg["cols"], "nulls": dg["nulls"],
-                "columns": {c["name"]: c for c in dg["columns"]}}
+                "columns": dict(zip(_uniq_names([c["name"] for c in cs]), cs))}
     return dg
 
 
@@ -1815,6 +1968,19 @@ def verdict(out, dg, rec_out, rec_dg, rtol=1e-9):
         elif x != y:
             return "differs"
     return "equal within tolerance" if _complete(dg) and _complete(rec_dg) else "summary matches only"
+
+
+def file_fingerprint(path, whole=64 << 20):
+    """The fingerprint ref() gives a file when the caller gives none: a hash of its bytes up to 64 MB, and of its
+    size and modification time beyond that (reading a large file on every run would cost more than the run)."""
+    size = os.path.getsize(path)
+    if size > whole:
+        return "size:%d:mtime:%d" % (size, os.stat(path).st_mtime_ns)
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return "sha256:" + h.hexdigest()[:32]
 # ==== WF-CORE-END ====
 
 
@@ -1830,9 +1996,13 @@ def _key(*parts):
 def seed_from(name, a_spec, k_spec):
     """Default seed (gap 16): from the step name, its input keys and its literal parameters, not its position."""
     return int(_key("seed", name, a_spec, k_spec)[:8], 16) & 0x7FFFFFFF
+````
+<!-- wf:end -->
 
+### `wf/ledger.py`
 
-# ================================================================ wf/ledger.py
+<!-- wf:file wf/ledger.py -->
+````python
 """The ledger: the append-only event log .wf/ledger.jsonl, its in-memory indexes, and the writer lock (I1, I2).
 
 The indexes are updated per event as the ledger is read or written, so no verb rescans the ledger (gap 7).
@@ -1841,6 +2011,7 @@ run_end.left; derive() runs the same class over the events it is given.
 """
 import json, os, time
 
+from .base import WfError
 
 
 class _Membership:
@@ -1934,8 +2105,12 @@ _EV_TYPES = {
     "check": {"ok": bool, "blocking": bool, "src": str, "detail": str, "note": str, "args": dict, "cached": bool},
     "claim": {"warnings": "strs", "cached": bool},
     "review": {"verdict": str, "by": str, "note": str},
+    "peek": {},
     "repair": {"dropped_bytes": "int", "dropped": str},
 }
+# Every event type, in the order of the table in plan 4.3. This is the one list: the keys of the table above, so a
+# type cannot be added without saying what its fields hold. `wf log --kind` checks against it and prints it (S69).
+EVENT_TYPES = tuple(_EV_TYPES)
 
 
 def _typed(v, want):
@@ -2070,6 +2245,8 @@ class _State:
         self.peeks = {}      # protected key -> positions of peeks
         self.slot_keys = {}  # step slot (name, occ) -> {key: position of its first fill}, dead keys included (V)
         self.key_slots = {}  # step key -> {slot (name, occ): position of its first fill}
+        self.alias = {}      # alias key -> the protected key it copies (W3, derive._alias_roots)
+        self.aliases_of = {} # protected key -> {alias key: position of its first event}
         self.rev = {}        # node key -> review events
         self.prot = []       # protected node keys, in order of first appearance
         self.pdesc = {}      # protected key -> keys of nodes that descend from it
@@ -2154,6 +2331,14 @@ def _index(e):
                 c = S.cons.setdefault(i, [])
                 if k not in c:
                     c.append(k)
+            if e.get("status") == "ok" and k not in S.alias:  # W3: the same rule as derive._alias_roots
+                for i in ins:
+                    ie = S.idx.get(i) or {}
+                    r = S.alias.get(i, i if ie.get("protected") else None)
+                    if r is not None and ie.get("t") == "step" and ie.get("status") == "ok" and ie.get("out") == S.idx[k].get("out"):
+                        S.alias[k] = r
+                        S.aliases_of.setdefault(r, {})[k] = S.first[k]
+                        break
         else:
             S.inp.setdefault(k, [])
         if new:
@@ -2346,12 +2531,18 @@ def _lock_drop(tok):
             os.remove(path)
         except OSError:
             pass
+````
+<!-- wf:end -->
 
+### `wf/cells.py`
 
-# ================================================================ wf/cells.py
+<!-- wf:file wf/cells.py -->
+````python
 """Cells: split a `# %%` script, classify each cell (record, defs, look), and read the declared plan without running it."""
 import ast, re
 
+from .base import CONTROL_KW, VERBS, WfError, tty
+from .core import _sha
 
 # ---------------------------------------------------------------- cells and runs
 
@@ -2804,9 +2995,13 @@ def static_plan(cells):
         for stmt in ast.parse(src).body:
             do_stmt(stmt, c, src, {}, False)
     return {"nodes": nodes, "checks": checks, "claims": claims}
+````
+<!-- wf:end -->
 
+### `wf/derive.py`
 
-# ================================================================ wf/derive.py
+<!-- wf:file wf/derive.py -->
+````python
 """Derived state: a pure function of the ledger events plus the current script's cells (I1).
 
 derive() is the executable reference for section 4.6 of the plan and for contracts/README.md
@@ -2815,6 +3010,7 @@ membership (_Membership, _slot) is defined in ledger.py, where the kernel also k
 """
 import json
 
+from .ledger import NO_RESULT, _Membership, _review_in_run, _sane, _slot
 
 
 def _summ(dg, n=5):
@@ -2883,14 +3079,45 @@ def _step_slots(events):
     return slots, kslots
 
 
-def _family(p, slots, kslots, s=None):
+def _family(p, slots, kslots, s=None, aliases=None):
     """Every key that filled a slot the protected step p filled, dead keys included, before position s when given (V):
-    a holdout's uses are counted over its slot, so an edit upstream of it does not give it a fresh budget."""
+    a holdout's uses are counted over its slot, so an edit upstream of it does not give it a fresh budget. With
+    `aliases` (protected key -> {alias key: position}, from _alias_roots), also every alias of those keys (W3)."""
     fam = {p}
     for so, at in kslots.get(p, {}).items():
         if s is None or at < s:
             fam.update(q for q, at2 in slots.get(so, {}).items() if s is None or at2 < s)
+    if aliases:
+        fam.update(a for q in list(fam) for a, at in aliases.get(q, {}).items() if s is None or at < s)
     return fam
+
+
+def _alias_roots(keys, inputs_of, out_of, protected):
+    """W3 (O1): alias key -> the protected key it copies. A step that takes a protected result (or an alias of one) as
+    an input and whose own result has that input's content hash (`out`: a copy, an identity, a no-op transform) is an
+    alias of it, transitively. An alias is protected with the same budget and is not itself a use: its consumers and
+    peeks count against the protected key. A step that changes the data at all is a consumer, not an alias.
+    `keys` in ledger order (inputs come first); out_of(k) is None for anything but a step that ended ok. The kernel
+    applies the same rule as it indexes the ledger (ledger._index)."""
+    root = {}
+    for k in keys:
+        o = out_of(k)
+        if o is None:
+            continue
+        for i in inputs_of(k):
+            r = root.get(i, i if protected(i) else None)
+            if r is not None and out_of(i) == o:
+                root[k] = r
+                break
+    return root
+
+
+def _aliases_of(root, first):
+    """protected key -> {alias key: position of its first event}, the form _family takes."""
+    out = {}
+    for a, r in root.items():
+        out.setdefault(r, {})[a] = first(a)
+    return out
 
 
 def _bigs(o):
@@ -3076,12 +3303,19 @@ def derive(events, cells=None):
             n["var"] = var_last[k]
 
     # order family: confirmatory vs exploratory. A protected step's uses and its first use are counted over every key
-    # that ever filled its slot (V), so the consumers and peeks of its dead versions count too
-    prot = [k for k, n in nodes.items() if n.get("protected")]
+    # that ever filled its slot (V), so the consumers and peeks of its dead versions count too, and over its aliases
+    # (W3), so a copy of it is not a fresh budget
+    alias = _alias_roots(order, lambda k: [i["key"] for i in nodes[k]["inputs"] if i["key"] in nodes],
+                         lambda k: nodes[k]["out"] if nodes[k]["kind"] == "step" and nodes[k].get("status") == "ok" else None,
+                         lambda k: bool(nodes[k].get("protected")))
+    prot = [k for k, n in nodes.items() if n.get("protected") and k not in alias]
     slots, kslots = _step_slots(events)
-    fam = {p: _family(p, slots, kslots) for p in prot}
+    als = _aliases_of(alias, lambda k: nodes[k]["first_seq"])
+    fam = {p: _family(p, slots, kslots, aliases=als) for p in prot}
+    for a, r in alias.items():  # an alias is protected with the budget of the data it copies
+        nodes[a]["protected"] = {"budget": nodes[r]["protected"]["budget"], "alias_of": r}
     pk = {p: sorted(x for q in fam[p] for x in peeks.get(q, [])) for p in prot}
-    cons = {p: sorted([k for k in nodes if any(i["key"] in fam[p] for i in nodes[k]["inputs"])],
+    cons = {p: sorted([k for k in nodes if k not in fam[p] and any(i["key"] in fam[p] for i in nodes[k]["inputs"])],
                       key=lambda k: nodes[k]["first_seq"]) for p in prot}
     touch = {p: min([nodes[k]["first_seq"] for k in cons[p]] + pk[p] + [10 ** 12]) for p in prot}
     cons_set = {p: set(cons[p]) for p in prot}
@@ -3211,6 +3445,7 @@ def derive(events, cells=None):
     summ = {
         "results": sum(1 for n in nodes.values() if n["kind"] == "step" and n["current"]),
         "dead_ends": sum(1 for n in nodes.values() if n["kind"] == "step" and not n["current"]),
+        "failed": sum(1 for n in nodes.values() if n["kind"] == "step" and n["current"] and n.get("status") == "error"),
         "checks_pass": sum(1 for c in checks if c.get("live") and c["ok"]),
         "checks_block": sum(1 for c in checks if c.get("live") and not c["ok"] and c["blocking"]),
         "checks_flag": sum(1 for c in checks if c.get("live") and not c["ok"] and not c["blocking"]),
@@ -3236,20 +3471,21 @@ _GATES = ("check_budget", "check_reviewed", "check_confirmatory", "check_lineage
 
 def _order_at(nodes, peeks, key, s, memo, slots):
     """The order rule (plan 4.6) for node `key` over what the ledger held before position s: what the kernel saw
-    when a check_confirmatory recorded at s was evaluated. `slots`: _step_slots of the ledger (V)."""
+    when a check_confirmatory recorded at s was evaluated. `slots`: _step_slots of the ledger (V) and the aliases
+    (W3)."""
     n = nodes.get(key)
     if n is None or n.get("kind") != "step":
         return "exploratory", "it is not a recorded step"
     A = lambda k: memo.setdefault(k, set(nodes[k]["anc"]) if k in nodes else set())
     first = lambda k: nodes[k]["first_seq"]
     anc = A(key)
-    ps = [p for p in anc if p in nodes and nodes[p].get("protected")]
+    ps = [p for p in anc if p in nodes and nodes[p].get("protected") and not nodes[p]["protected"].get("alias_of")]
     if not ps:
         return "exploratory", "no protected data in its lineage, so it was found by looking"
     for p in ps:
-        fam = _family(p, slots[0], slots[1], s)
+        fam = _family(p, slots[0], slots[1], s, slots[2])
         b, pk = nodes[p]["protected"].get("budget", 1), [x for q in fam for x in peeks.get(q, []) if x < s]
-        cons = sorted([k for k in nodes if nodes[k]["first_seq"] < s
+        cons = sorted([k for k in nodes if nodes[k]["first_seq"] < s and k not in fam
                        and any(i["key"] in fam for i in nodes[k].get("inputs", []))], key=first)
         cons_set, within = set(cons), set(cons[:max(0, b - len(pk))])
         touch = min([first(k) for k in cons] + pk + [10 ** 12])
@@ -3274,9 +3510,11 @@ def _gate_at(st, helper, key, args, s, peeks, memo, slots):
         rv = [r for r in st["reviews"] if r["key"] == key and r["seq"] < s]
         ok = bool(rv) and rv[-1]["verdict"] == "ok"
         return ok, ("approved by %s" % rv[-1].get("by")) if ok else ("rejected" if rv else "no review recorded for this version")
-    if helper == "check_budget":
-        b, fam = (n.get("protected") or {}).get("budget", 1), _family(key, slots[0], slots[1], s)
-        cons = [k for k, m in nodes.items() if m["first_seq"] < s and any(i["key"] in fam for i in m.get("inputs", []))]
+    if helper == "check_budget":  # an alias (W3) counts against the protected data it copies
+        p = (n.get("protected") or {}).get("alias_of") or key
+        b, fam = (n.get("protected") or {}).get("budget", 1), _family(p, slots[0], slots[1], s, slots[2])
+        cons = [k for k, m in nodes.items() if m["first_seq"] < s and k not in fam
+                and any(i["key"] in fam for i in m.get("inputs", []))]
         q = len([x for f in fam for x in peeks.get(f, []) if x < s])
         return len(cons) + q <= b, "%d of %d uses%s" % (len(cons) + q, b, ", %d peeks" % q if q else "")
     if helper == "check_confirmatory":
@@ -3300,7 +3538,10 @@ def recheck(st, events):
     read from the script (its plan) when it says, otherwise from the check event. An empty list: nothing to refuse.
     Before them, what _sane_events finds that the runner would never have written (contracts section 15)."""
     evs, _, out = _sane_events(events)
-    out, slots = list(out), _step_slots(evs)
+    out = list(out)
+    slots = _step_slots(evs) + (_aliases_of({k: n["protected"]["alias_of"] for k, n in st["nodes"].items()
+                                             if (n.get("protected") or {}).get("alias_of")},
+                                            lambda k: st["nodes"][k]["first_seq"]),)
     plan = {}
     for c in (st.get("plan") or {}).get("checks", []):
         plan.setdefault(str(c.get("name")), c.get("helper"))
@@ -3373,14 +3614,19 @@ def _msg(e):
     if t == "repair":
         return "ledger repaired: a torn last line of %d bytes was cut (a run was killed mid-write)" % e.get("dropped_bytes", 0)
     return t
+````
+<!-- wf:end -->
 
+### `wf/shim.py`
 
-# ================================================================ wf/shim.py
+<!-- wf:file wf/shim.py -->
+````python
 """The notebook shim: the verbs as plain calls, so an exported notebook runs with no agent and without wf (I12).
 
 It is the WF-CORE block of core.py (hashing, digests, seeds, claim rendering, and the digester and serializer
 registries) followed by SHIM_TAIL. The island carries it as export.shim, so the page and the CLI paste the same text.
 """
+from .core import chash
 
 
 def _core_src():
@@ -3453,10 +3699,10 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
     return h
 
 
-def ref(location, fingerprint, name=None):
+def ref(location, fingerprint=None, name=None):
     # data by reference: .value is the location, and the step opens the data itself
     loc = str(location)
-    fpv = str(fingerprint(loc) if callable(fingerprint) else fingerprint)
+    fpv = str(file_fingerprint(loc) if fingerprint is None else fingerprint(loc) if callable(fingerprint) else fingerprint)
     return Handle(name or loc, loc, "ref", {"type": "ref", "location": _j(loc), "fingerprint": _j(fpv)}, chash([loc, fpv]))
 
 
@@ -3552,9 +3798,13 @@ def wf_report():
 def shim_source():
     return ("# wf notebook shim. It turns step / decide / check / claim into plain function calls,\n"
             "# so this notebook runs with no agent and without wf installed.\n" + _core_src() + SHIM_TAIL)
+````
+<!-- wf:end -->
 
+### `wf/island.py`
 
-# ================================================================ wf/island.py
+<!-- wf:file wf/island.py -->
+````python
 """Opens the ledger beside a script and derives the state that every view reads: monitor, status, queries, export.
 
 It also derives every notebook text that Python computes (contracts section 10): a cell's source without its wf
@@ -3562,6 +3812,12 @@ imports (cells[].nb_src) and the markdown lines of export.lines. The page copies
 `wf export` builds its own from the same strings, so the two cannot drift (S36)."""
 import ast, json, math, os, re, time
 
+from .base import VERSION
+from .cells import read_script, script_cells, static_plan
+from .core import _sha
+from .derive import derive
+from .ledger import S, _open
+from .shim import shim_source
 
 
 def _js_number(x):
@@ -3727,9 +3983,13 @@ def load_state(script_path, at=None):
     st["export"] = {"shim": shim_source(),
                     "lines": {"recorded": _NB_RECORDED % js_json(base) if base else None, "files": _NB_FILES}}
     return st
+````
+<!-- wf:end -->
 
+### `wf/query.py`
 
-# ================================================================ wf/query.py
+<!-- wf:file wf/query.py -->
+````python
 """The query layer: the ledger read as a small knowledge graph (plan 4.12, I13).
 
 Nothing here is stored and no edge is guessed. Nodes are what the ledger recorded: results, by-reference inputs,
@@ -3746,6 +4006,10 @@ keep the text exact: JSON escapes it.
 import ast, bisect, copy, io, json, os, re, tokenize
 from collections import Counter
 
+from .base import arg, command, tty
+from .core import render_claim, view_of
+from .derive import _summ
+from .island import load_state
 
 EDGE_TYPES = ("input", "decides", "evidence", "cites", "checks", "revises", "supersedes", "reviews", "counts", "replicates")
 SCREEN = 30  # rule 1: the most lines of a default answer
@@ -3826,13 +4090,14 @@ class _QIndex:
         self.check_pos = {c["name"]: i for i, c in enumerate(st["checks"])}
         self.claim = {c["name"]: c for c in st["claims"]}
         self.review = {r["seq"]: r for r in st.get("reviews") or []}
-        self.on_subject = {}  # subject key -> [(check, its latest evaluation on that subject)]
+        self.on_subject = {}  # subject key -> [(live check, its latest evaluation on that subject)]
         for c in st["checks"]:
+            if not c.get("live"):  # Y1: a check that is no longer in the script is on nothing (wf why check:NAME still answers)
+                continue
             last = {}
             for h in c["history"]:
                 last[h["on"][0]] = h
-            if c.get("live"):
-                last[c["on"][0]] = {"ok": c["ok"], "detail": c.get("detail"), "on": c["on"], "run": c["run"], "seq": c["seq"]}
+            last[c["on"][0]] = {"ok": c["ok"], "detail": c.get("detail"), "on": c["on"], "run": c["run"], "seq": c["seq"]}
             for k, h in last.items():
                 self.on_subject.setdefault(k, []).append((c, h))
         self.run_starts = [r["start"] for r in st["runs"]]
@@ -3900,14 +4165,15 @@ class _QIndex:
         return [self.nodes[k] for k in self.children.get(key, ()) if self.nodes[k]["current"]]
 
     def checks_on(self, keys):
-        """The latest outcome of every check evaluated on one of these subjects, in script order."""
+        """The latest outcome of every live check evaluated on one of these subjects, in script order. A check that
+        is gone from the script (not live as of the last ok run) is listed neither as pass nor as fail (Y1)."""
         best = {}
         for k in keys:
             for c, h in self.on_subject.get(k, ()):
                 b = best.get(c["name"])
                 if b is None or h["seq"] > b[1]["seq"]:
                     best[c["name"]] = (c, h)
-        return [dict(h, name=c["name"], blocking=c["blocking"], kind=c["kind"], live=bool(c.get("live")))
+        return [dict(h, name=c["name"], blocking=c["blocking"], kind=c["kind"])
                 for c, h in sorted(best.values(), key=lambda ch: self.check_pos[ch[0]["name"]])]
 
     def run_at(self, seq):
@@ -4275,8 +4541,7 @@ def _q_behind(ix, lin, room):
         if d.get("why"):
             full.append(("    why: " + _qs(d["why"], 120), None))
     F = [("  %s %s (%s): %s" % ("FAIL" if c["blocking"] else "flag", _qn(c["name"]), ix.vname(nodes[c["on"][0]]) if not nodes[c["on"][0]]["current"]
-                                else _qn(nodes[c["on"][0]]["name"]), _qd(c.get("detail") or "")) + ("" if c["live"] else "  (check no longer in the script)"),
-          _qn(c["name"]))
+                                else _qn(nodes[c["on"][0]]["name"]), _qd(c.get("detail") or "")), _qn(c["name"]))
          for c in fails if c["on"][0] in nodes]
     room -= (1 if decs else 0) + (1 if cks else 0) + (1 if good else 0)
     if len(full) + len(F) <= room:
@@ -4330,23 +4595,70 @@ def _q_why_count(ix, n):
 def _q_why_node(ix, n, room=SCREEN, lin=None):
     """Why a result says what it says: the call, its output, the data path, the decisions behind it, the checks on its
     path and the order tag. lin widens the lineage (a claim passes everything it cites)."""
-    nodes = ix.nodes
     if n["kind"] == "decision":
         return _q_why_decision(ix, n)[:room]
     if n["kind"] == "count":
         return _q_why_count(ix, n)
     if n["kind"] == "ref":
-        L = ["%s  [%s]  run %d" % (_call(ix, n), _q_status(n), n["first_run"])]
+        L = [_q_head(ix, n)]
         used = [_qn(x["name"]) for x in ix.consumers(n["key"])]
         if used:
             L.append("  goes into: " + _q_names(used, 10))
     else:
-        L = ["%s  [%s%s]  run %d" % (_call(ix, n), _q_status(n), ", confirmatory" if n.get("tag") == "confirmatory" else "", n["first_run"]),
-             "  out: " + _heads(n, 6),
-             "data path: " + _q_chain(_qn(nodes[k]["name"]) + (" (protected)" if nodes[k].get("protected") else "") for k in _q_path(ix, n["key"]))]
-    tail = ["order: %s, because %s" % (n["tag"], _qd(n["tag_why"]))] if n.get("tag") else []
+        L = [_q_head(ix, n), "  out: " + _heads(n, 6), "data path: " + _q_chain(_q_path_names(ix, _q_path(ix, n["key"])))]
+    tail = _q_order(n)
     lin = ix.lineage([n["key"]]) if lin is None else lin
     return L + _q_behind(ix, lin, room - len(L) - len(tail)) + tail
+
+
+def _q_head(ix, n):
+    """The call line of a result or ref: the call, its status and the run it first appeared in."""
+    return "%s  [%s%s]  run %d" % (_call(ix, n), _q_status(n), ", confirmatory" if n.get("tag") == "confirmatory" else "", n["first_run"])
+
+
+def _q_path_names(ix, path):
+    return [_qn(ix.nodes[k]["name"]) + (" (protected)" if ix.nodes[k].get("protected") else "") for k in path]
+
+
+def _q_order(n):
+    return ["order: %s, because %s" % (n["tag"], _qd(n["tag_why"]))] if n.get("tag") else []
+
+
+def _q_behind_need(ix, lin):
+    """The lines _q_behind needs to show all of a lineage in its short form (the decisions without their reasons)."""
+    nodes = ix.nodes
+    decs = sum(1 for k in lin if nodes[k]["kind"] == "decision")
+    cks = ix.checks_on(lin)
+    fails = sum(1 for c in cks if not c["ok"] and c["on"][0] in nodes)
+    return (1 + decs if decs else 0) + (1 if cks else 0) + fails + (1 if any(c["ok"] for c in cks) else 0)
+
+
+def _q_why_results(ix, data, lin, room):
+    """Why a claim that cites several results says what it says (Y2): one block per cited result, its call line and
+    its data path (a stretch of upstream already shown above is written as `... > <where it joins>`), then the
+    decisions and the checks behind all of them, then the order tag of the first (the primary). When the blocks do not
+    fit one screen, each becomes its call line alone and the last line names what to ask next."""
+    seen, blocks = set(), []
+    for n in data:
+        if n["kind"] == "ref":
+            blocks.append([_q_head(ix, n)])
+            continue
+        path = _q_path(ix, n["key"])
+        j = 0
+        while j < len(path) - 1 and path[j] in seen:
+            j += 1
+        seen.update(path)
+        names = _q_path_names(ix, path)
+        blocks.append([_q_head(ix, n), "  data path: " + _q_chain(["..."] + names[j - 1:] if j >= 2 else names)])
+    tail, need = _q_order(data[0]), _q_behind_need(ix, lin)
+    full = sum(len(b) for b in blocks)
+    if full + need + len(tail) <= room:
+        return [l for b in blocks for l in b] + _q_behind(ix, lin, room - full - len(tail)) + tail
+    ask = ["the call, data path, decisions and checks of one cited result: wf why %s %s" % (_qn(ix.st["meta"]["script"]), ix.vname(data[0]))]
+    avail = room - len(tail) - len(ask)
+    rows = _q_take([(b[0], ix.vname(n)) for b, n in zip(blocks, data)], max(1, avail - min(need, avail // 2)),
+                   lambda rest: ("and %d more cited results: %s" % (len(rest), _q_names([nm for _l, nm in rest], 6)), None))
+    return [l for l, _n in rows] + _q_behind(ix, lin, avail - len(rows)) + tail + ask
 
 
 def _q_why_check(ix, c):
@@ -4410,7 +4722,8 @@ def _q_claim_check(ix, c):
 
 def _q_why_claim(ix, o):
     """A claim: its text as of the run that last recorded it, whether that text is what the ledger's results give,
-    each number with the result (or decision) and order tag it came from, then why its primary says what it says."""
+    each number with the result and order tag it came from (or the decision that chose it), then why its cited results
+    say what they say: the primary alone, or one block per cited result (_q_why_results)."""
     nodes = ix.nodes
     kind = o.get("kind", "finding")
     fresh, reused = ix.claim_runs(o["name"])
@@ -4429,15 +4742,21 @@ def _q_why_claim(ix, o):
         n = nodes.get(k)
         if n is None:
             return "? %s" % _k8(k)
+        if n["kind"] == "decision":  # a choice stated in the claim (Y3): labelled as chosen, with the run that fixed it
+            return "decision %s (chosen, run %d%s)" % (ix.vname(n), n["first_run"], "" if n["current"] else ", " + _q_status(n))
         bits = [_Q_KIND[n["kind"]]] + ([n["tag"]] if n.get("tag") else []) + ([] if n["current"] else [_q_status(n)])
         return "%s %s (%s)" % (ix.vname(n), _k8(k), ", ".join(bits))
 
     rows = ["  %s  <- %s" % (", ".join(vals), source(k)) for k, vals in cites.items()]
     L += ["numbers"] + _q_take(rows, 5, lambda rest: "  and %d more cited results" % len(rest))
-    prim = nodes.get(o.get("primary"))
     lin = ix.claim_lineage(o)
-    if prim and prim["kind"] in _Q_DATA:
-        return L + _q_why_node(ix, prim, SCREEN - len(L), lin)
+    # every cited result, the primary first (Y2); the decisions and checks behind them all come from lin
+    data = [nodes[k] for k in dict.fromkeys([o.get("primary")] + list(cites) + list(o.get("evidence") or []))
+            if k in nodes and nodes[k]["kind"] in _Q_DATA]
+    if len(data) == 1:
+        return L + _q_why_node(ix, data[0], SCREEN - len(L), lin)
+    if data:
+        return L + _q_why_results(ix, data, lin, SCREEN - len(L))
     return L + _q_behind(ix, lin, SCREEN - len(L))
 
 
@@ -4759,6 +5078,11 @@ def lessons(st, raw=False):
             out.append({"type": "open " + ("failure" if c["blocking"] else "flag"), "title": "%s on %s: %s" % (
                 _qn(c["name"]), _qn(nodes[c["on"][0]]["name"]) if c["on"][0] in nodes else "?", _qd(c.get("detail") or "")), "lines": [],
                 "ids": [k for k in c["on"] if k in nodes]})
+    for c in st["checks"]:  # Y4: a check whose last outcome was a failure and that has since left the script
+        if not c.get("live") and not c["ok"]:
+            out.append({"type": "dropped", "title": "%s failed in run %d%s and is no longer in the script" % (
+                _qn(c["name"]), c["run"], " (%s)" % _qd(c["detail"]) if c.get("detail") else ""), "lines": [],
+                "ids": [k for k in c["on"] if k in nodes]})
     for b in st["counts"]["budgets"]:
         if b["peeks"] or b["used"] > b["budget"]:
             out.append({"type": "budget", "title": "protected %s used %d times against a budget of %d (%d peeks)" % (_qn(b["name"]), b["used"], b["budget"], b["peeks"]),
@@ -4788,7 +5112,7 @@ def q_lessons(st, typ=None):
     ls = [x for x in lessons(st) if _q_type_ok(x, typ)]
     L = ["lessons from %s (%d runs)%s" % (_qn(st["meta"]["script"]), len(st["runs"]), "" if not typ else ", type %s" % _qn(typ))]
     if not ls:
-        return L + ["  nothing yet: no fix, revision, selection, replication or open flag in this ledger" if not typ else "  no lesson of type %s" % _qn(typ)]
+        return L + ["  nothing yet: no fix, revision, selection, replication, dropped check or open flag in this ledger" if not typ else "  no lesson of type %s" % _qn(typ)]
     room = SCREEN - 1
     cap = max(len(x["lines"]) for x in ls)
     while cap > 0 and sum(1 + min(len(x["lines"]), cap) for x in ls) > room:
@@ -4866,6 +5190,15 @@ def _q_narrow(hits, shown, more):
 FIND_LIMIT_HELP = ("list at most N hits. Without --all an answer stays one screen of %d lines: when more hits match than fit, it "
                    "lists %d and a last line saying how many more match and how to narrow" % (SCREEN, SCREEN - 1))
 FIND_ALL_HELP = "no one-screen cut: list every hit, or the first N with --limit N"
+FIND_FILTER_HELP = (
+    ("kind", "result, ref, decision, count, check or claim"),
+    ("name", "a name, or a pattern with * ? [ ]; a plain word matches every name that contains it"),
+    ("status", "current, dead or error (results); pass, fail or flag (checks)"),
+    ("tag", "a result's order tag: confirmatory or exploratory"),
+    ("group", "the results of one group, as named in step(..., group=...)"),
+    ("run", "what run number RUN first recorded"),
+    ("col", "the tables that carry this column"),
+    ("text", "text in a name, source, reason, value, parameter, warning, check detail or claim, case ignored"))
 
 
 def _q_set(ix, flag, ref):
@@ -5130,7 +5463,8 @@ def cmd_trace(a):
     return _q_answer(q_trace(load_state(os.path.abspath(a.script)), a.ref))
 
 
-@command("show", "one result in full", arg("script"), arg("ref"), arg("--code", action="store_true"))
+@command("show", "one result in full", arg("script"), arg("ref"),
+         arg("--code", action="store_true", help="also print its source, uncut"))
 def cmd_show(a):
     return _q_answer(q_show(load_state(os.path.abspath(a.script)), a.ref, a.code), cut=not a.code)
 
@@ -5140,8 +5474,8 @@ def cmd_diff(a):
     return _q_answer(q_diff(load_state(os.path.abspath(a.script)), a.a, a.b))
 
 
-@command("lessons", "fixes, revisions, selections, replications and open flags, with cause and effect",
-         arg("script"), arg("--json", action="store_true"), arg("--type", default=None, help="only lessons of this type (open: flags and failures)"),
+@command("lessons", "fixes, revisions, selections, replications, dropped checks and open flags, with cause and effect",
+         arg("script"), arg("--json", action="store_true", help="one JSON object per lesson, one per line"), arg("--type", default=None, help="only lessons of this type (open: flags and failures; dropped: failing checks that left the script)"),
          arg("--export", default=None, metavar="FILE", help="append the lessons to a shared JSON-lines file, skipping those already in it"))
 def cmd_lessons(a):
     st = load_state(os.path.abspath(a.script))
@@ -5159,7 +5493,7 @@ def cmd_lessons(a):
 
 
 @command("find", "filter results, refs, decisions, checks and claims on any mix of dimensions", arg("script"),
-         *[arg("--" + f) for f in ("kind", "name", "status", "tag", "group", "run", "col", "text")],
+         *[arg("--" + f, help=h) for f, h in FIND_FILTER_HELP],
          arg("--up", help="only what X rests on (a claim: the results it cites and everything upstream of them)", metavar="X"),
          arg("--down", help="only what rests on X", metavar="X"),
          arg("--limit", default=None, metavar="N", help=FIND_LIMIT_HELP), arg("--all", action="store_true", help=FIND_ALL_HELP))
@@ -5171,9 +5505,13 @@ def cmd_find(a):
 @command("graph", "the whole graph as JSON nodes and typed edges", arg("script"))
 def cmd_graph(a):
     return _q_answer([json.dumps(kg(load_state(os.path.abspath(a.script))), separators=(",", ":"))], screen=False)
+````
+<!-- wf:end -->
 
+### `wf/export.py`
 
-# ================================================================ wf/export.py
+<!-- wf:file wf/export.py -->
+````python
 """Notebook export: a standalone notebook that recomputes a claim, a result or the whole script with no agent and
 without wf (I12), and says for each result whether it matches the recorded run.
 
@@ -5185,6 +5523,8 @@ js_json and strip_wf_imports live in island.py, which comes first in the import 
 """
 import json, math, os, re, sys, time
 
+from .base import WfError, _parse_sets, arg, command, tty
+from .island import js_json, load_state, strip_wf_imports  # noqa: F401  export.js_json, export.strip_wf_imports
 
 _NB_RUN = "It needs no agent and no wf install. Run all cells; the last one compares every result with the recorded run.\n"
 # The page strips a comment with /#.*$/ and finds registrations with /(^|[^\w.])register_(digester|serializer)\s*\(/.
@@ -5339,7 +5679,8 @@ def build_notebook(st, target, overrides=None):
 
 @command("export", "write a standalone notebook for a claim, a result, or the whole script (--target '*')", arg("script"),
          arg("--target", required=True, help="a claim name, a result's name, key or variable, or '*' for the whole script"),
-         arg("-o", "--out", required=True), arg("--set", action="append", metavar="NAME=JSON"))
+         arg("-o", "--out", required=True, help="the notebook file to write"),
+         arg("--set", action="append", metavar="NAME=JSON", help="override a decision in the notebook, as exec --set does"))
 def cmd_export(a):
     path = os.path.abspath(a.script)
     if not os.path.exists(path):
@@ -5366,1178 +5707,21 @@ def cmd_export(a):
     for f in local_files(st, [c["i"] for c in st["cells"]] if cell is None else slice_cells(st["cells"], cell)):
         print("  warning: the notebook imports %s from the script's folder; copy it beside the notebook" % tty(f, 120))
     return 0
+````
+<!-- wf:end -->
 
+### `wf/monitor.py`
 
-# ================================================================ wf/monitor.py
+<!-- wf:file wf/monitor.py -->
+````python
 """The monitor: one HTML file rebuilt from the ledger. The page reads the island and never writes to disk (I9, I11)."""
 import json, os
 
+from .base import arg, command
+from .island import load_state
+from .query import ask_samples
 
-_TEMPLATE_INLINE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>wf workflow monitor</title>
-<style>
-:root{ /* plan: a ledger you can scrub. Mono for names and hashes, hairline rules, one ink-blue accent; pass/flag/fail colors are separate from the accent */
-  --paper:#f4f5f8; --card:#ffffff; --ink:#141922; --muted:#5c6574; --line:#dbe0e8; --accent:#1d4ed0; --accent-soft:#e6ecfc;
-  --ok:#16764a; --ok-soft:#e1f2e8; --bad:#be3427; --bad-soft:#fbe5e2; --warn:#a35f00; --warn-soft:#fbedd3;
-  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,"Liberation Mono",monospace; color-scheme:light }
-@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --paper:#0f1218; --card:#171b24; --ink:#e8ebf1; --muted:#9aa4b3; --line:#2b313d; --accent:#84a6ff; --accent-soft:#1b2744;
-  --ok:#52c48d; --ok-soft:#173326; --bad:#ff8375; --bad-soft:#3d1d1a; --warn:#eeb04c; --warn-soft:#3a2b10; color-scheme:dark } }
-:root[data-theme="dark"]{ --paper:#0f1218; --card:#171b24; --ink:#e8ebf1; --muted:#9aa4b3; --line:#2b313d; --accent:#84a6ff; --accent-soft:#1b2744;
-  --ok:#52c48d; --ok-soft:#173326; --bad:#ff8375; --bad-soft:#3d1d1a; --warn:#eeb04c; --warn-soft:#3a2b10; color-scheme:dark }
-*{box-sizing:border-box} html,body{margin:0} [hidden]{display:none!important}
-body{background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans);-webkit-text-size-adjust:100%;overflow-wrap:anywhere}
-.wrap{max-width:1240px;margin:0 auto;padding:0 16px} a{color:var(--accent)} :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-
-<style>
-.top{padding-top:18px}
-.eyebrow{margin:0;color:var(--muted);font:12px/1.5 var(--mono)}
-h1{font:600 22px/1.25 var(--sans);margin:4px 0 8px;text-wrap:balance}
-.pill{display:inline-block;font:600 12px/1 var(--sans);padding:5px 9px;border-radius:999px;border:1px solid currentColor;vertical-align:3px;margin-left:4px;white-space:nowrap}
-.pill.ok{color:var(--ok);background:var(--ok-soft)} .pill.bad{color:var(--bad);background:var(--bad-soft)} .pill.warn{color:var(--warn);background:var(--warn-soft)}
-.note{margin:0 0 12px;color:var(--muted);font-size:13px;max-width:70ch}
-.chip{display:inline-block;font:600 11px/1.15 var(--sans);padding:4px 7px;border-radius:4px;border:1px solid var(--line);color:var(--muted);background:var(--card);max-width:100%}
-.chip.ok{color:var(--ok);background:var(--ok-soft);border-color:transparent} .chip.bad{color:var(--bad);background:var(--bad-soft);border-color:transparent}
-.chip.warn{color:var(--warn);background:var(--warn-soft);border-color:transparent} .chip.acc{color:var(--accent);background:var(--accent-soft);border-color:transparent}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
-.stats div{background:var(--card);padding:9px 12px;min-width:0}
-.stats dt{font-size:12px;color:var(--muted)} .stats dd{margin:0;font:600 18px/1.3 var(--mono);font-variant-numeric:tabular-nums}
-.stats small{display:block;font:12px/1.35 var(--sans);color:var(--muted);font-weight:400}
-.env{margin:0 0 10px;font-size:12.5px;color:var(--muted)} .env summary{cursor:pointer;font:12px/1.5 var(--mono);color:var(--muted)}
-.live{margin:0 0 10px;font-size:13px;color:var(--warn)}
-</style>
-<header class="top wrap">
-  <p class="eyebrow" id="m-eyebrow"></p>
-  <h1><span id="m-title"></span> <span class="pill" id="m-status"></span></h1>
-  <p class="note" id="m-note" hidden><span class="chip">Sample data</span> <span id="m-note-text"></span></p>
-  <p class="live" id="m-live" hidden>A run is open. This page reloads every two seconds until it ends.</p>
-  <details class="env" id="m-env" hidden><summary id="m-env-sum"></summary><div id="m-env-body"></div></details>
-  <dl class="stats" id="stats"></dl>
-</header>
-
-<style>
-.replay{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:14px}
-.replay input{flex:1 1 180px;min-width:0;accent-color:var(--accent)}
-.replay p{flex:1 1 100%;margin:0;font:12px/1.45 var(--mono);color:var(--muted);min-height:2.9em}
-button,.btn{font:600 13px/1.2 var(--sans);padding:7px 12px;border:1px solid var(--muted);background:var(--card);color:var(--ink);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-block;max-width:100%}
-button:hover,.btn:hover{border-color:var(--ink)} button.pri,.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--card)}
-button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-button:disabled{opacity:.45;cursor:default}
-</style>
-<section class="replay wrap" aria-label="Ledger replay">
-  <button type="button" id="play">Replay</button>
-  <input type="range" id="seq" min="0" max="0" step="1" value="0" aria-label="Position in the ledger">
-  <button type="button" id="latest">Latest</button>
-  <p id="cap" aria-live="polite"></p>
-</section>
-
-<style>
-.views{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:6px}
-@media (max-width:640px){.views{flex-wrap:wrap;overflow-x:visible} .views a{padding:9px 10px}}
-.views a{flex:none;padding:9px 12px;font:600 14px/1 var(--sans);color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
-.views a:focus-visible{outline-offset:-2px}
-.views a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
-.views a span{font:12px var(--mono);color:var(--muted);margin-left:3px}
-main{padding:14px 16px 56px}
-h2{font:600 16px/1.3 var(--sans);margin:0 0 4px} h3{font:600 12px/1.3 var(--sans);color:var(--muted);margin:16px 0 5px}
-.lead{margin:0 0 12px;color:var(--muted);font-size:13.5px;max-width:74ch}
-.mono{font-family:var(--mono)} .k{font-size:12.5px;color:var(--muted);margin:4px 0}
-pre.code{font:12px/1.5 var(--mono);background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:9px 10px;overflow-x:auto;margin:6px 0;white-space:pre;tab-size:4;overflow-wrap:normal}
-.scroll{overflow-x:auto;max-width:100%}
-table.t{border-collapse:collapse;font:12px/1.4 var(--mono)} .t th,.t td{padding:3px 9px 3px 0;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-.t th{font-weight:600;color:var(--muted)} .t td.r,.t th.r{text-align:right;font-variant-numeric:tabular-nums}
-dl.kv{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:2px 14px;margin:4px 0;font:12.5px/1.5 var(--mono)} dl.kv dt{color:var(--muted)} dl.kv dd{margin:0}
-ul.plain{list-style:none;margin:4px 0;padding:0} ul.plain li{padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px} ul.plain li:last-child{border-bottom:0} ul.plain.card{padding:4px 14px}
-.row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline} .row>*{min-width:0}
-a.nl{font-family:var(--mono);font-size:12.5px} .grow{flex:1 1 200px;min-width:0}
-</style>
-<nav class="views wrap" aria-label="Views">
-  <a href="#graph">Graph</a><a href="#script">Script</a><a href="#claims">Claims<span id="c-claims"></span></a><a href="#decisions">Decisions<span id="c-decisions"></span></a>
-  <a href="#checks">Checks<span id="c-checks"></span></a><a href="#ask">Ask</a><a href="#ledger">Ledger<span id="c-ledger"></span></a><a href="#export">Export</a>
-</nav>
-
-<main class="wrap">
-
-<style>
-.tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px;font-size:13px;color:var(--muted)}
-.tools label{display:inline-flex;gap:6px;align-items:center;color:var(--ink)} .tools .z button{padding:5px 9px}
-.find{position:relative;flex:1 1 220px;min-width:0;max-width:420px}
-.find input{width:100%}
-.qres{list-style:none;margin:4px 0 0;padding:4px;border:1px solid var(--line);background:var(--card);border-radius:4px;max-height:320px;overflow-y:auto}
-.qres button{display:block;width:100%;text-align:left;border:0;border-radius:4px;padding:5px 7px;font:12.5px/1.35 var(--mono);color:var(--ink);background:none}
-.qres button:hover{background:var(--accent-soft)} .qres button span{color:var(--muted);font-family:var(--sans);font-weight:400}
-.qres li.k{padding:4px 7px;margin:0}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:8px 0 0} .legend svg{vertical-align:-3px;margin-right:4px}
-.split{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
-@media (min-width:1000px){.split{grid-template-columns:minmax(0,1fr) 420px} #detail{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow-y:auto}}
-#g{border:1px solid var(--line);background:var(--card);overflow-x:auto;overflow-y:hidden;border-radius:4px}
-#g svg{display:block;margin:0 auto}
-.n{cursor:pointer} .n:focus{outline:none}
-.n .box{fill:var(--card);stroke:var(--muted);stroke-width:1} .n .ring{fill:none;stroke:var(--accent);stroke-width:1.4}
-.n .stack{fill:var(--card);stroke:var(--muted);stroke-width:1}
-.n .fr{fill:none;stroke:var(--ink);stroke-width:2;display:none} .n:focus-visible .fr{display:inline}
-.n .seal{fill:var(--warn)} .n text{pointer-events:none}
-.n text.nm{font:600 12px var(--mono);fill:var(--ink)} .n text.sb{font:11px var(--sans);fill:var(--muted)}
-.n.k-claim .box{fill:var(--accent-soft)} .n.k-count .box{stroke-dasharray:1.5 2.5} .n.k-ref .box{stroke-width:2.2;stroke-dasharray:8 2 1 2}
-.n.k-group .box{stroke-width:1.3}
-.n.planned .box{stroke-dasharray:5 3} .n.planned text.nm{fill:var(--muted)}
-.n.dead{opacity:.48} .n.dead .box{stroke-dasharray:5 3}
-.n.err .box{stroke:var(--bad);stroke-width:1.6}
-.n.sel .box,.n:focus-visible .box{stroke:var(--accent);stroke-width:2.4} .n.active .box{stroke:var(--accent);stroke-width:2.4;fill:var(--accent-soft)}
-.n.dim{opacity:.2}
-.b{stroke:var(--card);stroke-width:1.5} .b.ok{fill:var(--ok)} .b.bad{fill:var(--bad)} .b.warn{fill:var(--warn)}
-.e{fill:none;stroke:var(--muted);stroke-width:1.1;opacity:.7} .e.dec{stroke-dasharray:5 3} .e.ev,.e.cnt{stroke-dasharray:1.5 3.5}
-.e.pl{opacity:.3} .e.hl{stroke:var(--accent);stroke-width:1.9;opacity:1} .e.dim{opacity:.1}
-.ah{fill:var(--muted)} .ah2{fill:var(--accent)}
-#detail{border:1px solid var(--line);background:var(--card);border-radius:4px;padding:14px 14px 16px;min-width:0}
-#detail h2{font-family:var(--mono)} .chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px} details summary{cursor:pointer;font:600 12px var(--sans);color:var(--muted);margin-top:14px}
-</style>
-<section id="v-graph">
-  <div class="tools">
-    <div class="find" role="search">
-      <input type="search" id="q" placeholder="Find a node: name, variable or key" aria-label="Find a node by name, variable or key" autocomplete="off" aria-controls="q-res">
-      <ul class="qres" id="q-res" hidden></ul>
-    </div>
-    <label><input type="checkbox" id="dead"> Show dead ends <span class="mono" id="dead-n"></span></label>
-    <button type="button" id="grp" aria-pressed="false" hidden>Group similar nodes</button>
-    <span class="z"><button type="button" id="zout" aria-label="Zoom out">-</button> <button type="button" id="zin" aria-label="Zoom in">+</button> <button type="button" id="zfit">Fit width</button></span>
-    <button type="button" id="lin" aria-pressed="false">Trace lineage of selection</button>
-  </div>
-  <div class="split">
-    <div>
-      <div id="g" tabindex="0" aria-label="Workflow graph, scrolls sideways"></div>
-      <p class="legend" id="legend"></p>
-    </div>
-    <aside id="detail" tabindex="-1" aria-live="polite" aria-label="Selected node"></aside>
-  </div>
-</section>
-
-<style>
-.cell{border:1px solid var(--line);background:var(--card);border-radius:4px;margin-bottom:10px;min-width:0}
-.cell header{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline;padding:8px 12px;border-bottom:1px solid var(--line)}
-.cell header b{font:600 13px var(--mono)} .cell pre.code{border:0;border-radius:0;margin:0;background:none;max-height:340px;overflow:auto}
-.cell pre.out{border-top:1px dashed var(--line);background:var(--paper);color:var(--muted)}
-.cell .warns{margin:0;padding:6px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--warn)}
-</style>
-<section id="v-script" hidden>
-  <p class="lead">The script is the deliverable. Every run executes it from the top and reuses cached results, so a cell marked reused cost nothing. Look cells are scratch: free to write, logged, and not citable in a claim.</p>
-  <div id="script-list"></div>
-</section>
-
-<style>
-.card{border:1px solid var(--line);background:var(--card);border-radius:4px;padding:13px 14px;margin-bottom:10px;min-width:0}
-.card.conf{border-left:4px solid var(--accent)} .card.expl{border-left:4px dashed var(--muted)}
-.claim{font-size:15.5px;line-height:1.55;margin:8px 0 6px;max-width:70ch}
-a.num{font:600 14px var(--mono);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
-textarea,select,input[type=text],input[type=search]{font:13px/1.45 var(--mono);color:var(--ink);background:var(--card);border:1px solid var(--muted);border-radius:4px;padding:6px 8px;max-width:100%}
-textarea{width:100%;resize:vertical} select,input[type=text]{width:100%;min-width:0} .err{color:var(--bad);font-size:12.5px;margin:4px 0 0} .form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:640px} .form label{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;font-size:12.5px;color:var(--muted)}
-</style>
-<section id="v-claims" hidden>
-  <p class="lead">A claim is a sentence whose numbers are filled in from recorded results. Tap a number to open the result it came from. A claim is confirmatory only when every choice behind it was fixed before its protected data was first used.</p>
-  <div id="claims-list"></div>
-</section>
-
-<section id="v-decisions" hidden>
-  <p class="lead">Decisions are judgment stored as data. Change a value here and export: downstream results recompute from the same code, with no agent, as long as the code already takes that choice as an input.</p>
-  <div id="decisions-list"></div>
-  <div class="card" id="ovbox" hidden>
-    <h2>Overrides in effect</h2>
-    <p class="k">Rerun the script with these values, or export a notebook from the Export view. Nothing on this page writes to disk.</p>
-    <pre class="code" id="ovcmd"></pre>
-    <button type="button" id="ovcopy">Copy command</button>
-  </div>
-</section>
-
-<section id="v-checks" hidden>
-  <p class="lead">Checks report while you explore and block only at submit. Four families come from the ledger itself: contract (a predicate on a result), order, lineage and count. Review is a fifth: an approval bound to one exact version.</p>
-  <div id="checks-list"></div>
-  <div class="card">
-    <h2>Draft checks</h2>
-    <p class="k">Pick a result and a condition, then add the line to a patch. The page never edits the script: copy or download the patch and run the command below. It checks the patch against the script as it is now, appends one cell, and does not run it.</p>
-    <form class="form" id="mk">
-      <label>Result <select id="mk-on"></select></label>
-      <label>Condition <select id="mk-tpl"></select></label>
-      <label id="mk-val-l"><span id="mk-val-t">Value</span> <input type="text" id="mk-val" autocomplete="off"></label>
-      <label id="mk-other-l">Other result <select id="mk-other"></select></label>
-      <label>Name <input type="text" id="mk-name" autocomplete="off"></label>
-      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mk-block" style="flex:none"> <span>Blocking: wf submit refuses while it fails</span></label>
-    </form>
-    <pre class="code" id="mk-out"></pre>
-    <p class="err" id="mk-err" hidden></p>
-    <div class="acts"><button type="button" class="pri" id="mk-add">Add to patch</button><button type="button" id="mk-clear">Clear patch</button></div>
-    <h3 id="mk-ph">Patch</h3>
-    <pre class="code" id="mk-patch"></pre>
-    <p class="k" id="mk-lines-l" hidden>wf apply appends these lines to the script, as one cell:</p>
-    <pre class="code" id="mk-lines" hidden></pre>
-    <div class="acts"><button type="button" id="mk-copy">Copy patch</button><button type="button" id="mk-dl">Download wf-patch.json</button><button type="button" id="mk-cmd">Copy apply command</button></div>
-    <pre class="code" id="mk-apply"></pre>
-  </div>
-</section>
-
-<style>
-#ledger-list{border:1px solid var(--line);background:var(--card);border-radius:4px}
-.ev{display:grid;grid-template-columns:44px 46px minmax(0,1fr);gap:8px;padding:5px 10px;border-bottom:1px solid var(--line);font:12px/1.45 var(--mono);cursor:pointer;color:var(--ink);text-decoration:none}
-.ev:last-child{border-bottom:0} .ev span:first-child,.ev span:nth-child(2){color:var(--muted)} .ev.at{background:var(--accent-soft)} .ev.fail span:last-child{color:var(--bad)} .ev.runstart{background:var(--paper);font-weight:600}
-.ev:focus-visible{outline-offset:-2px}
-</style>
-<section id="v-ledger" hidden>
-  <p class="lead">The ledger is append-only and is the only thing this page reads. Tap an event to move the graph to that moment.</p>
-  <div class="tools"><label><input type="checkbox" id="hidereuse" checked> Hide cache reuse and unchanged repeats</label></div>
-  <div id="ledger-list"></div>
-  <div class="acts"><button type="button" id="ledger-more" hidden></button></div>
-</section>
-
-<section id="v-ask" hidden>
-  <p class="lead">The ledger read as a small knowledge graph. These are the answers an agent gets from the command line, word for word. Nothing here was written by a model: each answer is derived from the recorded nodes and edges, fits one screen, and every name in it can go straight into the next question.</p>
-  <div class="form"><label>Question <select id="ask-q"></select></label></div>
-  <pre class="code" id="ask-out" style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere"></pre>
-  <p class="k" id="ask-n"></p>
-</section>
-
-<section id="v-export" hidden>
-  <p class="lead">Pick a claim, a result or the whole script. A notebook for a claim or a result holds only the script cells it depends on, plus a small shim that turns the verbs into plain calls and compares every recomputed result with the recorded hash. It runs without an agent and without wf installed.</p>
-  <div class="form">
-    <label>Target <select id="ex-target"></select></label>
-  </div>
-  <div class="card" style="margin-top:10px">
-    <div id="ex-info"></div>
-    <p class="k" id="ex-whatif">With an override set in the Decisions view, the notebook is a what-if: results downstream of the override are expected to differ, and the claims keep their original wording. The report prints a what-if banner directly above the claims, so their sentences are not read as findings of the new values.</p>
-    <div class="acts"><button type="button" class="pri" id="ex-copy">Copy notebook JSON</button><button type="button" id="ex-dl" hidden>Download .ipynb</button><button type="button" id="ex-cmd">Copy rerun command</button></div>
-    <p class="k" id="ex-hint">Paste into a file named rerun.ipynb. If copying is blocked, select the text below.</p>
-    <textarea id="ex-text" rows="9" readonly aria-label="Notebook JSON"></textarea>
-  </div>
-</section>
-
-</main>
-
-<script type="application/json" id="wf-data">/*WF_DATA*/{}</script>
-<script>
-(function () {
-'use strict';
-/* The page is a pure function of the island (I1). It never writes to disk (I11) and makes no network request (I9). */
-let D = null;
-try { D = JSON.parse(document.getElementById('wf-data').textContent); } catch (e) { D = null; }
-if (!D || typeof D !== 'object') D = {};
-const DEF = {meta: {title: 'No ledger yet', script: '', status: 'planned', generated: ''}, runs: [], nodes: {}, order: [], cells: [], decisions: [], checks: [],
-  claims: [], reviews: [], counts: {groups: [], budgets: []}, events: [], summary: {}, frozen: {trials: {}, checks: {}}, plan: {nodes: [], checks: [], claims: []},
-  export: {shim: ''}, ask: []};
-Object.keys(DEF).forEach(k => { if (D[k] == null) D[k] = DEF[k]; });
-['nodes', 'checks', 'claims'].forEach(k => { if (D.plan[k] == null) D.plan[k] = []; });
-const N = D.nodes, EV = D.events, maxSeq = EV.length ? EV[EV.length - 1].seq : 0;
-const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-const evBySeq = new Map(EV.map(e => [e.seq, e]));
-const $ = (s, r) => (r || document).querySelector(s);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const COLLAPSE_AT = 60;
-const st = {cur: maxSeq, sel: null, lineage: false, dead: window.matchMedia('(min-width: 760px)').matches, zoom: 1, ov: Object.create(null), timer: null, target: null,
-  collapse: null, open: new Set(), patch: [], ledgerLimit: 500, done: {}};
-const fmtInt = v => Number(v).toLocaleString('en-US');
-function fmtVal(k, v) {
-  if (v === null || v === undefined) return '-';
-  if (typeof v === 'number') {
-    if (/_pct$/.test(k || '')) return (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
-    if (Number.isInteger(v)) return fmtInt(v);
-    const a = Math.abs(v);
-    if (a >= 1000) return v.toLocaleString('en-US', {maximumFractionDigits: 1});
-    if (a !== 0 && a < 0.001) return v.toExponential(2);
-    return String(+v.toPrecision(4));
-  }
-  return typeof v === 'string' ? v : JSON.stringify(v);   /* integers beyond 2^53 arrive as strings (gap 18): shown as given */
-}
-const isNumText = v => typeof v === 'number' || (typeof v === 'string' && /^-?\\d+$/.test(v));
-const trunc = (s, n) => (s = String(s), s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s);
-const chip = (t, c) => `<span class="chip ${c || ''}">${esc(t)}</span>`;
-function shortVal(v) {
-  if (v && typeof v === 'object' && !Array.isArray(v)) {
-    const en = Object.entries(v).sort((a, b) => (typeof b[1] === 'number') - (typeof a[1] === 'number'));
-    return en.map(([k, x]) => k + '=' + (typeof x === 'string' ? x : JSON.stringify(x))).join(', ');
-  }
-  return JSON.stringify(v);
-}
-const plural = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
-
-/* ---------- replay: the state at ledger position k, read from the island exactly as contracts/README.md section 5 says ----------
-   node N is shown when N.first_seq <= k, and is current iff k is inside one of N.alive;
-   claim C is shown when C.first_seq <= k, and is live iff k is inside one of C.alive;
-   the badges on N: for each check c, the last h in c.history with h.seq <= k and h.on[0] = N.key gives (c.name, h.ok).
-   Nothing of derive() is recomputed here. */
-const inAlive = (al, k) => { for (const iv of al || []) { if (iv[0] <= k && (iv[1] == null || k <= iv[1])) return true; } return false; };
-const claimFirst = c => c.first_seq != null ? c.first_seq : (c.alive && c.alive.length ? c.alive[0][0] : c.seq);
-let snapMemo = null;
-function snap(k) {
-  if (snapMemo && snapMemo.k === k) return snapMemo;
-  const nodes = new Map(), claims = new Map(), badges = new Map();
-  for (const key of D.order) { const n = N[key]; if (n && n.first_seq <= k) { nodes.set(key, {current: inAlive(n.alive, k)}); badges.set(key, []); } }
-  for (const c of D.claims) if (claimFirst(c) <= k) claims.set(c.name, {live: inAlive(c.alive, k)});
-  for (const c of D.checks) {
-    const last = new Map();
-    for (const h of c.history || []) if (h.seq <= k && h.on && badges.has(h.on[0])) last.set(h.on[0], h);
-    last.forEach((h, key) => badges.get(key).push({c, h}));
-  }
-  return (snapMemo = {k, nodes, claims, badges});
-}
-function replayState(k) {
-  const s = snap(Number(k)), out = {nodes: Object.create(null), claims: Object.create(null), badges: Object.create(null)};   /* keyed by names from the ledger */
-  s.nodes.forEach((v, key) => { out.nodes[key] = {current: v.current}; });
-  s.claims.forEach((v, name) => { out.claims[name] = {live: v.live}; });
-  s.badges.forEach((v, key) => { out.badges[key] = v.map(b => [b.c.name, b.h.ok]); });
-  return out;
-}
-window.wfReplayState = replayState;
-function runAt(seq) { let r = {run: 0, start: 0}; for (const x of D.runs) { if (x.start <= seq) r = x; else break; } return r; }
-let evByKey = null;
-function eventsOf(key) {
-  if (!evByKey) { evByKey = new Map(); EV.forEach(e => { if (e.key) { if (!evByKey.has(e.key)) evByKey.set(e.key, []); evByKey.get(e.key).push(e); } }); }
-  return evByKey.get(key) || [];
-}
-
-/* ---------- graph model: recorded nodes, claims, and anything the script declares but has not run ---------- */
-const base = v => v ? String(v).replace(/\\[.*$/, '') : null;
-const planFor = v => { const b = base(v); return b ? (D.plan.nodes.find(p => base(p.id) === b) || null) : null; };
-const G = [], E = [], gById = new Map();
-const addG = g => { if (!gById.has(g.id)) { G.push(g); gById.set(g.id, g); } };
-D.order.forEach(k => { const n = N[k]; if (n) addG({id: k, kind: n.kind, name: n.name, n, ord: n.first_seq, live: !!n.current}); });
-D.claims.forEach(c => addG({id: 'claim:' + c.name, kind: 'claim', name: c.name, c, ord: claimFirst(c), live: !!c.live}));
-const liveBases = new Set(Object.values(N).filter(n => n.current && n.var).map(n => base(n.var)));
-D.plan.nodes.forEach((p, i) => { if (!liveBases.has(base(p.id))) addG({id: 'plan:' + p.id, kind: p.kind, name: p.label, p, planned: true, ord: 1e9 + i, live: true}); });
-D.plan.claims.forEach((pc, i) => { if (!D.claims.some(c => c.name === pc.name && c.live)) addG({id: 'pclaim:' + pc.name, kind: 'claim', name: pc.name, pc, planned: true, ord: 2e9 + i, live: true}); });
-const resolvePlan = id => gById.has('plan:' + id) ? ['plan:' + id] : Object.values(N).filter(n => n.current && base(n.var) === base(id)).map(n => n.key);
-(function edges() {
-  const seen = new Set();
-  const add = (from, to, type) => { const k = from + '>' + to; if (gById.has(from) && !seen.has(k)) { seen.add(k); E.push({from, to, type}); } };
-  const kindEdge = f => gById.get(f) && gById.get(f).kind === 'decision' ? 'dec' : 'data';
-  G.forEach(g => {
-    if (g.n) {
-      (g.n.inputs || []).forEach(i => add(i.key, g.id, kindEdge(i.key)));
-      (g.n.kind === 'count' ? g.n.keys || [] : []).forEach(k => add(k, g.id, 'cnt'));
-      (g.n.kind === 'decision' ? g.n.evidence || [] : []).forEach(k => add(k, g.id, 'ev'));   /* what the choice was based on */
-    }
-    else if (g.c) (g.c.evidence || []).forEach(k => add(k, g.id, 'ev'));
-    else if (g.p) (g.p.inputs || []).forEach(id => resolvePlan(id).forEach(f => add(f, g.id, kindEdge(f))));
-    else if (g.pc) (g.pc.refs || []).forEach(id => resolvePlan(id).forEach(f => add(f, g.id, 'ev')));
-  });
-})();
-/* groups for large graphs: alternatives of one group, or names that differ only in a trailing number (c49_00 ... c49_19) */
-const stemOf = s => String(s).replace(/\\d+$/, '*');
-G.forEach(g => {
-  if (g.planned) return;
-  if (g.n && g.n.kind === 'step' && g.n.group) { g.gk = 'grp:g:' + g.n.group; g.glabel = 'group ' + g.n.group; return; }
-  g.gk = 'grp:' + g.kind + ':' + stemOf(g.name); g.glabel = stemOf(g.name);
-});
-function lineageSet(id) {
-  const s = new Set([id]);
-  const add1 = i => { const g = gById.get(i); if (!g) return; s.add(i); if (g.n) (g.n.anc || []).forEach(k => s.add(k)); if (g.c) (g.c.evidence || []).forEach(k => { s.add(k); if (N[k]) (N[k].anc || []).forEach(a => s.add(a)); }); };
-  if (String(id).indexOf('grp:') === 0) G.forEach(g => { if (g.gk === id) add1(g.id); }); else add1(id);
-  return s;
-}
-function itemState(g, S) {
-  if (g.planned) return {planned: true};
-  if (g.c) { const s = S.claims.get(g.c.name); if (s) return {shown: true, current: s.live}; return g.c.live ? {planned: true} : {gone: true}; }
-  const s = S.nodes.get(g.id);
-  if (s) return {shown: true, current: s.current, err: g.n.status === 'error'};
-  return g.n.current ? {planned: true} : {gone: true};
-}
-/* the units drawn: items, with groups collapsed into one box when the graph is large */
-function model() {
-  const all = st.dead || st.cur < maxSeq, items = all ? G : G.filter(g => g.live);
-  const sizes = new Map();
-  items.forEach(g => { if (g.gk) sizes.set(g.gk, (sizes.get(g.gk) || 0) + 1); });
-  const nGroups = Array.from(sizes.values()).filter(v => v >= 2).length;
-  const collapsed = nGroups > 0 && (st.collapse == null ? items.length > COLLAPSE_AT : st.collapse);
-  const rid = new Map(), U = new Map();
-  items.forEach(g => {
-    const grp = collapsed && g.gk && sizes.get(g.gk) >= 2 && !st.open.has(g.gk), id = grp ? g.gk : g.id;
-    rid.set(g.id, id);
-    let u = U.get(id);
-    if (!u) { u = {id, group: grp, members: [], name: grp ? g.glabel : g.name, kind: grp ? 'group' : g.kind, ord: g.ord, g: grp ? null : g, live: false}; U.set(id, u); }
-    u.members.push(g); if (g.ord < u.ord) u.ord = g.ord; if (g.live) u.live = true;
-  });
-  return {all, items, sizes, nGroups, collapsed, rid, U};
-}
-let W = 152;
-const H = 46, GX = 14, GY = 34, GYS = 12, PAD = 16;
-const layouts = {};
-function boxWidth() {
-  const bw = $('#g').clientWidth;
-  if (bw) return bw;
-  const m = Math.min(window.innerWidth, 1240) - 34;
-  return window.innerWidth >= 1000 ? m - 434 : m;
-}
-function getLayout(M) {
-  /* layers by longest path; a layer wider than the box wraps onto sub-rows, dead ends last, so the graph never needs sideways scrolling at 100% */
-  const bw = boxWidth();
-  const w0 = bw < 2 * 152 + GX + 2 * PAD ? Math.max(118, Math.floor((bw - 2 * PAD - GX) / 2)) : 152;
-  const per = Math.max(2, Math.min(8, Math.floor((bw - 2 * PAD + GX) / (w0 + GX))));
-  const key = [M.all ? 'all' : 'live', per, w0, M.collapsed ? 'c' : 'x', M.collapsed ? Array.from(st.open).sort().join('\\u0001') : ''].join('|');
-  W = w0;
-  if (layouts[key]) return layouts[key];
-  const vis = Array.from(M.U.values());
-  const seen = new Set(), edges = [];
-  E.forEach(e => {
-    const a = M.rid.get(e.from), b = M.rid.get(e.to);
-    if (a == null || b == null || a === b) return;
-    const k = a + '>' + b;
-    if (!seen.has(k)) { seen.add(k); edges.push({from: a, to: b, type: e.type, raw: e}); }
-  });
-  const ins = new Map(vis.map(u => [u.id, []])), outs = new Map(vis.map(u => [u.id, []]));
-  edges.forEach(e => { ins.get(e.to).push(e.from); outs.get(e.from).push(e.to); });
-  const L = new Map();
-  const depth = id => { if (L.has(id)) return L.get(id); L.set(id, 0); const p = ins.get(id); let d = 0; for (const q of p) d = Math.max(d, 1 + depth(q)); L.set(id, d); return d; };
-  vis.forEach(u => depth(u.id));
-  vis.forEach(u => { if (!ins.get(u.id).length && outs.get(u.id).length) L.set(u.id, Math.max(0, Math.min.apply(null, outs.get(u.id).map(c => L.get(c))) - 1)); });
-  let rows = [];
-  vis.forEach(u => { const l = L.get(u.id); (rows[l] = rows[l] || []).push(u); });
-  for (let i = 0; i < rows.length; i++) rows[i] = (rows[i] || []).sort((a, b) => a.ord - b.ord);
-  rows = rows.filter(r => r.length);
-  const pos = new Map();
-  const place = () => rows.forEach(r => r.forEach((u, i) => pos.set(u.id, i - (r.length - 1) / 2)));
-  place();
-  const bary = (u, nb) => { const xs = nb.get(u.id).map(id => pos.get(id)); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : pos.get(u.id); };
-  for (let it = 0; it < 4; it++) {
-    for (let l = 1; l < rows.length; l++) { rows[l] = rows[l].map(u => [bary(u, ins), u]).sort((a, b) => a[0] - b[0]).map(x => x[1]); place(); }
-    for (let l = rows.length - 2; l >= 0; l--) { rows[l] = rows[l].map(u => [bary(u, outs), u]).sort((a, b) => a[0] - b[0]).map(x => x[1]); place(); }
-  }
-  const vrows = [];
-  rows.forEach(r => {
-    const o = r.filter(u => u.live).concat(r.filter(u => !u.live)), parts = Math.ceil(o.length / per), size = Math.ceil(o.length / parts);
-    for (let i = 0; i < parts; i++) vrows.push({nodes: o.slice(i * size, (i + 1) * size), first: i === 0});
-  });
-  const maxN = Math.max.apply(null, vrows.map(v => v.nodes.length).concat([1]));
-  const w = PAD * 2 + maxN * W + (maxN - 1) * GX, xy = new Map();
-  let y = PAD + 6;
-  vrows.forEach((v, i) => {
-    if (i) y += H + (v.first ? GY : GYS);
-    const x0 = (w - (v.nodes.length * W + (v.nodes.length - 1) * GX)) / 2;
-    v.nodes.forEach((u, j) => xy.set(u.id, {x: Math.round(x0 + j * (W + GX)), y}));
-  });
-  return (layouts[key] = {vis, edges, xy, w, h: y + H + PAD + 2});
-}
-function unitState(u, S) {
-  if (!u.group) return itemState(u.g, S);
-  let cur = 0, dead = 0, planned = 0, err = false;
-  u.members.forEach(g => { const s = itemState(g, S); if (s.gone) return; if (s.planned) planned++; else if (s.current) cur++; else dead++; if (s.err) err = true; });
-  if (!cur && !dead && !planned) return {gone: true};
-  if (!cur && !dead) return {planned: true, cur, dead, planned};
-  return {shown: true, current: cur > 0, cur, dead, planned, err};
-}
-function badgesAt(key, S) { return (S.badges.get(key) || []).map(b => ({name: b.c.name, ok: b.h.ok, blocking: b.c.blocking, detail: b.h.detail, kind: b.c.kind, src: b.c.src, run: b.h.run, note: b.c.note, seq: b.h.seq})); }
-function subLabel(g, s0) {
-  if (g.kind === 'claim') return s0.planned ? 'claim, not stated yet' : (g.c ? g.c.tag + ' claim' : 'claim');
-  if (g.planned) return g.p.dynamic ? 'declared, one per item' : 'declared';
-  const n = g.n;
-  if (s0.planned) return 'declared';
-  let s = '';
-  if (n.kind === 'decision') s = shortVal(n.value);
-  else if (n.kind === 'count') s = 'k = ' + ((n.value || {}).k) + ' tried';
-  else if (n.kind === 'ref') s = 'ref ' + (n.location || '');
-  else if (n.status === 'error') s = 'failed';
-  else {
-    const d = n.digest || {};
-    s = d.type || '';
-    if (d.type === 'table') s = fmtVal('', d.rows) + ' × ' + fmtVal('', d.cols);
-    else if (d.type === 'record' && d.value) { const f = Object.entries(d.value).find(x => typeof x[1] === 'number' && !Number.isInteger(x[1])); s = f ? f[0] + ' ' + fmtVal(f[0], f[1]) : Object.keys(d.value).length + ' fields'; }
-    if (n.protected) s += ' · protected';
-  }
-  if (n.warnings && n.warnings.length) s += ' · warning';
-  return s;
-}
-function glyph(x, y, b, label) {
-  const t = `<title>${esc(label || (b.name + ': ' + (b.ok ? 'passed' : b.blocking ? 'failed, blocking' : 'flagged')))}</title>`;
-  if (b.ok) return `<circle class="b ok" cx="${x}" cy="${y}" r="5">${t}</circle>`;
-  if (b.blocking) return `<rect class="b bad" x="${x - 5}" y="${y - 5}" width="10" height="10" rx="1.5">${t}</rect>`;
-  return `<path class="b warn" d="M${x} ${y - 6.5}L${x + 6.5} ${y}L${x} ${y + 6.5}L${x - 6.5} ${y}Z">${t}</path>`;
-}
-const isConf = g => !!g && ((g.n && g.n.kind === 'step' && g.n.tag === 'confirmatory') || (g.c && g.c.tag === 'confirmatory'));
-let lastM = null;
-function renderGraph() {
-  const M = (lastM = model()), lay = getLayout(M), cur = st.cur, S = snap(cur), e = evBySeq.get(cur);
-  const actItem = e && cur < maxSeq ? (e.t === 'claim' ? 'claim:' + e.name : (e.key || e.on0 || null)) : null, act = actItem ? M.rid.get(actItem) : null;
-  const lin = st.lineage && st.sel ? lineageSet(st.sel) : null;
-  const S0 = new Map(lay.vis.map(u => [u.id, unitState(u, S)]));
-  const hidden = s0 => s0.gone || (!st.dead && s0.shown && !s0.current);
-  const inLin = u => lin && u.members.some(g => lin.has(g.id));
-  const selU = st.sel ? (M.rid.get(st.sel) || st.sel) : null;
-  let s = `<svg viewBox="0 0 ${lay.w} ${lay.h}" width="${Math.round(lay.w * st.zoom)}" height="${Math.round(lay.h * st.zoom)}" role="group" aria-label="Workflow graph with ${lay.vis.length} boxes">` +
-    '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1.5L10 5L0 8.5z"/></marker>' +
-    '<marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah2" d="M0 1.5L10 5L0 8.5z"/></marker></defs>';
-  const uById = new Map(lay.vis.map(u => [u.id, u]));
-  lay.edges.forEach(ed => {
-    const a = lay.xy.get(ed.from), b = lay.xy.get(ed.to), sa = S0.get(ed.from), sb = S0.get(ed.to);
-    if (hidden(sa) || hidden(sb)) return;
-    const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y - 3, dy = (y2 - y1) * 0.45;
-    const hl = lin && inLin(uById.get(ed.from)) && inLin(uById.get(ed.to));
-    const cls = ['e', ed.type, sa.planned || sb.planned ? 'pl' : '', hl ? 'hl' : '', lin && !hl ? 'dim' : ''].join(' ');
-    s += `<path class="${cls}" d="M${x1} ${y1}C${x1} ${y1 + dy} ${x2} ${y2 - dy} ${x2} ${y2}" marker-end="url(#${hl ? 'ah2' : 'ah'})"/>`;
-  });
-  lay.vis.forEach(u => {
-    const p = lay.xy.get(u.id), s0 = S0.get(u.id);
-    if (hidden(s0)) return;
-    const g = u.g, conf = !u.group && isConf(g) && !s0.planned, rx = u.kind === 'decision' ? 23 : 5;
-    const stateCls = s0.planned ? 'planned' : (s0.current ? '' : 'dead') + (s0.err ? ' err' : '');
-    const cls = ['n', 'k-' + String(u.kind).replace(/[^\\w-]/g, ''), stateCls, u.id === selU ? 'sel' : '', u.id === act ? 'active' : '', lin && !inLin(u) ? 'dim' : ''].join(' ');
-    let sub, name = u.name;
-    if (u.group) {
-      sub = s0.cur + ' current' + (s0.dead ? ' · ' + s0.dead + ' dead' : '') + (s0.planned ? ' · ' + s0.planned + ' declared' : '');
-      name = u.name + ' ×' + u.members.length;
-    } else sub = subLabel(g, s0);
-    const aria = u.group ? 'group ' + u.name + ', ' + plural(u.members.length, 'node') + ', ' + sub + '. Enter lists its members, Enter again draws them.' : u.kind + ' ' + u.name + ', ' + sub + '. Enter selects it, Enter again moves into its details.';
-    s += `<g class="${cls}" data-id="${esc(u.id)}" tabindex="0" role="button" aria-label="${esc(aria)}" transform="translate(${p.x},${p.y})">`;
-    if (u.group) s += `<rect class="stack" x="4" y="-4" width="${W}" height="${H}" rx="${rx}"/>`;
-    if (conf) s += `<rect class="ring" x="-3.5" y="-3.5" width="${W + 7}" height="${H + 7}" rx="${rx + 3}"/>`;
-    s += `<rect class="box" width="${W}" height="${H}" rx="${rx}"/>`;
-    if (u.members.some(m => (m.n && m.n.protected) || (m.p && m.p.protect))) s += `<rect class="seal" x="0.5" y="0.5" width="5" height="${H - 1}" rx="2"/>`;
-    const tx = u.kind === 'decision' ? 16 : 12;
-    s += `<text class="nm" x="${tx}" y="19">${esc(trunc(name, Math.floor((W - 22) / 7.3)))}</text><text class="sb" x="${tx}" y="35">${esc(trunc(sub, Math.floor((W - 20) / 5.7)))}</text>`;
-    if (!s0.planned) {
-      if (u.group) {
-        const tally = {bad: 0, warn: 0, ok: 0};
-        u.members.forEach(m => { if (m.n) badgesAt(m.id, S).forEach(b => { tally[b.ok ? 'ok' : b.blocking ? 'bad' : 'warn']++; }); });
-        let i = 0;
-        if (tally.bad) s += glyph(W - 9 - 13 * i++, 0, {ok: false, blocking: true}, tally.bad + ' failed, blocking');
-        if (tally.warn) s += glyph(W - 9 - 13 * i++, 0, {ok: false, blocking: false}, tally.warn + ' flagged');
-        if (tally.ok) s += glyph(W - 9 - 13 * i++, 0, {ok: true}, tally.ok + ' passed');
-      } else if (g.n) badgesAt(g.id, S).slice(0, 5).forEach((b, i) => { s += glyph(W - 9 - i * 13, 0, b); });
-    }
-    s += `<rect class="fr" x="-6" y="-6" width="${W + 12}" height="${H + 12}" rx="${rx + 5}"/></g>`;
-  });
-  const box = $('#g'), had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute('data-id') : null;
-  box.innerHTML = s + '</svg>';
-  if (had) { const el = unitEl(had); if (el) el.focus({preventScroll: true}); }
-  const grp = $('#grp');
-  grp.hidden = !M.nGroups;
-  grp.setAttribute('aria-pressed', String(M.collapsed));
-  grp.textContent = M.collapsed ? 'Groups collapsed (' + M.nGroups + ')' : 'Group similar nodes (' + M.nGroups + ')';
-}
-function unitEl(id) { for (const el of document.querySelectorAll('#g .n')) if (el.getAttribute('data-id') === id) return el; return null; }
-function centerOn(id, vertical) {
-  if (!lastM) return;
-  const uid = lastM.rid.get(id) || id, lay = getLayout(lastM), p = lay.xy.get(uid), box = $('#g');
-  if (p) box.scrollLeft = Math.max(0, (p.x + W / 2) * st.zoom - box.clientWidth / 2);
-  if (vertical) { const el = unitEl(uid); if (el && el.scrollIntoView) el.scrollIntoView({block: 'nearest', inline: 'nearest'}); }
-}
-
-/* ---------- detail panel: the selected node as it was at the replay position (decision 5) ---------- */
-const nlink = k => { const g = gById.get(k); return g ? `<a class="nl" href="#graph" data-go="${esc(k)}">${esc(g.name)}</a>` : `<span class="mono">${esc(k)}</span>`; };
-function digestHTML(d) {
-  if (!d) return '';
-  if (d.type === 'table') {
-    let h = `<p class="k">${esc(fmtVal('', d.rows))} rows × ${esc(fmtVal('', d.cols))} columns, ${esc(fmtVal('', d.nulls))} nulls</p><div class="scroll"><table class="t"><thead><tr><th>column</th><th>type</th><th class="r">nulls</th><th class="r">min</th><th class="r">mean</th><th class="r">max</th></tr></thead><tbody>`;
-    (d.columns || []).forEach(c => { h += `<tr><td>${esc(c.name)}</td><td>${esc(c.dtype)}</td><td class="r">${esc(fmtVal('', c.nulls))}</td>` + ('mean' in c ? `<td class="r">${esc(fmtVal('', c.min))}</td><td class="r">${esc(fmtVal('', c.mean))}</td><td class="r">${esc(fmtVal('', c.max))}</td>` : `<td colspan="3">${esc(fmtVal('', c.unique))} distinct: ${esc((c.top || []).map(t => t[0] + ' (' + t[1] + ')').join(', '))}</td>`) + '</tr>'; });
-    h += '</tbody></table></div>';
-    if (d.head && d.head.length) {
-      const cols = Object.keys(d.head[0]);
-      h += `<p class="k">First rows</p><div class="scroll"><table class="t"><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
-        d.head.map(r => `<tr>${cols.map(c => `<td class="${isNumText(r[c]) ? 'r' : ''}">${esc(fmtVal('', r[c]))}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>';
-    }
-    return h;
-  }
-  if (d.type === 'record' && d.value && typeof d.value === 'object') return '<dl class="kv">' + Object.entries(d.value).map(([k, v]) => `<dt>${esc(k)}</dt><dd title="${esc(typeof v === 'string' ? v : JSON.stringify(v))}">${esc(fmtVal(k, v))}</dd>`).join('') + '</dl>';
-  return `<pre class="code">${esc(JSON.stringify(d.value !== undefined ? d.value : d, null, 1))}</pre>`;
-}
-function checkLine(b) {
-  return `<li><div class="row">${chip(b.ok ? 'pass' : b.blocking ? 'fail, blocking' : 'flag', b.ok ? 'ok' : b.blocking ? 'bad' : 'warn')} <b class="mono">${esc(b.name)}</b> ${chip(b.kind)}${b.run != null ? ' <span class="k">run ' + esc(b.run) + '</span>' : ''}</div>` +
-    `<div class="k">${esc(b.detail || '')}</div><div class="k mono">${esc(b.src || '')}</div>${b.note ? `<div class="k">${esc(b.note)}</div>` : ''}</li>`;
-}
-function declaredHTML(p) {
-  if (!p) return '';
-  const ex = D.plan.checks.filter(c => (c.on || [])[0] === p.id);
-  let h = '<h3>Declared in the script</h3>';
-  if (p.doc) h += `<p style="margin:2px 0">${esc(p.doc)}</p>`;
-  h += `<p class="k">Goes in: <span class="mono">${esc((p.inputs || []).join(', ') || 'nothing')}</span></p>`;
-  h += ex.length ? '<p class="k">Exit conditions:</p><ul class="plain">' + ex.map(c => `<li><b class="mono">${esc(c.name)}</b> ${c.blocking ? chip('blocking') : chip('advisory')}<div class="k mono">${esc(c.src)}</div></li>`).join('') + '</ul>' : '<p class="k">No exit condition declared.</p>';
-  return h;
-}
-function claimText(c) { return (c.parts || []).map(p => p.key ? `<a class="num" href="#graph" data-go="${esc(p.key)}" title="${esc((N[p.key] || {}).name + '.' + p.path)}">${esc(p.t)}</a>` : esc(p.t)).join(''); }
-const stateChip = (s, k) => !s ? chip('not recorded yet', 'warn') : s.current ? chip(k >= maxSeq ? 'current' : 'current at event ' + k, 'ok') : chip('dead end, kept', 'warn');
-function claimDetail(g, S, k) {
-  if (!g.c) return `<h2>${esc(g.name)}</h2><div class="chips">${chip('claim')}${chip('declared, not stated yet')}</div><h3>Template</h3><p class="k mono">${esc(g.pc.template)}</p><p class="k">Will cite: <span class="mono">${esc((g.pc.refs || []).join(', '))}</span></p>`;
-  const c = g.c, s = S.claims.get(c.name);
-  let h = `<h2>${esc(c.name)}</h2><div class="chips">${chip('claim')}${chip(c.tag, c.tag === 'confirmatory' ? 'acc' : '')}${c.kind && c.kind !== 'finding' ? chip(c.kind, 'warn') : ''}` +
-    (!s ? chip('not stated yet', 'warn') : s.live ? (k < maxSeq ? chip('live at event ' + k, 'ok') : '') : chip('no longer in the script', 'warn')) + '</div>';
-  if (!s) return h + `<p class="k">First stated at event ${esc(claimFirst(c))}. <a href="#graph" data-seqgo="${esc(claimFirst(c))}">Move the replay there</a></p><h3>Template</h3><p class="k mono">${esc(c.template)}</p>`;
-  h += `<p class="claim">${claimText(c)}</p>` + (c.versions > 1 ? `<p class="k">Wording as last stated; this claim was stated in ${esc(c.versions)} versions.</p>` : '') +
-    `<p class="k">${esc(c.tag === 'confirmatory' ? 'Confirmatory: ' : 'Exploratory: ')}${esc(c.tag_why)}.${k < maxSeq ? ' The tag is read from the whole ledger.' : ''}</p>` +
-    `<h3>Evidence</h3><ul class="plain">${(c.evidence || []).map(key => { const gg = gById.get(key); return `<li>${nlink(key)} ${stateChip(S.nodes.get(key), k)} <span class="k">${esc(gg ? subLabel(gg, {}) : '')}</span></li>`; }).join('')}</ul>` +
-    `<h3>Template</h3><p class="k mono">${esc(c.template)}</p>` + (c.live && c.cell != null ? `<div class="acts"><a class="btn pri" href="#export" data-export="claim:${esc(c.name)}">Export notebook for this claim</a></div>` : '');
-  return h;
-}
-function groupDetail(gk, S, k) {
-  const ms = G.filter(g => g.gk === gk).sort((a, b) => a.ord - b.ord);
-  if (!ms.length) return '<p class="k">This group is empty.</p>';
-  let cur = 0, dead = 0, later = 0;
-  const st0 = ms.map(g => { const s = itemState(g, S); if (s.shown) { if (s.current) cur++; else dead++; } else later++; return s; });
-  const isOpen = st.open.has(gk);
-  let h = `<h2>${esc(ms[0].glabel)}</h2><div class="chips">${chip('group')}${chip(plural(ms.length, 'node'))}${chip(cur + ' current' + (k < maxSeq ? ' at event ' + k : ''), cur ? 'ok' : '')}${dead ? chip(dead + ' dead', 'warn') : ''}${later ? chip(later + ' not recorded yet') : ''}</div>` +
-    `<p class="k">${gk.indexOf('grp:g:') === 0 ? 'Alternatives recorded in one group.' : 'Nodes whose names differ only in a trailing number, or versions of one name.'} While the graph has more than ${COLLAPSE_AT} boxes, a group is drawn as one box.</p>` +
-    `<div class="acts"><button type="button" class="pri" data-${isOpen ? 'collapse' : 'expand'}="${esc(gk)}">${isOpen ? 'Collapse this group' : 'Expand this group'}</button></div><h3>Members</h3><ul class="plain">`;
-  const cap = 300;
-  ms.slice(0, cap).forEach((g, i) => { const s = st0[i]; h += `<li>${nlink(g.id)} ${s.shown ? (s.current ? chip('current', 'ok') : chip('dead', 'warn')) : chip(s.planned ? 'declared' : 'not recorded yet')} <span class="k">${esc(subLabel(g, s.planned ? {planned: true} : {}))}</span></li>`; });
-  if (ms.length > cap) h += `<li class="k">and ${ms.length - cap} more: use Find to reach one.</li>`;
-  return h + '</ul>';
-}
-function renderDetail() {
-  const el = $('#detail'), k = st.cur, S = snap(k), id = st.sel;
-  if (id && String(id).indexOf('grp:') === 0) { el.innerHTML = groupDetail(id, S, k); return; }
-  const g = gById.get(id);
-  if (!g) { el.innerHTML = '<p class="k">Select a node to see what it declared, what went in and what came out.</p>'; return; }
-  const note = k < maxSeq ? '<p class="k" style="margin:0 0 8px">' + chip('as of event ' + k, 'warn') + ' This panel shows the selection as it was at this position of the replay.</p>' : '';
-  const ingroup = g.gk && lastM && lastM.collapsed && st.open.has(g.gk) ? `<p class="k">In group <span class="mono">${esc(g.glabel)}</span>. <button type="button" data-collapse="${esc(g.gk)}">Collapse group</button></p>` : '';
-  if (g.kind === 'claim') { el.innerHTML = note + claimDetail(g, S, k) + ingroup; return; }
-  if (g.planned) { el.innerHTML = `<h2>${esc(g.name)}</h2><div class="chips">${chip(g.kind)}${chip('declared, not run yet')}</div>` + declaredHTML(g.p); return; }
-  const n = g.n, s = S.nodes.get(n.key);
-  const evs = eventsOf(n.key).filter(e => e.seq <= k), reused = evs.filter(e => e.t === 'step' && e.cached).length;
-  const ver = (n.verified || []).filter(v => v.seq <= k).slice(-1)[0];
-  let h = `<h2>${esc(n.name)}</h2><div class="chips">${chip(n.kind)}${stateChip(s, k)}` +
-    (n.kind === 'step' && s ? chip(n.status === 'error' ? 'failed' : 'computed in run ' + n.first_run + (n.dur_ms != null ? ', ' + (n.dur_ms / 1000).toFixed(2) + ' s' : ''), n.status === 'error' ? 'bad' : '') + chip('reused ' + plural(reused, 'time')) : '') +
-    (ver ? chip(ver.ok ? 'recomputed in run ' + ver.run + ': ' + (ver.verdict || (ver.exact === false ? 'equal within tolerance' : 'identical')) : 'recomputed: ' + (ver.verdict || 'DIFFERS'), ver.ok ? 'ok' : 'bad') : '') +
-    (n.kind === 'step' && n.tag === 'confirmatory' && s ? chip('confirmatory', 'acc') : '') + (n.protected ? chip('protected, budget ' + n.protected.budget, 'warn') : '') + (n.ser ? chip('stored as ' + n.ser) : '') + '</div>';
-  if (!s) {
-    el.innerHTML = note + h + `<p class="k">First recorded at event ${esc(n.first_seq)} (run ${esc(n.first_run)}). <a href="#graph" data-seqgo="${esc(n.first_seq)}">Move the replay there</a></p>` + declaredHTML(planFor(n.var)) + ingroup;
-    return;
-  }
-  if (!s.current) {
-    const al = n.alive || [], last = al.length ? al[al.length - 1] : null;
-    if (last && last[1] != null && k > last[1]) h += n.superseded_by ? `<p class="k">Replaced by ${nlink(n.superseded_by)} at event ${esc(last[1] + 1)}.</p>` : `<p class="k">Its part of the script was removed at event ${esc(last[1] + 1)}; nothing took its place.</p>`;
-    else h += '<p class="k">Not current at this position of the replay.</p>';
-  }
-  if (n.var) h += `<p class="k">Variable in the script: <span class="mono">${esc(n.var)}</span>${n.cell != null ? ', cell ' + esc(n.cell) : ''}</p>`;
-  if (n.warnings && n.warnings.length) h += '<h3>Warnings</h3><ul class="plain">' + n.warnings.map(w => `<li>${chip('warning', 'warn')} ${esc(typeof w === 'string' ? w : JSON.stringify(w))}</li>`).join('') + '</ul>';
-  if (n.kind === 'decision') {
-    const d = D.decisions.find(x => x.name === n.name);
-    h += `<h3>Value</h3><pre class="code">${esc(JSON.stringify(n.value, null, 1))}</pre>` + (n.why ? `<h3>Why</h3><p style="margin:2px 0">${esc(n.why)}</p>` : '') +
-      ((n.evidence || []).length ? `<h3>Decided on the evidence of</h3><p class="row">${n.evidence.map(nlink).join(' ')}</p>` : '');
-    const hist = d ? d.history.filter(x => x.seq <= k) : [];
-    if (hist.length) h += '<h3>History' + (k < maxSeq ? ' up to event ' + k : '') + '</h3><ul class="plain">' + hist.map(x => `<li><span class="mono">run ${esc(x.run)}, event ${esc(x.seq)}</span>: ${esc(shortVal(x.value))}${x.key === n.key ? ' ' + chip('this version', 'acc') : ''}` +
-      (x.why && x.key !== n.key ? `<div class="k">${esc(x.why)}</div>` : '') +
-      (x.after_results && x.after_results.length ? `<div>${chip('revised after results existed', 'warn')} <span class="k">${esc(x.after_results.join(', '))}</span></div>` : '') + '</li>').join('') + '</ul>';
-  } else if (n.kind === 'count') {
-    h += `<h3>Value</h3><p style="margin:2px 0"><b class="mono">k = ${esc((n.value || {}).k)}</b> alternatives tried in group <span class="mono">${esc(n.group)}</span>, dead ends included.</p><ul class="plain">` +
-      (n.keys || []).map(key => `<li>${nlink(key)} ${N[key] ? stateChip(S.nodes.get(key), k) : ''} <span class="k">${esc(N[key] ? subLabel(gById.get(key), {}) : '')}</span></li>`).join('') + '</ul>';
-  } else if (n.kind === 'ref') {
-    h += '<h3>By reference</h3><dl class="kv">' + `<dt>location</dt><dd>${esc(n.location)}</dd><dt>fingerprint</dt><dd>${esc(n.fingerprint)}</dd>` + '</dl>' +
-      '<p class="k">The data stays where it is. A step that takes it gets a new key exactly when the fingerprint changes.</p>';
-    const users = G.filter(x => x.n && (x.n.inputs || []).some(i => i.key === n.key));
-    if (users.length) h += '<h3>Taken by</h3><p class="row">' + users.map(x => nlink(x.id)).join(' ') + '</p>';
-  } else {
-    h += declaredHTML(planFor(n.var));
-    h += '<h3>What went in</h3><ul class="plain">' + ((n.inputs || []).length || Object.keys(n.params || {}).length ? '' : '<li class="k">Nothing.</li>') +
-      (n.inputs || []).map(i => `<li><span class="mono k">${esc(i.arg)}</span> ${nlink(i.key)} <span class="k">${esc(gById.get(i.key) ? subLabel(gById.get(i.key), {}) : '')}</span></li>`).join('') +
-      Object.entries(n.params || {}).map(([pk, v]) => `<li><span class="mono k">${esc(pk)}</span> <span class="mono">${esc(JSON.stringify(v))}</span> <span class="k">literal</span></li>`).join('') + '</ul>';
-    h += '<h3>What came out</h3>' + (n.status === 'error' ? `<p class="err">${esc(n.error)}</p>` : digestHTML(n.digest)) +
-      `<p class="k mono">content ${esc(n.out || '-')} · node ${esc(n.key)} · seed ${esc(n.seed)}</p>` + (n.stdout ? `<pre class="code">${esc(n.stdout)}</pre>` : '');
-    if (n.tag) h += `<h3>Order</h3><p class="k">${esc(n.tag === 'confirmatory' ? 'Confirmatory: ' : 'Exploratory: ')}${esc(n.tag_why)}.${k < maxSeq ? ' The tag is read from the whole ledger.' : ''}</p>`;
-  }
-  const bs = badgesAt(n.key, S);
-  if (bs.length) h += '<h3>Checks on this result' + (k < maxSeq ? ' at event ' + k : '') + '</h3><ul class="plain">' + bs.map(checkLine).join('') + '</ul>';
-  const rv = (n.reviews || []).filter(r => r.seq <= k);
-  if (rv.length) h += '<h3>Reviews of this exact version</h3><ul class="plain">' + rv.map(r => `<li>${chip(r.verdict === 'ok' ? 'approved' : 'rejected', r.verdict === 'ok' ? 'ok' : 'bad')} <b>${esc(r.by)}</b> ${s.current ? '' : chip('void: that version is not current', 'warn')} <span class="k">${esc(r.note || '')}</span></li>`).join('') + '</ul>';
-  const cl = D.claims.filter(c => claimFirst(c) <= k && ((c.evidence || []).indexOf(n.key) >= 0 || c.primary === n.key));
-  if (cl.length) h += '<h3>Claims that cite it</h3><ul class="plain">' + cl.map(c => { const cs = S.claims.get(c.name); return `<li>${nlink('claim:' + c.name)} ${chip(c.tag, c.tag === 'confirmatory' ? 'acc' : '')} ${cs && cs.live ? '' : chip('no longer stated', 'warn')}</li>`; }).join('') + '</ul>';
-  if (n.src) h += `<details><summary>Function source</summary><pre class="code">${esc(n.src)}</pre></details>`;
-  if (n.current && n.cell != null && n.kind === 'step') h += `<div class="acts"><a class="btn pri" href="#export" data-export="${esc(n.key)}">Export notebook for this result</a></div>`;
-  el.innerHTML = note + h + ingroup;
-}
-function reveal(id) {
-  const g = gById.get(id);
-  if (!g) return;
-  const M = lastM || model();
-  if (g.gk && M.collapsed && !st.open.has(g.gk) && (M.sizes.get(g.gk) || 0) >= 2) st.open.add(g.gk);
-  const s = itemState(g, snap(st.cur));
-  if (!st.dead && (!g.live || (s.shown && !s.current))) { st.dead = true; $('#dead').checked = true; }
-}
-function select(id, opts) {
-  opts = opts || {};
-  if (id == null || (!gById.has(id) && String(id).indexOf('grp:') !== 0)) return;
-  if (opts.reveal !== false) reveal(id);
-  st.sel = id;
-  renderGraph(); renderDetail();
-  if (opts.center !== false) centerOn(id, !!opts.vertical);
-}
-
-/* ---------- search ---------- */
-function findNodes(q) {
-  q = q.trim().toLowerCase();
-  if (!q) return [];
-  const hits = [];
-  G.forEach(g => {
-    let sc = -1;
-    const look = (t, keyLike) => { if (t == null) return; t = String(t).toLowerCase(); if (t === q) sc = Math.max(sc, 3); else if (t.indexOf(q) === 0) sc = Math.max(sc, 2); else if (!keyLike && t.indexOf(q) > 0) sc = Math.max(sc, 1); };
-    look(g.name); if (g.n) { look(g.n.var); look(g.n.fn); look(g.n.key, true); } if (g.p) { look(g.p.id); look(g.p.fn); }
-    if (sc >= 0) hits.push([sc, g]);
-  });
-  hits.sort((a, b) => (b[0] - a[0]) || (b[1].live - a[1].live) || (a[1].ord - b[1].ord));
-  return hits.map(x => x[1]);
-}
-function renderFind() {
-  const q = $('#q').value, ul = $('#q-res');
-  if (!q.trim()) { ul.hidden = true; ul.innerHTML = ''; return; }
-  const hits = findNodes(q), S = snap(st.cur), cap = 12;
-  ul.hidden = false;
-  ul.innerHTML = hits.slice(0, cap).map(g => { const s = itemState(g, S); return `<li><button type="button" data-go="${esc(g.id)}">${esc(g.name)} <span>${esc(g.kind)}${g.n && g.n.var ? ' · ' + esc(g.n.var) : ''}${g.n ? ' · run ' + esc(g.n.first_run) : ''} · ${s.planned ? 'declared' : s.gone || !s.shown ? 'not recorded yet' : s.current ? 'current' : 'dead end'}</span></button></li>`; }).join('') +
-    (hits.length > cap ? `<li class="k">${hits.length - cap} more: type more of the name.</li>` : '') + (hits.length ? '' : '<li class="k">No node matches.</li>');
-}
-
-/* ---------- header, replay ---------- */
-function renderHeader() {
-  const m = D.meta, s = D.summary, last = D.runs[D.runs.length - 1];
-  document.title = 'wf workflow monitor';
-  $('#m-eyebrow').textContent = [m.script, plural(D.runs.length, 'run'), 'built ' + m.generated, 'wf ' + (m.version || '')].filter(Boolean).join(' · ');
-  $('#m-title').textContent = m.title || m.script;
-  let pill = ['Declared, not run yet', 'warn'];
-  if (last) {
-    const ver = EV.filter(e => e.run === last.run && e.t === 'verify');
-    if (m.status === 'running') pill = ['Running', 'warn'];
-    else if (m.status !== 'ok') pill = ['Last run failed', 'bad'];
-    else if (s.checks_block) pill = [s.checks_block + ' blocking check' + (s.checks_block > 1 ? 's' : '') + ' failing', 'bad'];
-    else if (last.cold) { const k = ver.filter(e => e.ok).length; pill = ['Recomputed cold: ' + k + ' of ' + ver.length + ' reproduced', k === ver.length ? 'ok' : 'bad']; }
-    else pill = ['Last run clean', 'ok'];
-  }
-  $('#m-status').textContent = pill[0]; $('#m-status').className = 'pill ' + pill[1];
-  if (m.note) { $('#m-note').hidden = false; $('#m-note-text').textContent = m.note; }
-  $('#m-live').hidden = !(m.live && m.status === 'running');
-  const env = m.env && typeof m.env === 'object' ? m.env : null;
-  if (env) {
-    const pk = env.packages && typeof env.packages === 'object' ? env.packages : null, rest = Object.keys(env).filter(k => k !== 'packages');
-    $('#m-env').hidden = false;
-    $('#m-env-sum').textContent = 'Environment of the latest run: ' + rest.map(k => k + ' ' + (typeof env[k] === 'string' ? env[k] : JSON.stringify(env[k]))).join(' · ') + (pk ? ' · ' + plural(Object.keys(pk).length, 'package') : '');
-    $('#m-env-body').innerHTML = pk && Object.keys(pk).length ? '<div class="scroll"><table class="t"><thead><tr><th>package</th><th>version</th></tr></thead><tbody>' +
-      Object.keys(pk).sort().map(k => `<tr><td>${esc(k)}</td><td>${esc(typeof pk[k] === 'string' ? pk[k] : JSON.stringify(pk[k]))}</td></tr>`).join('') + '</tbody></table></div>' : '<p class="k">No package versions recorded.</p>';
-  }
-  const cells = [];
-  const stat = (dt, dd, sm) => cells.push(`<div><dt>${esc(dt)}</dt><dd>${esc(dd)}<small>${esc(sm)}</small></dd></div>`);
-  if (last) {
-    stat('Results', s.results, s.dead_ends + ' dead ends kept');
-    stat('Checks', s.checks_pass + ' pass', s.checks_flag + ' flagged, ' + s.checks_block + ' blocking');
-    stat('Decisions', s.decisions, s.revised + ' revised');
-    D.counts.groups.forEach(g => stat('Tried: ' + g.group, 'k = ' + g.k, g.current + ' in the script now'));
-    D.counts.budgets.forEach(b => stat('Protected: ' + b.name, b.used + ' of ' + b.budget, 'uses' + (b.peeks ? ', ' + b.peeks + ' peeks' : '')));
-    stat('Claims', s.claims_conf + ' confirmatory', s.claims_expl + ' exploratory');
-  } else {
-    stat('Declared results', D.plan.nodes.filter(p => p.kind === 'step').length, 'nothing has run');
-    stat('Decisions', D.plan.nodes.filter(p => p.kind === 'decision').length, 'declared');
-    stat('Exit conditions', D.plan.checks.length, D.plan.checks.filter(c => c.blocking).length + ' blocking');
-    stat('Claims', D.plan.claims.length, 'declared');
-  }
-  $('#stats').innerHTML = cells.join('');
-  $('#c-claims').textContent = D.claims.filter(c => c.live).length || '';
-  $('#c-decisions').textContent = D.decisions.filter(d => d.live).length || '';
-  $('#c-checks').textContent = D.checks.filter(c => c.live).length || '';
-  $('#c-ledger').textContent = EV.length || '';
-  $('#dead-n').textContent = '(' + G.filter(g => !g.live).length + ')';
-  $('#legend').innerHTML = '<span><svg width="26" height="14" aria-hidden="true"><rect x="1" y="1" width="24" height="12" rx="6" fill="none" stroke="currentColor"/></svg>decision</span>' +
-    '<span><svg width="26" height="14" aria-hidden="true"><rect x="4" y="3" width="18" height="8" rx="2" fill="none" stroke="currentColor"/><rect x="1" y="0.7" width="24" height="12.6" rx="4" fill="none" stroke="var(--accent)"/></svg>confirmatory</span>' +
-    '<span><svg width="26" height="14" aria-hidden="true"><rect x="1" y="1" width="24" height="12" rx="2" fill="none" stroke="currentColor" stroke-dasharray="4 3"/></svg>declared or dead end</span>' +
-    '<span><svg width="30" height="16" aria-hidden="true"><rect x="5" y="1" width="24" height="11" rx="2" fill="none" stroke="currentColor"/><rect x="1" y="4.5" width="24" height="11" rx="2" fill="var(--card)" stroke="currentColor"/></svg>group of similar nodes</span>' +
-    '<span><svg width="8" height="14" aria-hidden="true"><rect x="1" y="1" width="5" height="12" rx="2" fill="var(--warn)"/></svg>protected data</span>' +
-    '<span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--ok)"/></svg>check passed</span><span><svg width="14" height="14" aria-hidden="true"><path d="M7 .5L13.5 7L7 13.5L.5 7Z" fill="var(--warn)"/></svg>flagged</span>' +
-    '<span><svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="1.5" fill="var(--bad)"/></svg>failed, blocking</span>';
-}
-function renderCap() {
-  const e = evBySeq.get(st.cur), sl = $('#seq');
-  sl.max = maxSeq; sl.value = st.cur;
-  sl.setAttribute('aria-valuetext', st.cur >= maxSeq ? 'latest, event ' + maxSeq : 'event ' + st.cur);
-  $('#cap').textContent = !EV.length ? 'Nothing has run. The graph shows what the script declares.' :
-    st.cur >= maxSeq ? 'Latest state, event ' + maxSeq + ' of ' + maxSeq + '. Drag the slider or press Replay: the graph and the selected node are redrawn as they were at that event.' :
-    st.cur <= 0 ? 'Before the first run: everything the script declares, nothing computed.' :
-    'Event ' + st.cur + ' of ' + maxSeq + ', run ' + (e ? e.run : runAt(st.cur).run) + ': ' + (e ? e.msg : '');
-  document.querySelectorAll('#ledger-list .ev.at').forEach(a => a.classList.remove('at'));
-  const at = document.querySelector('#ledger-list .ev[data-seq="' + Number(st.cur) + '"]'); if (at) at.classList.add('at');
-}
-let raf = 0;
-function setCur(v) {
-  st.cur = Math.max(0, Math.min(maxSeq, Math.round(Number(v) || 0)));
-  if (raf) return;
-  raf = requestAnimationFrame(() => { raf = 0; renderGraph(); renderCap(); renderDetail(); if (!$('#q-res').hidden) renderFind(); });
-}
-function setCurNow(v) { st.cur = Math.max(0, Math.min(maxSeq, Math.round(Number(v) || 0))); renderGraph(); renderCap(); renderDetail(); }
-const interesting = e => !e.cached && ['step', 'decide', 'check', 'claim', 'review', 'verify', 'run_start', 'peek', 'ref'].indexOf(e.t) >= 0;
-function stop() { if (st.timer) { clearInterval(st.timer); st.timer = null; } $('#play').textContent = 'Replay'; }
-function play() {
-  if (st.timer) return stop();
-  if (st.cur >= maxSeq) setCurNow(0);
-  $('#play').textContent = 'Pause';
-  st.timer = setInterval(() => {
-    const i = EV.findIndex(e => e.seq > st.cur && interesting(e));
-    if (i < 0) { setCur(maxSeq); return stop(); }
-    setCur(EV[i].seq);
-  }, 320);
-}
-
-/* ---------- script, claims, decisions, checks, ledger ---------- */
-function renderScript() {
-  $('#script-list').innerHTML = D.cells.map(c => {
-    const kind = c.kind === 'record' ? chip('recorded', 'acc') : c.kind === 'look' ? chip('look, scratch') : chip('definitions');
-    const stt = c.status === 'error' ? chip('failed', 'bad') : c.status === 'not run' ? chip('not run') : c.cached ? chip('reused') : chip('ran', 'ok');
-    const ws = c.warnings && c.warnings.length ? `<p class="warns">${chip('warning', 'warn')} Name analysis cannot see everything here: ${esc(c.warnings.map(w => typeof w === 'string' ? w : JSON.stringify(w)).join('; '))}</p>` : '';
-    return `<article class="cell"><header><b>[${esc(c.i)}] ${esc(c.title || 'untitled')}</b>${kind}${stt}${ws ? chip('warning', 'warn') : ''}<span class="grow"></span>${(c.nodes || []).map(nlink).join(' ')}</header>` + ws +
-      `<pre class="code">${esc(c.src)}</pre>${c.error ? `<pre class="code out">${esc(c.error)}</pre>` : ''}${c.stdout ? `<pre class="code out">${esc(c.stdout)}</pre>` : ''}</article>`;
-  }).join('') || '<p class="k">No script cells.</p>';
-}
-function renderClaims() {
-  const live = D.claims.filter(c => c.live), old = D.claims.filter(c => !c.live);
-  const card = c => `<article class="card ${c.tag === 'confirmatory' ? 'conf' : 'expl'}"><div class="row">${chip(c.tag, c.tag === 'confirmatory' ? 'acc' : '')}${c.kind && c.kind !== 'finding' ? chip(c.kind, 'warn') : ''}<b class="mono">${esc(c.name)}</b></div>` +
-    `<p class="claim">${claimText(c)}</p><p class="k">${esc(c.tag_why)}.</p><div class="acts"><a class="btn" href="#graph" data-go="claim:${esc(c.name)}">Show in graph</a>${c.live && c.cell != null ? `<a class="btn" href="#export" data-export="claim:${esc(c.name)}">Export notebook</a>` : ''}</div></article>`;
-  $('#claims-list').innerHTML = (live.map(card).join('') || '<p class="k">No claims stated yet.' + (D.plan.claims.length ? ' The script declares: ' + esc(D.plan.claims.map(c => c.name).join(', ')) + '.' : '') + '</p>') +
-    (old.length ? '<h3>No longer in the script</h3>' + old.map(card).join('') : '');
-}
-const ovId = name => 'ov-' + Array.from(String(name)).map(ch => /\\w/.test(ch) ? ch : '_' + ch.charCodeAt(0).toString(16)).join('');
-function renderDecisions() {
-  $('#decisions-list').innerHTML = D.decisions.filter(d => d.live).map(d => {
-    const cur = d.history.filter(x => x.key === d.current).slice(-1)[0] || d.history[d.history.length - 1] || {}, id = ovId(d.name);
-    const has = own(st.ov, d.name);
-    return `<article class="card"><div class="row"><b class="mono">${esc(d.name)}</b>${d.history.length > 1 ? chip(d.history.length - 1 + ' revision' + (d.history.length > 2 ? 's' : ''), 'warn') : ''}${has ? chip('override set', 'acc') : ''}` +
-      `<span class="grow"></span><a class="nl" href="#graph" data-go="${esc(d.current)}">show in graph</a></div>` +
-      (cur.why ? `<p style="margin:6px 0 2px">${esc(cur.why)}</p>` : '') +
-      '<ul class="plain">' + d.history.map(x => `<li><span class="mono k">run ${esc(x.run)}, event ${esc(x.seq)}</span> <span class="mono">${esc(JSON.stringify(x.value))}</span>` +
-        (x.after_results && x.after_results.length ? `<div>${chip('revised after results existed', 'warn')} <span class="k">${esc(x.after_results.join(', '))} had already been computed with the old value</span></div>` : '') + '</li>').join('') + '</ul>' +
-      `<div class="form" style="margin-top:8px"><label for="${esc(id)}">Try another value (JSON)</label><textarea id="${esc(id)}" rows="2" data-ov="${esc(d.name)}">${esc(JSON.stringify(has ? st.ov[d.name] : cur.value))}</textarea>` +
-      `<div class="row"><button type="button" data-ovset="${esc(d.name)}">Use in export</button>${has ? `<button type="button" data-ovclr="${esc(d.name)}">Clear</button>` : ''}</div><p class="err" id="${esc(id)}-err" hidden></p></div></article>`;
-  }).join('') || '<p class="k">No decisions recorded.</p>';
-  $('#ovbox').hidden = !Object.keys(st.ov).length;
-  $('#ovcmd').textContent = rerunCmd();
-}
-const shq = s => "'" + String(s).replace(/'/g, "'\\\\''") + "'";
-function rerunCmd() { return 'python wf.py exec ' + shq(D.meta.script || 'analysis.py') + Object.keys(st.ov).map(k => ' --set ' + shq(k + '=' + JSON.stringify(st.ov[k]))).join(''); }
-function renderChecks() {
-  const live = D.checks.filter(c => c.live).sort((a, b) => (a.ok - b.ok) || (b.blocking - a.blocking));
-  $('#checks-list').innerHTML = (live.length ? '<ul class="plain card">' + live.map(c => {
-    const hist = c.history.map(x => 'run ' + x.run + (x.ok ? ' pass' : ' fail')).join(', then ');
-    return `<li><div class="row">${chip(c.ok ? 'pass' : c.blocking ? 'fail, blocking' : 'flag', c.ok ? 'ok' : c.blocking ? 'bad' : 'warn')}<b class="mono">${esc(c.name)}</b>${chip(c.kind)}${c.blocking ? chip('blocking') : chip('advisory')}<span class="grow"></span>on ${nlink((c.on || [])[0])}</div>` +
-      `<div class="k">${esc(c.detail || '')}${c.history.length > 1 ? ' · history: ' + esc(hist) : ''}</div><div class="k mono">${esc(c.src || '')}</div>${c.note ? `<div class="k">${esc(c.note)}</div>` : ''}</li>`;
-  }).join('') + '</ul>' : '<p class="k">No checks recorded yet.' + (D.plan.checks.length ? ' The script declares ' + D.plan.checks.length + '.' : '') + '</p>') +
-    (D.reviews.length ? '<h3>Reviews</h3><ul class="plain card">' + D.reviews.map(r => `<li>${chip(r.verdict === 'ok' ? 'approved' : 'rejected', r.verdict === 'ok' ? 'ok' : 'bad')} ${nlink(r.key)} by <b>${esc(r.by)}</b> ${r.valid ? '' : chip('void: that version is gone', 'warn')}<div class="k">${esc(r.note || '')}</div></li>`).join('') + '</ul>' : '');
-}
-
-/* ---------- check composer: a patch for wf apply (contracts/README.md section 11) ----------
-   The patch is data: each check names a form and fills its slots, and wf apply writes the Python line from its own table.
-   TPL renders the same table here, so the preview is the line that lands in the script. */
-const pyStr = s => JSON.stringify(String(s));
-const pyRef = v => { const s = String(v), m = /^([^[\\]]+)\\[([\\s\\S]*)\\]$/.exec(s); return m && /^[\\p{L}\\p{Nl}_][\\p{L}\\p{Nl}\\p{Mn}\\p{Mc}\\p{Nd}\\p{Pc}]*$/u.test(m[1]) ? m[1] + '[' + (/^(0|-?[1-9][0-9]*)$/.test(m[2]) ? m[2] : pyStr(m[2])) + ']' : s; };
-const CHECK_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,119}$/, NUMBER = /^-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?$/;
-/* form: label, the value input's caption (val) or an other-result select (other), slots(text) -> the form's slots or null, line(N, R, slots) */
-const TPL = {
-  rows: {label: 'has at least N rows', val: 'N', err: 'Write the row count as a whole number, 1 or more.',
-    slots: x => { const t = String(x || '').trim() || '1', n = Number(t); return /^\\d+$/.test(t) && Number.isSafeInteger(n) && n >= 1 ? {n} : null; },
-    line: (N, R, s) => `check(${N}, ${R}, lambda d: d["rows"] >= ${s.n})`},
-  nulls: {label: 'has no nulls', line: (N, R) => `check(${N}, ${R}, lambda d: d["nulls"] == 0)`},
-  keep: {label: 'keeps the row count of another result', other: true, line: (N, R, s) => `check_rows(${N}, ${R}, ${pyRef(s.other)})`},
-  field: {label: 'a field meets a threshold', val: 'Condition, for example max_smd < 0.1', err: 'Write the condition as: field < number.',
-    slots: x => { const m = /^\\s*(\\w+)\\s*(<=|>=|<|>|==|!=)\\s*(\\S+)\\s*$/.exec(x || ''); return m && NUMBER.test(m[3]) ? {field: m[1], op: m[2], value: m[3]} : null; },
-    line: (N, R, s) => `check(${N}, ${R}, lambda d: d[${pyStr(s.field)}] ${s.op} ${s.value})`},
-  budget: {label: 'is used within its budget (protected data)', line: (N, R) => `check_budget(${N}, ${R})`},
-  notfrom: {label: 'does not descend from another result', other: true, line: (N, R, s) => `check_lineage(${N}, ${R}, must_not=[${pyRef(s.other)}])`},
-  from: {label: 'descends from a required function', val: 'Function name, for example validate_model', err: 'Write the function name, for example validate_model.',
-    slots: x => { const f = String(x || '').trim(); return /^[A-Za-z_]\\w*$/.test(f) ? {fn: f} : null; },
-    line: (N, R, s) => `check_lineage(${N}, ${R}, must=[${pyStr(s.fn)}])`},
-  reviewed: {label: 'was reviewed in this exact version', line: (N, R) => `check_reviewed(${N}, ${R})`},
-  conf: {label: 'is confirmatory', line: (N, R) => `check_confirmatory(${N}, ${R})`}
-};
-/* the line wf apply writes for one check of the patch (section 11's table) */
-const patchLine = c => { const l = TPL[c.form].line(pyStr(c.name), pyRef(c.on), c); return c.blocking ? l.slice(0, -1) + ', blocking=True)' : l; };
-const PATCH_TITLE = 'checks added from the monitor';
-const usedCheckNames = () => new Set(D.checks.map(c => c.name).concat(D.plan.checks.map(c => c.name), st.patch.map(p => p.check.name)));
-const comp = {check: null, line: null, err: null};
-function composeLine() {
-  const form = own(TPL, $('#mk-tpl').value) ? $('#mk-tpl').value : 'rows', t = TPL[form], v = $('#mk-on').value, used = usedCheckNames();
-  $('#mk-val-l').hidden = !t.val; $('#mk-other-l').hidden = !t.other;
-  if (t.val) $('#mk-val-t').textContent = t.val;
-  let name = $('#mk-name').value.trim(), err = null;
-  if (name) { if (!CHECK_NAME.test(name)) err = 'A check name starts with a letter or an underscore and has only letters, digits and underscores, at most 120 characters.'; else if (used.has(name)) err = 'A check named ' + name + ' already exists in the script or in this patch; wf apply would refuse it.'; }
-  else { let b0 = (base(v) || 'result').replace(/\\W/g, '_').slice(0, 100); if (/^\\d/.test(b0)) b0 = '_' + b0; b0 += '_' + form; name = b0; for (let i = 2; used.has(name); i++) name = b0 + '_' + i; }
-  let check = null;
-  if (!v) err = err || 'Nothing to check yet: run the script first.';
-  else if (st.patch.length >= 50) err = 'A patch holds at most 50 checks: apply this one, then compose the rest.';
-  else if (!err) {
-    const slots = t.slots ? t.slots($('#mk-val').value) : t.other ? {other: $('#mk-other').value || v} : {};
-    if (!slots) err = t.err;
-    else { check = Object.assign({form, name, on: v}, slots); if ($('#mk-block').checked) check.blocking = true; }
-  }
-  const line = check ? patchLine(check) : null;
-  comp.check = check; comp.line = line; comp.err = err;
-  $('#mk-out').textContent = line || '# ' + (err || '');
-  $('#mk-err').hidden = !err; $('#mk-err').textContent = err || '';
-  $('#mk-add').disabled = !line;
-}
-function patchObj() {
-  return {wf_patch: 2, script: D.meta.script || '', script_sha: D.meta.script_sha || '', title: PATCH_TITLE, checks: st.patch.map(p => p.check)};
-}
-const patchText = () => JSON.stringify(patchObj(), null, 1) + '\\n';
-const applyCmd = () => 'python wf.py apply ' + shq(D.meta.script || 'analysis.py') + ' wf-patch.json';
-function renderPatch() {
-  const n = st.patch.length;
-  $('#mk-ph').textContent = n ? 'Patch: ' + plural(n, 'check') : 'Patch: nothing added yet';
-  $('#mk-patch').textContent = n ? patchText() : 'Add a check above. The patch names the script and its sha, so wf apply refuses it if the script changed since this page was built.';
-  $('#mk-lines-l').hidden = !n;
-  $('#mk-lines').hidden = !n;
-  $('#mk-lines').textContent = n ? '# %% ' + PATCH_TITLE + '\\n' + st.patch.map(p => p.line).join('\\n') : '';
-  $('#mk-apply').textContent = applyCmd();
-  ['#mk-copy', '#mk-dl', '#mk-clear'].forEach(s => { $(s).disabled = !n; });
-}
-function composer() {
-  /* a reference is the var of a current recorded result (section 11): planned results are not recorded yet, so wf apply would refuse them;
-     so would it a var several current results share (df = step(load); df = step(clean, df)), which names only the last one at the end of the script */
-  const shared = new Map(); Object.values(N).forEach(n => { if (n.current && n.var) shared.set(n.var, (shared.get(n.var) || 0) + 1); });
-  const vars = Array.from(new Set(Object.values(N).filter(n => n.current && n.var && n.kind !== 'count' && shared.get(n.var) === 1).sort((a, b) => a.first_seq - b.first_seq).map(n => n.var)));
-  const opts = vars.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
-  $('#mk-on').innerHTML = opts; $('#mk-other').innerHTML = opts;
-  $('#mk-tpl').innerHTML = Object.keys(TPL).map(k => `<option value="${k}">${esc(TPL[k].label)}</option>`).join('');
-  $('#mk').addEventListener('input', composeLine); $('#mk').addEventListener('change', composeLine); $('#mk').addEventListener('submit', e => e.preventDefault());
-  $('#mk-add').addEventListener('click', () => { composeLine(); if (!comp.check) return; st.patch.push({check: comp.check, line: comp.line}); $('#mk-name').value = ''; composeLine(); renderPatch(); });
-  $('#mk-clear').addEventListener('click', () => { st.patch = []; composeLine(); renderPatch(); });
-  $('#mk-copy').addEventListener('click', ev => copy(patchText(), ev.currentTarget));
-  $('#mk-cmd').addEventListener('click', ev => copy(applyCmd(), ev.currentTarget));
-  $('#mk-dl').addEventListener('click', ev => download('wf-patch.json', patchText(), 'application/json', ev.currentTarget));
-  composeLine(); renderPatch();
-}
-function renderLedger() {
-  const hide = $('#hidereuse').checked;
-  const rows = EV.filter(e => !hide || !(e.cached || e.t === 'cell')), shown = rows.slice(0, st.ledgerLimit);
-  $('#ledger-list').innerHTML = shown.map(e =>
-    `<a class="ev ${e.t === 'run_start' ? 'runstart' : ''} ${(e.t === 'check' && e.ok === false) || e.status === 'error' || (e.t === 'verify' && e.ok === false) ? 'fail' : ''} ${e.seq === st.cur ? 'at' : ''}" href="#graph" data-seq="${esc(e.seq)}"><span>${esc(e.seq)}</span><span>run ${esc(e.run)}</span><span>${esc(e.msg)}</span></a>`).join('') || '<p class="k" style="padding:10px">The ledger is empty.</p>';
-  const more = $('#ledger-more'), left = rows.length - shown.length;
-  more.hidden = left <= 0;
-  more.textContent = 'Show ' + fmtInt(Math.min(500, left)) + ' more (' + fmtInt(left) + ' not shown)';
-}
-function renderAsk() {
-  const qs = D.ask || [], sel = $('#ask-q');
-  if (!sel.options.length) sel.innerHTML = qs.map((x, i) => `<option value="${i}">${esc(x.q)}</option>`).join('');
-  const x = qs[+sel.value || 0];
-  $('#ask-out').textContent = x ? '$ ' + x.q + '\\n' + x.out : 'Run the script first: there is nothing to ask yet.';
-  $('#ask-n').textContent = x ? x.out.split('\\n').length + ' lines, ' + x.out.length + ' characters. Other questions: wf find with --kind, --status, --tag, --group, --run, --col, --text, --up, --down; wf show; wf diff; wf graph for the nodes and typed edges as JSON.' : '';
-}
-
-/* ---------- notebook export, built in the page exactly as contracts/README.md section 10 says (S36 compares it with the CLI).
-   The page assembles; Python computes: a cell's source without its wf imports (cells[].nb_src) and the markdown lines
-   that depend on the ledger or the script (export.lines) come from the island as they are. ---------- */
-function closure(start) {
-  const need = new Set(start); let grew = true;
-  while (grew) { grew = false; Array.from(need).forEach(i => ((D.cells[i] || {}).deps || []).forEach(j => { if (!need.has(j)) { need.add(j); grew = true; } })); }
-  return need;
-}
-const REGISTERS = /(^|[^\\w.])register_(digester|serializer)\\s*\\(/;
-const registers = c => String(c.src || '').split('\\n').some(l => REGISTERS.test(l.replace(/#.*$/, '')));
-function sliceCells(start) {
-  /* the dependency closure of the target's cell, every cell that registers a digester or serializer, and every cell with a
-     name-analysis warning that runs before an included cell (its bindings cannot be seen, so it may be needed) */
-  const need = closure([start].concat(D.cells.filter(registers).map(c => c.i)));
-  for (let grew = true; grew;) {
-    grew = false;
-    const last = Math.max.apply(null, Array.from(need));
-    D.cells.forEach(c => { if (c.warnings && c.warnings.length && c.i < last && !need.has(c.i)) { closure([c.i]).forEach(j => need.add(j)); grew = true; } });
-  }
-  return Array.from(need).sort((a, b) => a - b);
-}
-const nbLines = src => { const p = String(src).split('\\n'); return p.map((l, i) => i < p.length - 1 ? l + '\\n' : l).filter((l, i, a) => !(i === a.length - 1 && l === '')); };
-const fmtUTC = ts => { const d = new Date(Number(ts) * 1000); if (isNaN(d.getTime())) return String(ts); const s = d.toISOString(); return s.slice(0, 10) + ' ' + s.slice(11, 16) + ' UTC'; };
-function targetInfo(t) {
-  if (!t) return null;
-  if (t === '*') return D.cells.length && D.runs.length ? {label: 'the whole script', all: true} : null;
-  if (t.indexOf('claim:') === 0) { const c = D.claims.find(x => 'claim:' + x.name === t && x.live); return c && c.cell != null ? {label: c.name, cell: c.cell, kind: 'claim'} : null; }
-  const n = own(N, t) ? N[t] : null; return n && n.current && n.cell != null && n.kind === 'step' ? {label: n.name, cell: n.cell, kind: n.kind} : null;
-}
-function cellsGone() {
-  /* cells were removed from the script after its last run: a cell number the island records (a current node's or a live
-     claim's cell, or a cell event of the last run) no longer names a script cell, so no notebook can be built from them
-     until the script is run again (export.cells_gone) */
-  const last = D.runs[D.runs.length - 1], n = D.cells.length, gone = i => Number.isInteger(i) && i >= n;
-  return !!last && (Object.values(N).some(x => x.current && gone(x.cell)) || D.claims.some(c => c.live && gone(c.cell)) ||
-    EV.some(e => e.t === 'cell' && e.run === last.run && gone(e.i)));
-}
-function localFiles(need) {
-  /* the local module files the included cells import (island cells[].local), in first-use order: export.local_files */
-  const out = [];
-  need.forEach(i => (D.cells[i].local || []).forEach(f => { if (out.indexOf(f) < 0) out.push(f); }));
-  return out;
-}
-function buildNotebook(t, overrides) {
-  const ti = targetInfo(t); if (!ti) return null;
-  if (cellsGone() || (!ti.all && !D.cells[ti.cell])) return {stale: true, ti};
-  const ov = overrides || st.ov, last = D.runs[D.runs.length - 1];
-  const need = ti.all ? D.cells.map(c => c.i) : sliceCells(ti.cell), expected = Object.create(null);
-  if (need.some(i => !D.cells[i])) return {stale: true, ti};
-  need.forEach(i => (D.cells[i].steps || []).forEach(s => { const n = N[s.key]; if (!n) return; (expected[s.name] = expected[s.name] || []).push({occ: s.occ, out: n.out == null ? null : n.out, digest: n.digest == null ? null : n.digest, seed: n.seed == null ? null : n.seed}); }));
-  const md = ['# Rerun: ' + ti.label + '\\n', '\\n', 'Exported from the wf ledger of `' + D.meta.script + '` (run ' + last.run + ', ' + fmtUTC(last.ts) + ').\\n', '\\n'];
-  if (ti.all) md.push('This notebook holds all ' + D.cells.length + ' of the script\\'s cells. It needs no agent and no wf install. Run all cells; the last one compares every result with the recorded run.\\n');
-  else md.push('This notebook holds ' + need.length + ' of the script\\'s ' + D.cells.length + ' cells: the ones `' + ti.label + '` depends on. ',
-    'It needs no agent and no wf install. Run all cells; the last one compares every result with the recorded run.\\n');
-  const lines = D.export.lines || {recorded: null, files: null}, local = localFiles(need);
-  if (lines.recorded) md.push('\\n', lines.recorded);
-  if (Object.keys(ov).length) md.push('\\n', '**Overrides in effect:** `' + JSON.stringify(ov) + '`. Results downstream of them are expected to differ, and the claims keep their original wording.\\n');
-  if (local.length && lines.files) md.push('\\n', lines.files.replace('%s', () => local.map(f => '`' + f + '`').join(', ')));
-  const code = src => ({cell_type: 'code', execution_count: null, metadata: {}, outputs: [], source: nbLines(src)});
-  const cells = [{cell_type: 'markdown', metadata: {}, source: md}, code(D.export.shim), code('_WF.update(json.loads(' + JSON.stringify(JSON.stringify({expected, frozen: D.frozen, overrides: ov})) + '))')]
-    .concat(need.map(i => code('# %% ' + (D.cells[i].title || 'cell ' + i) + '\\n' + (typeof D.cells[i].nb_src === 'string' ? D.cells[i].nb_src : D.cells[i].src))), [code('wf_report()')]);
-  return {nb: {cells, metadata: {kernelspec: {display_name: 'Python 3', language: 'python', name: 'python3'}, language_info: {name: 'python'}}, nbformat: 4, nbformat_minor: 4}, need, expected, ti};
-}
-function renderExport() {
-  const sel = $('#ex-target');
-  if (!sel.options.length) {
-    const o = (D.cells.length && D.runs.length ? [['*', 'the whole script']] : []).concat(D.claims.filter(c => c.live && c.cell != null).map(c => ['claim:' + c.name, 'claim: ' + c.name]))
-      .concat(Object.values(N).filter(n => n.current && n.cell != null && n.kind === 'step').sort((a, b) => a.first_seq - b.first_seq).map(n => [n.key, 'result: ' + n.name + (n.var ? '  (' + n.var + ')' : '')]));
-    sel.innerHTML = o.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('');
-    const first = D.claims.find(c => c.live && c.cell != null);
-    if (!st.target && first) st.target = 'claim:' + first.name;
-  }
-  if (st.target && targetInfo(st.target)) sel.value = st.target;
-  st.target = sel.value;
-  const b = buildNotebook(st.target);
-  exOffer(!!b && !b.stale);
-  if (!b) { $('#ex-info').innerHTML = '<p class="k">Nothing to export yet: run the script first.</p>'; $('#ex-text').value = ''; return; }
-  if (b.stale) {
-    $('#ex-info').innerHTML = '<p class="k" id="ex-stale">Cells were removed from the script after its last run, so the cells the ledger recorded are no longer the script\\'s cells: rerun the script before exporting (Copy rerun command), then rebuild this page.</p>';
-    $('#ex-text').value = '';
-    return;
-  }
-  const nres = Object.values(b.expected).reduce((a, x) => a + x.length, 0), ovk = Object.keys(st.ov);
-  $('#ex-info').innerHTML = `<h2 class="mono">${esc(b.ti.label)}</h2><div class="chips">${chip(b.need.length + ' of ' + D.cells.length + ' cells', 'acc')}${chip(plural(nres, 'result') + ' to recompute')}${b.ti.all ? '' : chip(D.cells.length - b.need.length + ' cells left out')}${ovk.length ? chip('what-if, overrides: ' + ovk.join(', '), 'warn') : ''}</div>` +
-    `<p class="k">Cells included: ${b.need.map(i => '[' + i + '] ' + esc(D.cells[i].title || '')).join(', ')}.</p>` +
-    '<p class="k">Counts and ledger-derived checks (order, lineage, budget, review) travel as recorded facts, because a notebook has no ledger to recompute them from.</p>';
-  $('#ex-whatif').innerHTML = ovk.length ? chip('what-if', 'warn') + ' ' + esc('Overrides are set, so this notebook is a what-if: results downstream of them are expected to differ, and the claims keep their original wording. The report prints a what-if banner directly above the claims.')
-    : esc('With an override set in the Decisions view, the notebook becomes a what-if: results downstream of the override are expected to differ, and the claims keep their original wording. The report prints a what-if banner directly above the claims.');
-  $('#ex-text').value = JSON.stringify(b.nb, null, 1);
-}
-function copy(text, btn) {
-  const old = btn.textContent, done = ok => { btn.textContent = ok ? 'Copied' : 'Copy blocked: select the text'; setTimeout(() => { btn.textContent = old; }, 1800); };
-  const fallback = () => { try { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.left = '0'; ta.style.top = '0'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); btn.focus(); done(ok); } catch (e) { done(false); } };
-  try { navigator.clipboard.writeText(text).then(() => done(true), fallback); } catch (e) { fallback(); }
-}
-const flash = (btn, msg) => { const old = btn.textContent; btn.textContent = msg; setTimeout(() => { btn.textContent = old; }, 1800); };
-let hostSave = null;
-const exState = {canSave: false, ok: true};
-function exOffer(ok) {
-  /* the Export view offers a download and a copy only for a notebook it could build */
-  exState.ok = ok;
-  $('#ex-dl').hidden = !(exState.canSave && ok);
-  $('#ex-copy').disabled = !ok;
-}
-function download(name, text, type, btn) {
-  /* a download the user asked for: the browser saves it; the page itself never writes (I11) */
-  if (hostSave) { hostSave({filename: /\\.json$/.test(name) ? name : name + '.json', data: text}).then(() => flash(btn, 'Saved'), e => flash(btn, e && e.code === 'declined' ? 'Not saved' : 'Saving is unavailable here')); return; }
-  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], {type}));
-  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-
-/* ---------- routing and events ---------- */
-const VIEWS = ['graph', 'script', 'claims', 'decisions', 'checks', 'ask', 'ledger', 'export'];
-function route() {
-  const h = (location.hash || '').slice(1), v = VIEWS.indexOf(h) >= 0 ? h : 'graph';
-  VIEWS.forEach(x => { $('#v-' + x).hidden = x !== v; });
-  document.querySelectorAll('nav.views a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  if (!st.done[v]) {
-    st.done[v] = true;
-    if (v === 'script') renderScript();
-    if (v === 'claims') renderClaims();
-    if (v === 'checks') { renderChecks(); composer(); }
-    if (v === 'ask') renderAsk();
-    if (v === 'ledger') renderLedger();
-  }
-  if (v === 'export') renderExport();
-  if (v === 'decisions') renderDecisions();
-  const nav = $('nav.views');
-  if (st.view !== undefined && st.view !== v && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({block: 'start'});   /* a new view starts at its top */
-  st.view = v;
-  if (v === 'graph') { renderGraph(); if (st.sel) centerOn(st.sel, st.wantScroll); st.wantScroll = false; }
-}
-function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
-document.addEventListener('click', ev => {
-  const t = ev.target && ev.target.closest ? ev.target : (ev.target && ev.target.parentNode);
-  if (!t || !t.closest) return;
-  const node = t.closest('#g .n'), goEl = t.closest('[data-go]'), ex = t.closest('[data-export]'), sq = t.closest('[data-seq]'), sg = t.closest('[data-seqgo]');
-  if (node) { select(node.getAttribute('data-id'), {center: false, reveal: false}); if (window.matchMedia('(max-width: 999px)').matches) $('#detail').scrollIntoView({block: 'nearest'}); return; }
-  if (goEl) { ev.preventDefault(); const id = goEl.getAttribute('data-go'); if ($('#q-res').contains(goEl)) { $('#q').value = ''; renderFind(); } select(id, {vertical: true}); st.wantScroll = true; go('#graph'); return; }
-  if (ex) { ev.preventDefault(); st.target = ex.getAttribute('data-export'); go('#export'); return; }
-  if (sg) { ev.preventDefault(); stop(); setCurNow(+sg.getAttribute('data-seqgo')); return; }
-  if (sq) { ev.preventDefault(); stop(); setCurNow(+sq.getAttribute('data-seq')); go('#graph'); return; }
-  const exp = t.closest('[data-expand]'), col = t.closest('[data-collapse]');
-  if (exp) { expandGroup(exp.getAttribute('data-expand')); return; }
-  if (col) { const gk = col.getAttribute('data-collapse'); st.open.delete(gk); st.sel = gk; renderGraph(); renderDetail(); const el = unitEl(gk); if (el) el.focus(); return; }
-  const set = t.closest('[data-ovset]'), clr = t.closest('[data-ovclr]');
-  if (set) {
-    const name = set.getAttribute('data-ovset'), ta = document.getElementById(ovId(name)), er = document.getElementById(ovId(name) + '-err');
-    try { st.ov[name] = JSON.parse(ta.value); renderDecisions(); } catch (e) { er.hidden = false; er.textContent = 'That is not valid JSON. Strings need double quotes, for example "ancova".'; }
-  }
-  if (clr) { delete st.ov[clr.getAttribute('data-ovclr')]; renderDecisions(); }
-});
-function expandGroup(gk) {
-  /* draw the members of a group; the selection moves to its first current member, which takes the focus */
-  st.open.add(gk);
-  const ms = G.filter(g => g.gk === gk), m = ms.find(g => g.live) || ms[0];
-  if (m) st.sel = m.id;
-  renderGraph(); renderDetail();
-  const el = unitEl((lastM.rid.get(st.sel)) || st.sel); if (el) el.focus();
-}
-$('#g').addEventListener('keydown', ev => {
-  const n = ev.target.closest && ev.target.closest('.n');
-  if (!n || (ev.key !== 'Enter' && ev.key !== ' ')) return;
-  ev.preventDefault();
-  const id = n.getAttribute('data-id');
-  if (String(id).indexOf('grp:') === 0 && st.sel === id) expandGroup(id);   /* Enter on a selected group draws its members */
-  else if (st.sel === id) { const d = $('#detail'); d.focus({preventScroll: true}); d.scrollIntoView({block: 'nearest'}); }   /* and on a selected box, moves into its details */
-  else select(id, {center: false, reveal: false});
-});
-$('#seq').addEventListener('input', ev => { stop(); setCur(+ev.target.value); });
-$('#play').addEventListener('click', play);
-$('#latest').addEventListener('click', () => { stop(); setCurNow(maxSeq); });
-$('#dead').addEventListener('change', ev => { st.dead = ev.target.checked; renderGraph(); });
-$('#grp').addEventListener('click', () => { st.collapse = !(lastM && lastM.collapsed); st.open.clear(); renderGraph(); renderDetail(); });
-$('#q').addEventListener('input', renderFind);
-$('#q').addEventListener('keydown', ev => {
-  if (ev.key === 'Enter') { ev.preventDefault(); const h = findNodes($('#q').value)[0]; if (h) { $('#q').value = ''; renderFind(); select(h.id, {vertical: true}); const el = unitEl(lastM.rid.get(h.id) || h.id); if (el) el.focus(); } }
-  if (ev.key === 'Escape') { $('#q').value = ''; renderFind(); }
-});
-$('#zin').addEventListener('click', () => { st.zoom = Math.min(1.6, st.zoom * 1.2); renderGraph(); });
-$('#zout').addEventListener('click', () => { st.zoom = Math.max(0.3, st.zoom / 1.2); renderGraph(); });
-$('#zfit').addEventListener('click', () => { st.zoom = Math.max(0.3, Math.min(1, ($('#g').clientWidth - 2) / getLayout(model()).w)); renderGraph(); });
-$('#lin').addEventListener('click', ev => { st.lineage = !st.lineage; ev.currentTarget.setAttribute('aria-pressed', String(st.lineage)); renderGraph(); });
-$('#hidereuse').addEventListener('change', () => { st.ledgerLimit = 500; renderLedger(); });
-$('#ledger-more').addEventListener('click', () => { st.ledgerLimit += 500; renderLedger(); });
-$('#ask-q').addEventListener('change', renderAsk);
-$('#ex-target').addEventListener('change', ev => { st.target = ev.target.value; renderExport(); });
-$('#ex-copy').addEventListener('click', ev => { if (exState.ok) copy($('#ex-text').value, ev.currentTarget); });
-$('#ex-cmd').addEventListener('click', ev => copy(rerunCmd(), ev.currentTarget));
-$('#ovcopy').addEventListener('click', ev => copy(rerunCmd(), ev.currentTarget));
-const nbName = ext => 'rerun_' + String((targetInfo(st.target) || {}).label || 'result').replace(/[^\\w]+/g, '_') + ext;
-$('#ex-dl').addEventListener('click', ev => { if (exState.ok) download(nbName('.ipynb'), $('#ex-text').value, 'application/x-ipynb+json', ev.currentTarget); });
-if (window.claude && typeof window.claude.use === 'function' && location.protocol !== 'file:') {
-  /* hosted viewer: saving goes through the host, which does not accept .ipynb, so files are offered as .json */
-  window.claude.use('downloads').then(dl => {
-    if (!dl) return;
-    hostSave = x => dl.save(x);
-    const b = $('#ex-dl'); exState.canSave = true; b.hidden = !exState.ok; b.textContent = 'Save notebook (.json)';
-    $('#ex-hint').textContent = 'The file is saved as .json here: rename it to .ipynb. If saving or copying is blocked, select the text below.';
-  }, () => {});
-} else {
-  exState.canSave = true; $('#ex-dl').hidden = false;
-}
-window.addEventListener('hashchange', route);
-let rz = null;
-window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderGraph, 120); });
-
-$('#dead').checked = st.dead;
-renderHeader();
-const firstConf = D.claims.find(c => c.live && c.tag === 'confirmatory');
-const liveSteps = G.filter(g => g.live && g.n && g.n.kind === 'step');
-st.sel = firstConf && firstConf.primary && gById.has(firstConf.primary) ? firstConf.primary : liveSteps.length ? liveSteps[liveSteps.length - 1].id : (G[0] ? G[0].id : null);
-renderGraph(); renderDetail(); renderCap(); route();
-if (st.sel) centerOn(st.sel);
-if (D.meta.live && D.meta.status === 'running') setTimeout(() => location.reload(), 2000);
-window.__wf = {D, st, buildNotebook, select, setCur: setCurNow, replayState, findNodes, model: () => lastM};
-window.__wfReady = performance.now();
-})();
-</script>
-</body>
-</html>
-"""  # wf/monitor.template.html
+_TEMPLATE_INLINE = None  # the single-file build (tools/package.py) sets this to the template's text
 
 
 def _template():
@@ -6578,13 +5762,26 @@ def view(script_path, out=None, live=False):
 def cmd_view(a):
     print(os.path.relpath(view(os.path.abspath(a.script)), os.getcwd()))
     return 0
+````
+<!-- wf:end -->
 
+### `wf/kernel.py`
 
-# ================================================================ wf/kernel.py
+<!-- wf:file wf/kernel.py -->
+````python
 """The kernel: the verbs, the cache, and the runner that executes a script cell by cell."""
 import ast, contextlib, copy, functools, hashlib, inspect, io, itertools, json, linecache, os, pickle, platform, re, \
     string, sys, textwrap, time, traceback, types, warnings
 
+from .base import VERBS, VERSION, WfError, _parse_sets, arg, command, tty
+from .cells import call_targets, read_script, script_cells, split_cells, static_plan
+from .core import (_SERIALIZERS, _canon, _j, _key, _ser_for, _ser_label, _sha, chash, digest, file_fingerprint, override_like,
+                   register_digester, register_serializer, render_claim, seed_all, seed_from, verdict, view_of)
+from .derive import _anc_closure, _family, _summ, recheck
+from .island import js_json, load_state
+from .ledger import (CHECK_KINDS, CLAIM_KINDS, EVENT_TYPES, NO_RESULT, S, LockBusy, _ledger_close, _cpath, _lock_take,
+                     _log, _open, _lock_drop)
+from .monitor import view
 
 _KRUN = {"sites": {}, "site_n": {}, "pos": {}, "mod": {}, "gl": {}, "arrow": None, "prefixes": None,
          "own": None}  # per-process scratch
@@ -7176,6 +6373,15 @@ def _fn_label(a):
     return "%s.%s" % (m, q)
 
 
+def _prot(key, prot):
+    """The protection a step's handle carries: its own, or for an alias (W3: a step whose result has the content hash
+    of the protected input it takes) the budget of the data it copies, so reading it is a peek of that data."""
+    r = S.alias.get(key)
+    if r is None:
+        return prot
+    return {"budget": (S.idx[r].get("protected") or {}).get("budget", 1), "alias_of": r}
+
+
 def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None, **params):
     """Compute something. Reuses the cached result when the function, its inputs and its parameters are unchanged."""
     _not_in_step("step", name if name is not None else _fn_name(fn) if callable(fn) else "")
@@ -7243,7 +6449,8 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
 
     if have and not S.cold and os.path.exists(_cpath(key)):
         _log("step", key=key, name=name, occ=occ, cached=True, var=var)
-        return _issue(key, name, "step", first["out"], first["digest"], in_keys, first.get("protected"), first.get("group"))
+        return _issue(key, name, "step", first["out"], first["digest"], in_keys, _prot(key, first.get("protected")),
+                      first.get("group"))
 
     buf, t0, err, out, caught = io.StringIO(), time.time(), None, None, []
     S.in_step = name or "step"
@@ -7288,7 +6495,8 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
         S.say.append("  %s %-18s %s" % ("=" if ok else "!", tty(name, 60), v if ok else
                                         "DIFFERS from the recorded result (%s)" % _pkg_diff(first["run"]) if v == "differs"
                                         else "summary matches only (not a full check; %s)" % _pkg_diff(first["run"])))
-        return _issue(key, name, "step", first["out"], first["digest"], in_keys, first.get("protected"), first.get("group"))
+        return _issue(key, name, "step", first["out"], first["digest"], in_keys, _prot(key, first.get("protected")),
+                      first.get("group"))
     try:
         ser = _cache_store(key, out, oh)
     except Exception as ex:
@@ -7313,7 +6521,7 @@ def step(fn, /, *args, name=None, seed=None, protect=False, budget=1, group=None
     if pyw:
         S.say.append("    %d warning%s, first: %s" % (len(pyw), "" if len(pyw) == 1 else "s",
                                                      tty(pyw[0][len("python warning: "):], 200)))
-    return _issue(key, name, "step", oh, dg, in_keys, prot, group)
+    return _issue(key, name, "step", oh, dg, in_keys, _prot(key, prot), group)
 
 
 def decide(name, value, why="", evidence=()):
@@ -7365,19 +6573,26 @@ def trials(group):
     return _issue(key, "trials:" + group, "count", chash(val), digest(val), val=val)
 
 
-def ref(location, fingerprint, name=None):
-    """A by-reference input: data too large to copy, such as a DuckDB table. `fingerprint` is a string, or a
-    function of the location evaluated every run; a step that takes this handle gets a new key exactly when the
+def ref(location, fingerprint=None, name=None):
+    """A by-reference input: a data file, or data too large to copy, such as a DuckDB table. `fingerprint` is a
+    string, or a function of the location evaluated every run, or nothing for a file (wf fingerprints its content); a step that takes this handle gets a new key exactly when the
     fingerprint changes. `.value` is the location: the step opens the data itself."""
     _not_in_step("ref", location)
     loc = str(location)
     name = loc if name is None or name == "" else str(name)
     occ = S.rocc.get(name, 0)
     S.rocc[name] = occ + 1
-    try:
-        fpv = fingerprint(loc) if callable(fingerprint) else fingerprint
-    except Exception as ex:
-        raise WfError("ref('%s'): the fingerprint function raised %s: %s" % (name, type(ex).__name__, ex))
+    if fingerprint is None:
+        try:
+            fpv = file_fingerprint(loc)
+        except OSError as ex:
+            raise WfError("ref('%s'): no fingerprint was given and it is not a file wf can read (%s): pass "
+                          "fingerprint=, a string or a function of the location" % (tty(name, 80), type(ex).__name__))
+    else:
+        try:
+            fpv = fingerprint(loc) if callable(fingerprint) else fingerprint
+        except Exception as ex:
+            raise WfError("ref('%s'): the fingerprint function raised %s: %s" % (name, type(ex).__name__, ex))
     fpv = str(fpv)
     key = _key("ref", name, loc, fpv)
     dg = {"type": "ref", "location": _j(loc), "fingerprint": _j(fpv)}
@@ -7499,9 +6714,12 @@ def check_budget(name, protected, **kw):
     src, args = "uses(%s) <= %s" % (_rname(r), (r["protected"] or {}).get("budget", 1) if r else "?"), {"helper": "check_budget"}
     if bad:
         return _check(name, recs, False, "; ".join(bad), "count", kw.get("blocking", False), src, kw.get("note"), args)
-    b, fam = (r["protected"] or {}).get("budget", 1), _family(r["key"], S.slot_keys, S.key_slots)
-    # V: counted over the slot, so the uses of the versions an upstream edit replaced count too
-    cons, peeks = {c for q in fam for c in S.cons.get(q, [])}, sum(len(S.peeks.get(q, [])) for q in fam)
+    p = S.alias.get(r["key"], r["key"])  # W3: an alias counts against the protected data it copies
+    b, fam = (r["protected"] or {}).get("budget", 1), _family(p, S.slot_keys, S.key_slots, None, S.aliases_of)
+    # V: counted over the slot, so the uses of the versions an upstream edit replaced count too; W3: and over its
+    # aliases, which are not uses themselves
+    cons = {c for q in fam for c in S.cons.get(q, []) if c not in fam}
+    peeks = sum(len(S.peeks.get(q, [])) for q in fam)
     used = len(cons) + peeks
     return _check(name, recs, used <= b, "%d of %d uses%s" % (used, b, ", %d peeks" % peeks if peeks else ""),
                   "count", kw.get("blocking", False), src, kw.get("note"), args)
@@ -7548,16 +6766,16 @@ def _order_tag(k):
     if e is None or e["t"] != "step":
         return None, "it is not a recorded step"
     anc = _anc_of(k)
-    ps = [p for p in S.prot if p in anc]
+    ps = [p for p in S.prot if p in anc and p not in S.alias]  # an alias (W3) is counted with the data it copies
     if not ps:
         return "exploratory", "no protected data in its lineage, so it was found by looking"
     first = lambda x: S.first[x]
     name = lambda x: S.idx[x]["name"]
     why = None
     for p in ps:
-        fam = _family(p, S.slot_keys, S.key_slots)  # V: over every key that filled its slot
+        fam = _family(p, S.slot_keys, S.key_slots, None, S.aliases_of)  # V: over every key that filled its slot; W3
         b, pk = S.idx[p]["protected"]["budget"], [x for q in fam for x in S.peeks.get(q, [])]
-        cons = sorted({c for q in fam for c in S.cons.get(q, []) if c in S.idx}, key=first)
+        cons = sorted({c for q in fam for c in S.cons.get(q, []) if c in S.idx and c not in fam}, key=first)
         cons_set, within = set(cons), set(cons[:max(0, b - len(pk))])
         touch = min([first(x) for x in cons] + pk + [10 ** 12])
         for m in sorted(anc | {k}, key=first):
@@ -7646,10 +6864,7 @@ def claim(name, template, primary=None, kind="finding", **results):
     if hand:
         warns.append("the template writes %s by hand, outside the placeholders; a number in a claim should come from a "
                      "result" % ", ".join(hand))
-    for a, r in sorted(recs.items()):
-        if r["kind"] == "decision":
-            warns.append("it cites the decision %s as %s: that number is a value someone chose, not a computed result"
-                         % (r["name"], a))
+    # a cited decision is how a claim states a choice (Y3): no warning; `wf why` labels its number as chosen
     tags = {}
     for a, r in sorted(recs.items()):
         if r["kind"] == "step":
@@ -7980,11 +7195,25 @@ def _exec_locked(path, sets, cold, strict, quiet, live):
         if len(refused) > 20:
             print("refused: ... and %d more" % (len(refused) - 20))
         print("monitor: " + tty(os.path.relpath(out, os.getcwd()), 300))
+        caught = _caught_line(mine, path) if status == "ok" else None
+        if caught:
+            print(caught)
     if status != "ok":
         return 1
     if (strict and (blocked or refused)) or (cold and not all(e["ok"] for e in n_ver)):
         return 2
     return 0
+
+
+def _caught_line(evs, script):
+    """W: the warning that steps failed in a run that ended ok (the script caught the WfError), or None. Labelled,
+    never prevented (I7): the run report and `wf submit` print the same line."""
+    names = [e.get("name") for e in evs if e.get("t") == "step" and e.get("status") == "error"]
+    if not names:
+        return None
+    return "warning: %d step%s failed and the script went on: %s (wf find %s --status error)" % (
+        len(names), "" if len(names) == 1 else "s", tty(", ".join(dict.fromkeys(str(n) for n in names)), 200),
+        tty(os.path.relpath(script, os.getcwd()), 120))
 
 
 # ---------------------------------------------------------------- commands
@@ -8024,9 +7253,9 @@ def cmd_status(a):
     s = st["summary"]
     print("%s: %d runs, last %s%s" % (tty(st["meta"]["script"], 120), len(st["runs"]), st["meta"]["status"],
                                       "" if a.at is None else " (as of event %d)" % a.at))
-    print("results %d (+%d dead ends) | checks %d pass, %d blocking, %d flagged | decisions %d (%d revised) | claims %d confirmatory, %d exploratory"
-          % (s["results"], s["dead_ends"], s["checks_pass"], s["checks_block"], s["checks_flag"], s["decisions"],
-             s["revised"], s["claims_conf"], s["claims_expl"]))
+    print("results %d (+%d dead ends, %d failed) | checks %d pass, %d failing, %d flagged | decisions %d (%d revised) | claims %d confirmatory, %d exploratory"
+          % (s["results"], s["dead_ends"], s.get("failed", 0), s["checks_pass"], s["checks_block"], s["checks_flag"],
+             s["decisions"], s["revised"], s["claims_conf"], s["claims_expl"]))
     for x in st["integrity"][:5]:
         print("ledger: " + tty(x, 300))
     if len(st["integrity"]) > 5:
@@ -8037,10 +7266,12 @@ def cmd_status(a):
 @command("log", "list ledger events, one line each (the page's ledger view)", arg("script"),
          arg("--from", dest="frm", type=int, metavar="K", help="from event K"),
          arg("--to", type=int, metavar="K", help="up to event K"),
-         arg("--kind", metavar="KIND", help="one event type: run_start, run_end, cell, step, verify, decide, count, ref, "
-                                            "check, claim, review, peek, repair"),
+         arg("--kind", metavar="KIND", help="one event type: " + ", ".join(EVENT_TYPES)),
          arg("--limit", type=int, default=30, metavar="N", help="at most N lines (default 30)"))
 def cmd_ledger_log(a):
+    if a.kind is not None and a.kind not in EVENT_TYPES:  # no event can have it: name the types, as find does (S69)
+        print("--kind is one of %s, not '%s'" % (", ".join(EVENT_TYPES), tty(a.kind, 80)))
+        return 1
     st = load_state(os.path.abspath(a.script))
     evs = [e for e in st["events"] if (a.frm is None or e["seq"] >= a.frm) and (a.to is None or e["seq"] <= a.to)
            and (a.kind is None or e["t"] == a.kind)]
@@ -8075,13 +7306,22 @@ def cmd_submit(a):
     for x in st["integrity"][:5]:
         print("ledger: " + tty(x, 300))
     print("submittable: last run ok, no blocking check failing")
+    last = st["runs"][-1]["run"] if st["runs"] else None
+    caught = _caught_line([e for e in st["events"] if e.get("run") == last], a.script)
+    if caught:  # W: labelled, never refused (I7)
+        print(caught)
     return 0
 
 
 @command("review", "record a review of the current version of a result or decision", arg("script"), arg("target"),
-         arg("--ok", action="store_true"), arg("--reject", action="store_true"),
-         arg("--by", default="reviewer"), arg("--note", default=""))
+         arg("--ok", action="store_true", help="record the verdict ok"),
+         arg("--reject", action="store_true", help="record the verdict reject"),
+         arg("--by", default="reviewer", help="who reviewed (default reviewer)"),
+         arg("--note", default="", help="a note kept with the review"))
 def cmd_review(a):
+    if a.ok == a.reject:  # a review with no verdict used to record ok, and check_reviewed gates on it
+        print("review takes exactly one verdict: --ok or --reject")
+        return 1
     script = os.path.abspath(a.script)
     try:
         tok = _lock_take(_root_of(script), "review " + os.path.basename(script))
@@ -8313,12 +7553,18 @@ def cmd_gc(a):
     finally:
         _ledger_close()
         _lock_drop(tok)
+````
+<!-- wf:end -->
 
+### `wf/cli.py`
 
-# ================================================================ wf/cli.py
+<!-- wf:file wf/cli.py -->
+````python
 """Command line: `python -m wf <command> script.py ...`, or `python wf.py ...` for the single-file build."""
 import argparse, os, sys, tempfile, time, traceback
 
+from . import export, kernel, monitor, query  # noqa: F401  importing a module registers its commands
+from .base import COMMANDS, VERSION, WfError, tty
 
 
 def _one_line(msg):
@@ -8380,9 +7626,13 @@ def _crash(a, ex):
             continue
     _one_line("wf: internal error (%s: %s); the traceback is in %s" % (type(ex).__name__, tty(ex, 160), path))
     return 1
+````
+<!-- wf:end -->
 
+### `wf/__init__.py`
 
-# ================================================================ wf/__init__.py
+<!-- wf:file wf/__init__.py -->
+````python
 """wf: a small kernel for agent-run analytical workflows.
 
 Four verbs record what any analysis does:
@@ -8399,14 +7649,1555 @@ and for the notebook export.
 
 Standard library only. pandas / numpy are used when the analysis itself uses them.
 """
+from .base import VERSION, WfError
+from .kernel import (Handle, check, check_budget, check_confirmatory, check_lineage, check_reviewed, check_rows, claim,
+                     decide, ref, register_digester, register_serializer, step, trials)
 
 __version__ = VERSION
 __all__ = ["step", "decide", "trials", "check", "check_rows", "check_budget", "check_lineage", "check_confirmatory",
            "check_reviewed", "claim", "ref", "register_digester", "register_serializer", "Handle", "WfError"]
+````
+<!-- wf:end -->
 
+### `wf/__main__.py`
 
-# ================================================================ wf/__main__.py
+<!-- wf:file wf/__main__.py -->
+````python
 import sys
+
+from .cli import main
+
+if __name__ == "__main__":
+    sys.exit(main())
+````
+<!-- wf:end -->
+
+### `wf/monitor.template.html`
+
+<!-- wf:file wf/monitor.template.html -->
+````html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wf workflow monitor</title>
+<style>
+:root{ /* plan: a ledger you can scrub. Mono for names and hashes, hairline rules, one ink-blue accent; pass/flag/fail colors are separate from the accent */
+  --paper:#f4f5f8; --card:#ffffff; --ink:#141922; --muted:#5c6574; --line:#dbe0e8; --accent:#1d4ed0; --accent-soft:#e6ecfc;
+  --ok:#16764a; --ok-soft:#e1f2e8; --bad:#be3427; --bad-soft:#fbe5e2; --warn:#a35f00; --warn-soft:#fbedd3;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,"Liberation Mono",monospace; color-scheme:light }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --paper:#0f1218; --card:#171b24; --ink:#e8ebf1; --muted:#9aa4b3; --line:#2b313d; --accent:#84a6ff; --accent-soft:#1b2744;
+  --ok:#52c48d; --ok-soft:#173326; --bad:#ff8375; --bad-soft:#3d1d1a; --warn:#eeb04c; --warn-soft:#3a2b10; color-scheme:dark } }
+:root[data-theme="dark"]{ --paper:#0f1218; --card:#171b24; --ink:#e8ebf1; --muted:#9aa4b3; --line:#2b313d; --accent:#84a6ff; --accent-soft:#1b2744;
+  --ok:#52c48d; --ok-soft:#173326; --bad:#ff8375; --bad-soft:#3d1d1a; --warn:#eeb04c; --warn-soft:#3a2b10; color-scheme:dark }
+*{box-sizing:border-box} html,body{margin:0} [hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans);-webkit-text-size-adjust:100%;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px} a{color:var(--accent)} :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-top:18px}
+.eyebrow{margin:0;color:var(--muted);font:12px/1.5 var(--mono)}
+h1{font:600 22px/1.25 var(--sans);margin:4px 0 8px;text-wrap:balance}
+.pill{display:inline-block;font:600 12px/1 var(--sans);padding:5px 9px;border-radius:999px;border:1px solid currentColor;vertical-align:3px;margin-left:4px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-soft)} .pill.bad{color:var(--bad);background:var(--bad-soft)} .pill.warn{color:var(--warn);background:var(--warn-soft)}
+.note{margin:0 0 12px;color:var(--muted);font-size:13px;max-width:70ch}
+.chip{display:inline-block;font:600 11px/1.15 var(--sans);padding:4px 7px;border-radius:4px;border:1px solid var(--line);color:var(--muted);background:var(--card);max-width:100%}
+.chip.ok{color:var(--ok);background:var(--ok-soft);border-color:transparent} .chip.bad{color:var(--bad);background:var(--bad-soft);border-color:transparent}
+.chip.warn{color:var(--warn);background:var(--warn-soft);border-color:transparent} .chip.acc{color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
+.stats div{background:var(--card);padding:9px 12px;min-width:0}
+.stats dt{font-size:12px;color:var(--muted)} .stats dd{margin:0;font:600 18px/1.3 var(--mono);font-variant-numeric:tabular-nums}
+.stats small{display:block;font:12px/1.35 var(--sans);color:var(--muted);font-weight:400}
+.env{margin:0 0 10px;font-size:12.5px;color:var(--muted)} .env summary{cursor:pointer;font:12px/1.5 var(--mono);color:var(--muted)}
+.live{margin:0 0 10px;font-size:13px;color:var(--warn)}
+</style>
+<header class="top wrap">
+  <p class="eyebrow" id="m-eyebrow"></p>
+  <h1><span id="m-title"></span> <span class="pill" id="m-status"></span></h1>
+  <p class="note" id="m-note" hidden><span class="chip">Sample data</span> <span id="m-note-text"></span></p>
+  <p class="live" id="m-live" hidden>A run is open. This page reloads every two seconds until it ends.</p>
+  <details class="env" id="m-env" hidden><summary id="m-env-sum"></summary><div id="m-env-body"></div></details>
+  <dl class="stats" id="stats"></dl>
+</header>
+
+<style>
+.replay{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:14px}
+.replay input{flex:1 1 180px;min-width:0;accent-color:var(--accent)}
+.replay p{flex:1 1 100%;margin:0;font:12px/1.45 var(--mono);color:var(--muted);min-height:2.9em}
+button,.btn{font:600 13px/1.2 var(--sans);padding:7px 12px;border:1px solid var(--muted);background:var(--card);color:var(--ink);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-block;max-width:100%}
+button:hover,.btn:hover{border-color:var(--ink)} button.pri,.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--card)}
+button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+</style>
+<section class="replay wrap" aria-label="Ledger replay">
+  <button type="button" id="play">Replay</button>
+  <input type="range" id="seq" min="0" max="0" step="1" value="0" aria-label="Position in the ledger">
+  <button type="button" id="latest">Latest</button>
+  <p id="cap" aria-live="polite"></p>
+</section>
+
+<style>
+.views{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:6px}
+@media (max-width:640px){.views{flex-wrap:wrap;overflow-x:visible} .views a{padding:9px 10px}}
+.views a{flex:none;padding:9px 12px;font:600 14px/1 var(--sans);color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+.views a:focus-visible{outline-offset:-2px}
+.views a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+.views a span{font:12px var(--mono);color:var(--muted);margin-left:3px}
+main{padding:14px 16px 56px}
+h2{font:600 16px/1.3 var(--sans);margin:0 0 4px} h3{font:600 12px/1.3 var(--sans);color:var(--muted);margin:16px 0 5px}
+.lead{margin:0 0 12px;color:var(--muted);font-size:13.5px;max-width:74ch}
+.mono{font-family:var(--mono)} .k{font-size:12.5px;color:var(--muted);margin:4px 0}
+pre.code{font:12px/1.5 var(--mono);background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:9px 10px;overflow-x:auto;margin:6px 0;white-space:pre;tab-size:4;overflow-wrap:normal}
+.scroll{overflow-x:auto;max-width:100%}
+table.t{border-collapse:collapse;font:12px/1.4 var(--mono)} .t th,.t td{padding:3px 9px 3px 0;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.t th{font-weight:600;color:var(--muted)} .t td.r,.t th.r{text-align:right;font-variant-numeric:tabular-nums}
+dl.kv{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:2px 14px;margin:4px 0;font:12.5px/1.5 var(--mono)} dl.kv dt{color:var(--muted)} dl.kv dd{margin:0}
+ul.plain{list-style:none;margin:4px 0;padding:0} ul.plain li{padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px} ul.plain li:last-child{border-bottom:0} ul.plain.card{padding:4px 14px}
+.row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline} .row>*{min-width:0}
+a.nl{font-family:var(--mono);font-size:12.5px} .grow{flex:1 1 200px;min-width:0}
+</style>
+<nav class="views wrap" aria-label="Views">
+  <a href="#graph">Graph</a><a href="#script">Script</a><a href="#claims">Claims<span id="c-claims"></span></a><a href="#decisions">Decisions<span id="c-decisions"></span></a>
+  <a href="#checks">Checks<span id="c-checks"></span></a><a href="#ask">Ask</a><a href="#ledger">Ledger<span id="c-ledger"></span></a><a href="#export">Export</a>
+</nav>
+
+<main class="wrap">
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.tools label{display:inline-flex;gap:6px;align-items:center;color:var(--ink)} .tools .z button{padding:5px 9px}
+.find{position:relative;flex:1 1 220px;min-width:0;max-width:420px}
+.find input{width:100%}
+.qres{list-style:none;margin:4px 0 0;padding:4px;border:1px solid var(--line);background:var(--card);border-radius:4px;max-height:320px;overflow-y:auto}
+.qres button{display:block;width:100%;text-align:left;border:0;border-radius:4px;padding:5px 7px;font:12.5px/1.35 var(--mono);color:var(--ink);background:none}
+.qres button:hover{background:var(--accent-soft)} .qres button span{color:var(--muted);font-family:var(--sans);font-weight:400}
+.qres li.k{padding:4px 7px;margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:8px 0 0} .legend svg{vertical-align:-3px;margin-right:4px}
+.split{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+@media (min-width:1000px){.split{grid-template-columns:minmax(0,1fr) 420px} #detail{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow-y:auto}}
+#g{border:1px solid var(--line);background:var(--card);overflow-x:auto;overflow-y:hidden;border-radius:4px}
+#g svg{display:block;margin:0 auto}
+.n{cursor:pointer} .n:focus{outline:none}
+.n .box{fill:var(--card);stroke:var(--muted);stroke-width:1} .n .ring{fill:none;stroke:var(--accent);stroke-width:1.4}
+.n .stack{fill:var(--card);stroke:var(--muted);stroke-width:1}
+.n .fr{fill:none;stroke:var(--ink);stroke-width:2;display:none} .n:focus-visible .fr{display:inline}
+.n .seal{fill:var(--warn)} .n text{pointer-events:none}
+.n text.nm{font:600 12px var(--mono);fill:var(--ink)} .n text.sb{font:11px var(--sans);fill:var(--muted)}
+.n.k-claim .box{fill:var(--accent-soft)} .n.k-count .box{stroke-dasharray:1.5 2.5} .n.k-ref .box{stroke-width:2.2;stroke-dasharray:8 2 1 2}
+.n.k-group .box{stroke-width:1.3}
+.n.planned .box{stroke-dasharray:5 3} .n.planned text.nm{fill:var(--muted)}
+.n.dead{opacity:.48} .n.dead .box{stroke-dasharray:5 3}
+.n.err .box{stroke:var(--bad);stroke-width:1.6}
+.n.sel .box,.n:focus-visible .box{stroke:var(--accent);stroke-width:2.4} .n.active .box{stroke:var(--accent);stroke-width:2.4;fill:var(--accent-soft)}
+.n.dim{opacity:.2}
+.b{stroke:var(--card);stroke-width:1.5} .b.ok{fill:var(--ok)} .b.bad{fill:var(--bad)} .b.warn{fill:var(--warn)}
+.e{fill:none;stroke:var(--muted);stroke-width:1.1;opacity:.7} .e.dec{stroke-dasharray:5 3} .e.ev,.e.cnt{stroke-dasharray:1.5 3.5}
+.e.pl{opacity:.3} .e.hl{stroke:var(--accent);stroke-width:1.9;opacity:1} .e.dim{opacity:.1}
+.ah{fill:var(--muted)} .ah2{fill:var(--accent)}
+#detail{border:1px solid var(--line);background:var(--card);border-radius:4px;padding:14px 14px 16px;min-width:0}
+#detail h2{font-family:var(--mono)} .chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px} details summary{cursor:pointer;font:600 12px var(--sans);color:var(--muted);margin-top:14px}
+</style>
+<section id="v-graph">
+  <div class="tools">
+    <div class="find" role="search">
+      <input type="search" id="q" placeholder="Find a node: name, variable or key" aria-label="Find a node by name, variable or key" autocomplete="off" aria-controls="q-res">
+      <ul class="qres" id="q-res" hidden></ul>
+    </div>
+    <label><input type="checkbox" id="dead"> Show dead ends <span class="mono" id="dead-n"></span></label>
+    <button type="button" id="grp" aria-pressed="false" hidden>Group similar nodes</button>
+    <span class="z"><button type="button" id="zout" aria-label="Zoom out">-</button> <button type="button" id="zin" aria-label="Zoom in">+</button> <button type="button" id="zfit">Fit width</button></span>
+    <button type="button" id="lin" aria-pressed="false">Trace lineage of selection</button>
+  </div>
+  <div class="split">
+    <div>
+      <div id="g" tabindex="0" aria-label="Workflow graph, scrolls sideways"></div>
+      <p class="legend" id="legend"></p>
+    </div>
+    <aside id="detail" tabindex="-1" aria-live="polite" aria-label="Selected node"></aside>
+  </div>
+</section>
+
+<style>
+.cell{border:1px solid var(--line);background:var(--card);border-radius:4px;margin-bottom:10px;min-width:0}
+.cell header{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline;padding:8px 12px;border-bottom:1px solid var(--line)}
+.cell header b{font:600 13px var(--mono)} .cell pre.code{border:0;border-radius:0;margin:0;background:none;max-height:340px;overflow:auto}
+.cell pre.out{border-top:1px dashed var(--line);background:var(--paper);color:var(--muted)}
+.cell .warns{margin:0;padding:6px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--warn)}
+</style>
+<section id="v-script" hidden>
+  <p class="lead">The script is the deliverable. Every run executes it from the top and reuses cached results, so a cell marked reused cost nothing. Look cells are scratch: free to write, logged, and not citable in a claim.</p>
+  <div id="script-list"></div>
+</section>
+
+<style>
+.card{border:1px solid var(--line);background:var(--card);border-radius:4px;padding:13px 14px;margin-bottom:10px;min-width:0}
+.card.conf{border-left:4px solid var(--accent)} .card.expl{border-left:4px dashed var(--muted)}
+.claim{font-size:15.5px;line-height:1.55;margin:8px 0 6px;max-width:70ch}
+a.num{font:600 14px var(--mono);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+textarea,select,input[type=text],input[type=search]{font:13px/1.45 var(--mono);color:var(--ink);background:var(--card);border:1px solid var(--muted);border-radius:4px;padding:6px 8px;max-width:100%}
+textarea{width:100%;resize:vertical} select,input[type=text]{width:100%;min-width:0} .err{color:var(--bad);font-size:12.5px;margin:4px 0 0} .form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:640px} .form label{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;font-size:12.5px;color:var(--muted)}
+</style>
+<section id="v-claims" hidden>
+  <p class="lead">A claim is a sentence whose numbers are filled in from recorded results. Tap a number to open the result it came from. A claim is confirmatory only when every choice behind it was fixed before its protected data was first used.</p>
+  <div id="claims-list"></div>
+</section>
+
+<section id="v-decisions" hidden>
+  <p class="lead">Decisions are judgment stored as data. Change a value here and export: downstream results recompute from the same code, with no agent, as long as the code already takes that choice as an input.</p>
+  <div id="decisions-list"></div>
+  <div class="card" id="ovbox" hidden>
+    <h2>Overrides in effect</h2>
+    <p class="k">Rerun the script with these values, or export a notebook from the Export view. Nothing on this page writes to disk.</p>
+    <pre class="code" id="ovcmd"></pre>
+    <button type="button" id="ovcopy">Copy command</button>
+  </div>
+</section>
+
+<section id="v-checks" hidden>
+  <p class="lead">Checks report while you explore and block only at submit. Four families come from the ledger itself: contract (a predicate on a result), order, lineage and count. Review is a fifth: an approval bound to one exact version.</p>
+  <div id="checks-list"></div>
+  <div class="card">
+    <h2>Draft checks</h2>
+    <p class="k">Pick a result and a condition, then add the line to a patch. The page never edits the script: copy or download the patch and run the command below. It checks the patch against the script as it is now, appends one cell, and does not run it.</p>
+    <form class="form" id="mk">
+      <label>Result <select id="mk-on"></select></label>
+      <label>Condition <select id="mk-tpl"></select></label>
+      <label id="mk-val-l"><span id="mk-val-t">Value</span> <input type="text" id="mk-val" autocomplete="off"></label>
+      <label id="mk-other-l">Other result <select id="mk-other"></select></label>
+      <label>Name <input type="text" id="mk-name" autocomplete="off"></label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mk-block" style="flex:none"> <span>Blocking: wf submit refuses while it fails</span></label>
+    </form>
+    <pre class="code" id="mk-out"></pre>
+    <p class="err" id="mk-err" hidden></p>
+    <div class="acts"><button type="button" class="pri" id="mk-add">Add to patch</button><button type="button" id="mk-clear">Clear patch</button></div>
+    <h3 id="mk-ph">Patch</h3>
+    <pre class="code" id="mk-patch"></pre>
+    <p class="k" id="mk-lines-l" hidden>wf apply appends these lines to the script, as one cell:</p>
+    <pre class="code" id="mk-lines" hidden></pre>
+    <div class="acts"><button type="button" id="mk-copy">Copy patch</button><button type="button" id="mk-dl">Download wf-patch.json</button><button type="button" id="mk-cmd">Copy apply command</button></div>
+    <pre class="code" id="mk-apply"></pre>
+  </div>
+</section>
+
+<style>
+#ledger-list{border:1px solid var(--line);background:var(--card);border-radius:4px}
+.ev{display:grid;grid-template-columns:44px 46px minmax(0,1fr);gap:8px;padding:5px 10px;border-bottom:1px solid var(--line);font:12px/1.45 var(--mono);cursor:pointer;color:var(--ink);text-decoration:none}
+.ev:last-child{border-bottom:0} .ev span:first-child,.ev span:nth-child(2){color:var(--muted)} .ev.at{background:var(--accent-soft)} .ev.fail span:last-child{color:var(--bad)} .ev.runstart{background:var(--paper);font-weight:600}
+.ev:focus-visible{outline-offset:-2px}
+</style>
+<section id="v-ledger" hidden>
+  <p class="lead">The ledger is append-only and is the only thing this page reads. Tap an event to move the graph to that moment.</p>
+  <div class="tools"><label><input type="checkbox" id="hidereuse" checked> Hide cache reuse and unchanged repeats</label></div>
+  <div id="ledger-list"></div>
+  <div class="acts"><button type="button" id="ledger-more" hidden></button></div>
+</section>
+
+<section id="v-ask" hidden>
+  <p class="lead">The ledger read as a small knowledge graph. These are the answers an agent gets from the command line, word for word. Nothing here was written by a model: each answer is derived from the recorded nodes and edges, fits one screen, and every name in it can go straight into the next question.</p>
+  <div class="form"><label>Question <select id="ask-q"></select></label></div>
+  <pre class="code" id="ask-out" style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+  <p class="k" id="ask-n"></p>
+</section>
+
+<section id="v-export" hidden>
+  <p class="lead">Pick a claim, a result or the whole script. A notebook for a claim or a result holds only the script cells it depends on, plus a small shim that turns the verbs into plain calls and compares every recomputed result with the recorded hash. It runs without an agent and without wf installed.</p>
+  <div class="form">
+    <label>Target <select id="ex-target"></select></label>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <div id="ex-info"></div>
+    <p class="k" id="ex-whatif">With an override set in the Decisions view, the notebook is a what-if: results downstream of the override are expected to differ, and the claims keep their original wording. The report prints a what-if banner directly above the claims, so their sentences are not read as findings of the new values.</p>
+    <div class="acts"><button type="button" class="pri" id="ex-copy">Copy notebook JSON</button><button type="button" id="ex-dl" hidden>Download .ipynb</button><button type="button" id="ex-cmd">Copy rerun command</button></div>
+    <p class="k" id="ex-hint">Paste into a file named rerun.ipynb. If copying is blocked, select the text below.</p>
+    <textarea id="ex-text" rows="9" readonly aria-label="Notebook JSON"></textarea>
+  </div>
+</section>
+
+</main>
+
+<script type="application/json" id="wf-data">/*WF_DATA*/{}</script>
+<script>
+(function () {
+'use strict';
+/* The page is a pure function of the island (I1). It never writes to disk (I11) and makes no network request (I9). */
+let D = null;
+try { D = JSON.parse(document.getElementById('wf-data').textContent); } catch (e) { D = null; }
+if (!D || typeof D !== 'object') D = {};
+const DEF = {meta: {title: 'No ledger yet', script: '', status: 'planned', generated: ''}, runs: [], nodes: {}, order: [], cells: [], decisions: [], checks: [],
+  claims: [], reviews: [], counts: {groups: [], budgets: []}, events: [], summary: {}, frozen: {trials: {}, checks: {}}, plan: {nodes: [], checks: [], claims: []},
+  export: {shim: ''}, ask: []};
+Object.keys(DEF).forEach(k => { if (D[k] == null) D[k] = DEF[k]; });
+['nodes', 'checks', 'claims'].forEach(k => { if (D.plan[k] == null) D.plan[k] = []; });
+const N = D.nodes, EV = D.events, maxSeq = EV.length ? EV[EV.length - 1].seq : 0;
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const evBySeq = new Map(EV.map(e => [e.seq, e]));
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const COLLAPSE_AT = 60;
+const st = {cur: maxSeq, sel: null, lineage: false, dead: window.matchMedia('(min-width: 760px)').matches, zoom: 1, ov: Object.create(null), timer: null, target: null,
+  collapse: null, open: new Set(), patch: [], ledgerLimit: 500, done: {}};
+const fmtInt = v => Number(v).toLocaleString('en-US');
+function fmtVal(k, v) {
+  if (v === null || v === undefined) return '-';
+  if (typeof v === 'number') {
+    if (/_pct$/.test(k || '')) return (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
+    if (Number.isInteger(v)) return fmtInt(v);
+    const a = Math.abs(v);
+    if (a >= 1000) return v.toLocaleString('en-US', {maximumFractionDigits: 1});
+    if (a !== 0 && a < 0.001) return v.toExponential(2);
+    return String(+v.toPrecision(4));
+  }
+  return typeof v === 'string' ? v : JSON.stringify(v);   /* integers beyond 2^53 arrive as strings (gap 18): shown as given */
+}
+const isNumText = v => typeof v === 'number' || (typeof v === 'string' && /^-?\d+$/.test(v));
+const trunc = (s, n) => (s = String(s), s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s);
+const chip = (t, c) => `<span class="chip ${c || ''}">${esc(t)}</span>`;
+function shortVal(v) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const en = Object.entries(v).sort((a, b) => (typeof b[1] === 'number') - (typeof a[1] === 'number'));
+    return en.map(([k, x]) => k + '=' + (typeof x === 'string' ? x : JSON.stringify(x))).join(', ');
+  }
+  return JSON.stringify(v);
+}
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
+
+/* ---------- replay: the state at ledger position k, read from the island exactly as contracts/README.md section 5 says ----------
+   node N is shown when N.first_seq <= k, and is current iff k is inside one of N.alive;
+   claim C is shown when C.first_seq <= k, and is live iff k is inside one of C.alive;
+   the badges on N: for each check c, the last h in c.history with h.seq <= k and h.on[0] = N.key gives (c.name, h.ok).
+   Nothing of derive() is recomputed here. */
+const inAlive = (al, k) => { for (const iv of al || []) { if (iv[0] <= k && (iv[1] == null || k <= iv[1])) return true; } return false; };
+const claimFirst = c => c.first_seq != null ? c.first_seq : (c.alive && c.alive.length ? c.alive[0][0] : c.seq);
+let snapMemo = null;
+function snap(k) {
+  if (snapMemo && snapMemo.k === k) return snapMemo;
+  const nodes = new Map(), claims = new Map(), badges = new Map();
+  for (const key of D.order) { const n = N[key]; if (n && n.first_seq <= k) { nodes.set(key, {current: inAlive(n.alive, k)}); badges.set(key, []); } }
+  for (const c of D.claims) if (claimFirst(c) <= k) claims.set(c.name, {live: inAlive(c.alive, k)});
+  for (const c of D.checks) {
+    const last = new Map();
+    for (const h of c.history || []) if (h.seq <= k && h.on && badges.has(h.on[0])) last.set(h.on[0], h);
+    last.forEach((h, key) => badges.get(key).push({c, h}));
+  }
+  return (snapMemo = {k, nodes, claims, badges});
+}
+function replayState(k) {
+  const s = snap(Number(k)), out = {nodes: Object.create(null), claims: Object.create(null), badges: Object.create(null)};   /* keyed by names from the ledger */
+  s.nodes.forEach((v, key) => { out.nodes[key] = {current: v.current}; });
+  s.claims.forEach((v, name) => { out.claims[name] = {live: v.live}; });
+  s.badges.forEach((v, key) => { out.badges[key] = v.map(b => [b.c.name, b.h.ok]); });
+  return out;
+}
+window.wfReplayState = replayState;
+function runAt(seq) { let r = {run: 0, start: 0}; for (const x of D.runs) { if (x.start <= seq) r = x; else break; } return r; }
+let evByKey = null;
+function eventsOf(key) {
+  if (!evByKey) { evByKey = new Map(); EV.forEach(e => { if (e.key) { if (!evByKey.has(e.key)) evByKey.set(e.key, []); evByKey.get(e.key).push(e); } }); }
+  return evByKey.get(key) || [];
+}
+
+/* ---------- graph model: recorded nodes, claims, and anything the script declares but has not run ---------- */
+const base = v => v ? String(v).replace(/\[.*$/, '') : null;
+const planFor = v => { const b = base(v); return b ? (D.plan.nodes.find(p => base(p.id) === b) || null) : null; };
+const G = [], E = [], gById = new Map();
+const addG = g => { if (!gById.has(g.id)) { G.push(g); gById.set(g.id, g); } };
+D.order.forEach(k => { const n = N[k]; if (n) addG({id: k, kind: n.kind, name: n.name, n, ord: n.first_seq, live: !!n.current}); });
+D.claims.forEach(c => addG({id: 'claim:' + c.name, kind: 'claim', name: c.name, c, ord: claimFirst(c), live: !!c.live}));
+const liveBases = new Set(Object.values(N).filter(n => n.current && n.var).map(n => base(n.var)));
+D.plan.nodes.forEach((p, i) => { if (!liveBases.has(base(p.id))) addG({id: 'plan:' + p.id, kind: p.kind, name: p.label, p, planned: true, ord: 1e9 + i, live: true}); });
+D.plan.claims.forEach((pc, i) => { if (!D.claims.some(c => c.name === pc.name && c.live)) addG({id: 'pclaim:' + pc.name, kind: 'claim', name: pc.name, pc, planned: true, ord: 2e9 + i, live: true}); });
+const resolvePlan = id => gById.has('plan:' + id) ? ['plan:' + id] : Object.values(N).filter(n => n.current && base(n.var) === base(id)).map(n => n.key);
+(function edges() {
+  const seen = new Set();
+  const add = (from, to, type) => { const k = from + '>' + to; if (gById.has(from) && !seen.has(k)) { seen.add(k); E.push({from, to, type}); } };
+  const kindEdge = f => gById.get(f) && gById.get(f).kind === 'decision' ? 'dec' : 'data';
+  G.forEach(g => {
+    if (g.n) {
+      (g.n.inputs || []).forEach(i => add(i.key, g.id, kindEdge(i.key)));
+      (g.n.kind === 'count' ? g.n.keys || [] : []).forEach(k => add(k, g.id, 'cnt'));
+      (g.n.kind === 'decision' ? g.n.evidence || [] : []).forEach(k => add(k, g.id, 'ev'));   /* what the choice was based on */
+    }
+    else if (g.c) (g.c.evidence || []).forEach(k => add(k, g.id, 'ev'));
+    else if (g.p) (g.p.inputs || []).forEach(id => resolvePlan(id).forEach(f => add(f, g.id, kindEdge(f))));
+    else if (g.pc) (g.pc.refs || []).forEach(id => resolvePlan(id).forEach(f => add(f, g.id, 'ev')));
+  });
+})();
+/* groups for large graphs: alternatives of one group, or names that differ only in a trailing number (c49_00 ... c49_19) */
+const stemOf = s => String(s).replace(/\d+$/, '*');
+G.forEach(g => {
+  if (g.planned) return;
+  if (g.n && g.n.kind === 'step' && g.n.group) { g.gk = 'grp:g:' + g.n.group; g.glabel = 'group ' + g.n.group; return; }
+  g.gk = 'grp:' + g.kind + ':' + stemOf(g.name); g.glabel = stemOf(g.name);
+});
+function lineageSet(id) {
+  const s = new Set([id]);
+  const add1 = i => { const g = gById.get(i); if (!g) return; s.add(i); if (g.n) (g.n.anc || []).forEach(k => s.add(k)); if (g.c) (g.c.evidence || []).forEach(k => { s.add(k); if (N[k]) (N[k].anc || []).forEach(a => s.add(a)); }); };
+  if (String(id).indexOf('grp:') === 0) G.forEach(g => { if (g.gk === id) add1(g.id); }); else add1(id);
+  return s;
+}
+function itemState(g, S) {
+  if (g.planned) return {planned: true};
+  if (g.c) { const s = S.claims.get(g.c.name); if (s) return {shown: true, current: s.live}; return g.c.live ? {planned: true} : {gone: true}; }
+  const s = S.nodes.get(g.id);
+  if (s) return {shown: true, current: s.current, err: g.n.status === 'error'};
+  return g.n.current ? {planned: true} : {gone: true};
+}
+/* the units drawn: items, with groups collapsed into one box when the graph is large */
+function model() {
+  const all = st.dead || st.cur < maxSeq, items = all ? G : G.filter(g => g.live);
+  const sizes = new Map();
+  items.forEach(g => { if (g.gk) sizes.set(g.gk, (sizes.get(g.gk) || 0) + 1); });
+  const nGroups = Array.from(sizes.values()).filter(v => v >= 2).length;
+  const collapsed = nGroups > 0 && (st.collapse == null ? items.length > COLLAPSE_AT : st.collapse);
+  const rid = new Map(), U = new Map();
+  items.forEach(g => {
+    const grp = collapsed && g.gk && sizes.get(g.gk) >= 2 && !st.open.has(g.gk), id = grp ? g.gk : g.id;
+    rid.set(g.id, id);
+    let u = U.get(id);
+    if (!u) { u = {id, group: grp, members: [], name: grp ? g.glabel : g.name, kind: grp ? 'group' : g.kind, ord: g.ord, g: grp ? null : g, live: false}; U.set(id, u); }
+    u.members.push(g); if (g.ord < u.ord) u.ord = g.ord; if (g.live) u.live = true;
+  });
+  return {all, items, sizes, nGroups, collapsed, rid, U};
+}
+let W = 152;
+const H = 46, GX = 14, GY = 34, GYS = 12, PAD = 16;
+const layouts = {};
+function boxWidth() {
+  const bw = $('#g').clientWidth;
+  if (bw) return bw;
+  const m = Math.min(window.innerWidth, 1240) - 34;
+  return window.innerWidth >= 1000 ? m - 434 : m;
+}
+function getLayout(M) {
+  /* layers by longest path; a layer wider than the box wraps onto sub-rows, dead ends last, so the graph never needs sideways scrolling at 100% */
+  const bw = boxWidth();
+  const w0 = bw < 2 * 152 + GX + 2 * PAD ? Math.max(118, Math.floor((bw - 2 * PAD - GX) / 2)) : 152;
+  const per = Math.max(2, Math.min(8, Math.floor((bw - 2 * PAD + GX) / (w0 + GX))));
+  const key = [M.all ? 'all' : 'live', per, w0, M.collapsed ? 'c' : 'x', M.collapsed ? Array.from(st.open).sort().join('\u0001') : ''].join('|');
+  W = w0;
+  if (layouts[key]) return layouts[key];
+  const vis = Array.from(M.U.values());
+  const seen = new Set(), edges = [];
+  E.forEach(e => {
+    const a = M.rid.get(e.from), b = M.rid.get(e.to);
+    if (a == null || b == null || a === b) return;
+    const k = a + '>' + b;
+    if (!seen.has(k)) { seen.add(k); edges.push({from: a, to: b, type: e.type, raw: e}); }
+  });
+  const ins = new Map(vis.map(u => [u.id, []])), outs = new Map(vis.map(u => [u.id, []]));
+  edges.forEach(e => { ins.get(e.to).push(e.from); outs.get(e.from).push(e.to); });
+  const L = new Map();
+  const depth = id => { if (L.has(id)) return L.get(id); L.set(id, 0); const p = ins.get(id); let d = 0; for (const q of p) d = Math.max(d, 1 + depth(q)); L.set(id, d); return d; };
+  vis.forEach(u => depth(u.id));
+  vis.forEach(u => { if (!ins.get(u.id).length && outs.get(u.id).length) L.set(u.id, Math.max(0, Math.min.apply(null, outs.get(u.id).map(c => L.get(c))) - 1)); });
+  let rows = [];
+  vis.forEach(u => { const l = L.get(u.id); (rows[l] = rows[l] || []).push(u); });
+  for (let i = 0; i < rows.length; i++) rows[i] = (rows[i] || []).sort((a, b) => a.ord - b.ord);
+  rows = rows.filter(r => r.length);
+  const pos = new Map();
+  const place = () => rows.forEach(r => r.forEach((u, i) => pos.set(u.id, i - (r.length - 1) / 2)));
+  place();
+  const bary = (u, nb) => { const xs = nb.get(u.id).map(id => pos.get(id)); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : pos.get(u.id); };
+  for (let it = 0; it < 4; it++) {
+    for (let l = 1; l < rows.length; l++) { rows[l] = rows[l].map(u => [bary(u, ins), u]).sort((a, b) => a[0] - b[0]).map(x => x[1]); place(); }
+    for (let l = rows.length - 2; l >= 0; l--) { rows[l] = rows[l].map(u => [bary(u, outs), u]).sort((a, b) => a[0] - b[0]).map(x => x[1]); place(); }
+  }
+  const vrows = [];
+  rows.forEach(r => {
+    const o = r.filter(u => u.live).concat(r.filter(u => !u.live)), parts = Math.ceil(o.length / per), size = Math.ceil(o.length / parts);
+    for (let i = 0; i < parts; i++) vrows.push({nodes: o.slice(i * size, (i + 1) * size), first: i === 0});
+  });
+  const maxN = Math.max.apply(null, vrows.map(v => v.nodes.length).concat([1]));
+  const w = PAD * 2 + maxN * W + (maxN - 1) * GX, xy = new Map();
+  let y = PAD + 6;
+  vrows.forEach((v, i) => {
+    if (i) y += H + (v.first ? GY : GYS);
+    const x0 = (w - (v.nodes.length * W + (v.nodes.length - 1) * GX)) / 2;
+    v.nodes.forEach((u, j) => xy.set(u.id, {x: Math.round(x0 + j * (W + GX)), y}));
+  });
+  return (layouts[key] = {vis, edges, xy, w, h: y + H + PAD + 2});
+}
+function unitState(u, S) {
+  if (!u.group) return itemState(u.g, S);
+  let cur = 0, dead = 0, planned = 0, err = false;
+  u.members.forEach(g => { const s = itemState(g, S); if (s.gone) return; if (s.planned) planned++; else if (s.current) cur++; else dead++; if (s.err) err = true; });
+  if (!cur && !dead && !planned) return {gone: true};
+  if (!cur && !dead) return {planned: true, cur, dead, planned};
+  return {shown: true, current: cur > 0, cur, dead, planned, err};
+}
+function badgesAt(key, S) { return (S.badges.get(key) || []).map(b => ({name: b.c.name, ok: b.h.ok, blocking: b.c.blocking, detail: b.h.detail, kind: b.c.kind, src: b.c.src, run: b.h.run, note: b.c.note, seq: b.h.seq})); }
+function subLabel(g, s0) {
+  if (g.kind === 'claim') return s0.planned ? 'claim, not stated yet' : (g.c ? g.c.tag + ' claim' : 'claim');
+  if (g.planned) return g.p.dynamic ? 'declared, one per item' : 'declared';
+  const n = g.n;
+  if (s0.planned) return 'declared';
+  let s = '';
+  if (n.kind === 'decision') s = shortVal(n.value);
+  else if (n.kind === 'count') s = 'k = ' + ((n.value || {}).k) + ' tried';
+  else if (n.kind === 'ref') s = 'ref ' + (n.location || '');
+  else if (n.status === 'error') s = 'failed';
+  else {
+    const d = n.digest || {};
+    s = d.type || '';
+    if (d.type === 'table') s = fmtVal('', d.rows) + ' × ' + fmtVal('', d.cols);
+    else if (d.type === 'record' && d.value) { const f = Object.entries(d.value).find(x => typeof x[1] === 'number' && !Number.isInteger(x[1])); s = f ? f[0] + ' ' + fmtVal(f[0], f[1]) : Object.keys(d.value).length + ' fields'; }
+    if (n.protected) s += ' · protected';
+  }
+  if (n.warnings && n.warnings.length) s += ' · warning';
+  return s;
+}
+function glyph(x, y, b, label) {
+  const t = `<title>${esc(label || (b.name + ': ' + (b.ok ? 'passed' : b.blocking ? 'failed, blocking' : 'flagged')))}</title>`;
+  if (b.ok) return `<circle class="b ok" cx="${x}" cy="${y}" r="5">${t}</circle>`;
+  if (b.blocking) return `<rect class="b bad" x="${x - 5}" y="${y - 5}" width="10" height="10" rx="1.5">${t}</rect>`;
+  return `<path class="b warn" d="M${x} ${y - 6.5}L${x + 6.5} ${y}L${x} ${y + 6.5}L${x - 6.5} ${y}Z">${t}</path>`;
+}
+const isConf = g => !!g && ((g.n && g.n.kind === 'step' && g.n.tag === 'confirmatory') || (g.c && g.c.tag === 'confirmatory'));
+let lastM = null;
+function renderGraph() {
+  const M = (lastM = model()), lay = getLayout(M), cur = st.cur, S = snap(cur), e = evBySeq.get(cur);
+  const actItem = e && cur < maxSeq ? (e.t === 'claim' ? 'claim:' + e.name : (e.key || e.on0 || null)) : null, act = actItem ? M.rid.get(actItem) : null;
+  const lin = st.lineage && st.sel ? lineageSet(st.sel) : null;
+  const S0 = new Map(lay.vis.map(u => [u.id, unitState(u, S)]));
+  const hidden = s0 => s0.gone || (!st.dead && s0.shown && !s0.current);
+  const inLin = u => lin && u.members.some(g => lin.has(g.id));
+  const selU = st.sel ? (M.rid.get(st.sel) || st.sel) : null;
+  let s = `<svg viewBox="0 0 ${lay.w} ${lay.h}" width="${Math.round(lay.w * st.zoom)}" height="${Math.round(lay.h * st.zoom)}" role="group" aria-label="Workflow graph with ${lay.vis.length} boxes">` +
+    '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1.5L10 5L0 8.5z"/></marker>' +
+    '<marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah2" d="M0 1.5L10 5L0 8.5z"/></marker></defs>';
+  const uById = new Map(lay.vis.map(u => [u.id, u]));
+  lay.edges.forEach(ed => {
+    const a = lay.xy.get(ed.from), b = lay.xy.get(ed.to), sa = S0.get(ed.from), sb = S0.get(ed.to);
+    if (hidden(sa) || hidden(sb)) return;
+    const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y - 3, dy = (y2 - y1) * 0.45;
+    const hl = lin && inLin(uById.get(ed.from)) && inLin(uById.get(ed.to));
+    const cls = ['e', ed.type, sa.planned || sb.planned ? 'pl' : '', hl ? 'hl' : '', lin && !hl ? 'dim' : ''].join(' ');
+    s += `<path class="${cls}" d="M${x1} ${y1}C${x1} ${y1 + dy} ${x2} ${y2 - dy} ${x2} ${y2}" marker-end="url(#${hl ? 'ah2' : 'ah'})"/>`;
+  });
+  lay.vis.forEach(u => {
+    const p = lay.xy.get(u.id), s0 = S0.get(u.id);
+    if (hidden(s0)) return;
+    const g = u.g, conf = !u.group && isConf(g) && !s0.planned, rx = u.kind === 'decision' ? 23 : 5;
+    const stateCls = s0.planned ? 'planned' : (s0.current ? '' : 'dead') + (s0.err ? ' err' : '');
+    const cls = ['n', 'k-' + String(u.kind).replace(/[^\w-]/g, ''), stateCls, u.id === selU ? 'sel' : '', u.id === act ? 'active' : '', lin && !inLin(u) ? 'dim' : ''].join(' ');
+    let sub, name = u.name;
+    if (u.group) {
+      sub = s0.cur + ' current' + (s0.dead ? ' · ' + s0.dead + ' dead' : '') + (s0.planned ? ' · ' + s0.planned + ' declared' : '');
+      name = u.name + ' ×' + u.members.length;
+    } else sub = subLabel(g, s0);
+    const aria = u.group ? 'group ' + u.name + ', ' + plural(u.members.length, 'node') + ', ' + sub + '. Enter lists its members, Enter again draws them.' : u.kind + ' ' + u.name + ', ' + sub + '. Enter selects it, Enter again moves into its details.';
+    s += `<g class="${cls}" data-id="${esc(u.id)}" tabindex="0" role="button" aria-label="${esc(aria)}" transform="translate(${p.x},${p.y})">`;
+    if (u.group) s += `<rect class="stack" x="4" y="-4" width="${W}" height="${H}" rx="${rx}"/>`;
+    if (conf) s += `<rect class="ring" x="-3.5" y="-3.5" width="${W + 7}" height="${H + 7}" rx="${rx + 3}"/>`;
+    s += `<rect class="box" width="${W}" height="${H}" rx="${rx}"/>`;
+    if (u.members.some(m => (m.n && m.n.protected) || (m.p && m.p.protect))) s += `<rect class="seal" x="0.5" y="0.5" width="5" height="${H - 1}" rx="2"/>`;
+    const tx = u.kind === 'decision' ? 16 : 12;
+    s += `<text class="nm" x="${tx}" y="19">${esc(trunc(name, Math.floor((W - 22) / 7.3)))}</text><text class="sb" x="${tx}" y="35">${esc(trunc(sub, Math.floor((W - 20) / 5.7)))}</text>`;
+    if (!s0.planned) {
+      if (u.group) {
+        const tally = {bad: 0, warn: 0, ok: 0};
+        u.members.forEach(m => { if (m.n) badgesAt(m.id, S).forEach(b => { tally[b.ok ? 'ok' : b.blocking ? 'bad' : 'warn']++; }); });
+        let i = 0;
+        if (tally.bad) s += glyph(W - 9 - 13 * i++, 0, {ok: false, blocking: true}, tally.bad + ' failed, blocking');
+        if (tally.warn) s += glyph(W - 9 - 13 * i++, 0, {ok: false, blocking: false}, tally.warn + ' flagged');
+        if (tally.ok) s += glyph(W - 9 - 13 * i++, 0, {ok: true}, tally.ok + ' passed');
+      } else if (g.n) badgesAt(g.id, S).slice(0, 5).forEach((b, i) => { s += glyph(W - 9 - i * 13, 0, b); });
+    }
+    s += `<rect class="fr" x="-6" y="-6" width="${W + 12}" height="${H + 12}" rx="${rx + 5}"/></g>`;
+  });
+  const box = $('#g'), had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute('data-id') : null;
+  box.innerHTML = s + '</svg>';
+  if (had) { const el = unitEl(had); if (el) el.focus({preventScroll: true}); }
+  const grp = $('#grp');
+  grp.hidden = !M.nGroups;
+  grp.setAttribute('aria-pressed', String(M.collapsed));
+  grp.textContent = M.collapsed ? 'Groups collapsed (' + M.nGroups + ')' : 'Group similar nodes (' + M.nGroups + ')';
+}
+function unitEl(id) { for (const el of document.querySelectorAll('#g .n')) if (el.getAttribute('data-id') === id) return el; return null; }
+function centerOn(id, vertical) {
+  if (!lastM) return;
+  const uid = lastM.rid.get(id) || id, lay = getLayout(lastM), p = lay.xy.get(uid), box = $('#g');
+  if (p) box.scrollLeft = Math.max(0, (p.x + W / 2) * st.zoom - box.clientWidth / 2);
+  if (vertical) { const el = unitEl(uid); if (el && el.scrollIntoView) el.scrollIntoView({block: 'nearest', inline: 'nearest'}); }
+}
+
+/* ---------- detail panel: the selected node as it was at the replay position (decision 5) ---------- */
+const nlink = k => { const g = gById.get(k); return g ? `<a class="nl" href="#graph" data-go="${esc(k)}">${esc(g.name)}</a>` : `<span class="mono">${esc(k)}</span>`; };
+function digestHTML(d) {
+  if (!d) return '';
+  if (d.type === 'table') {
+    let h = `<p class="k">${esc(fmtVal('', d.rows))} rows × ${esc(fmtVal('', d.cols))} columns, ${esc(fmtVal('', d.nulls))} nulls</p><div class="scroll"><table class="t"><thead><tr><th>column</th><th>type</th><th class="r">nulls</th><th class="r">min</th><th class="r">mean</th><th class="r">max</th></tr></thead><tbody>`;
+    (d.columns || []).forEach(c => { h += `<tr><td>${esc(c.name)}</td><td>${esc(c.dtype)}</td><td class="r">${esc(fmtVal('', c.nulls))}</td>` + ('mean' in c ? `<td class="r">${esc(fmtVal('', c.min))}</td><td class="r">${esc(fmtVal('', c.mean))}</td><td class="r">${esc(fmtVal('', c.max))}</td>` : `<td colspan="3">${esc(fmtVal('', c.unique))} distinct: ${esc((c.top || []).map(t => t[0] + ' (' + t[1] + ')').join(', '))}</td>`) + '</tr>'; });
+    h += '</tbody></table></div>';
+    if (d.head && d.head.length) {
+      const cols = Object.keys(d.head[0]);
+      h += `<p class="k">First rows</p><div class="scroll"><table class="t"><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
+        d.head.map(r => `<tr>${cols.map(c => `<td class="${isNumText(r[c]) ? 'r' : ''}">${esc(fmtVal('', r[c]))}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>';
+    }
+    return h;
+  }
+  if (d.type === 'record' && d.value && typeof d.value === 'object') return '<dl class="kv">' + Object.entries(d.value).map(([k, v]) => `<dt>${esc(k)}</dt><dd title="${esc(typeof v === 'string' ? v : JSON.stringify(v))}">${esc(fmtVal(k, v))}</dd>`).join('') + '</dl>';
+  return `<pre class="code">${esc(JSON.stringify(d.value !== undefined ? d.value : d, null, 1))}</pre>`;
+}
+function checkLine(b) {
+  return `<li><div class="row">${chip(b.ok ? 'pass' : b.blocking ? 'fail, blocking' : 'flag', b.ok ? 'ok' : b.blocking ? 'bad' : 'warn')} <b class="mono">${esc(b.name)}</b> ${chip(b.kind)}${b.run != null ? ' <span class="k">run ' + esc(b.run) + '</span>' : ''}</div>` +
+    `<div class="k">${esc(b.detail || '')}</div><div class="k mono">${esc(b.src || '')}</div>${b.note ? `<div class="k">${esc(b.note)}</div>` : ''}</li>`;
+}
+function declaredHTML(p) {
+  if (!p) return '';
+  const ex = D.plan.checks.filter(c => (c.on || [])[0] === p.id);
+  let h = '<h3>Declared in the script</h3>';
+  if (p.doc) h += `<p style="margin:2px 0">${esc(p.doc)}</p>`;
+  h += `<p class="k">Goes in: <span class="mono">${esc((p.inputs || []).join(', ') || 'nothing')}</span></p>`;
+  h += ex.length ? '<p class="k">Exit conditions:</p><ul class="plain">' + ex.map(c => `<li><b class="mono">${esc(c.name)}</b> ${c.blocking ? chip('blocking') : chip('advisory')}<div class="k mono">${esc(c.src)}</div></li>`).join('') + '</ul>' : '<p class="k">No exit condition declared.</p>';
+  return h;
+}
+function claimText(c) { return (c.parts || []).map(p => p.key ? `<a class="num" href="#graph" data-go="${esc(p.key)}" title="${esc((N[p.key] || {}).name + '.' + p.path)}">${esc(p.t)}</a>` : esc(p.t)).join(''); }
+const stateChip = (s, k) => !s ? chip('not recorded yet', 'warn') : s.current ? chip(k >= maxSeq ? 'current' : 'current at event ' + k, 'ok') : chip('dead end, kept', 'warn');
+function claimDetail(g, S, k) {
+  if (!g.c) return `<h2>${esc(g.name)}</h2><div class="chips">${chip('claim')}${chip('declared, not stated yet')}</div><h3>Template</h3><p class="k mono">${esc(g.pc.template)}</p><p class="k">Will cite: <span class="mono">${esc((g.pc.refs || []).join(', '))}</span></p>`;
+  const c = g.c, s = S.claims.get(c.name);
+  let h = `<h2>${esc(c.name)}</h2><div class="chips">${chip('claim')}${chip(c.tag, c.tag === 'confirmatory' ? 'acc' : '')}${c.kind && c.kind !== 'finding' ? chip(c.kind, 'warn') : ''}` +
+    (!s ? chip('not stated yet', 'warn') : s.live ? (k < maxSeq ? chip('live at event ' + k, 'ok') : '') : chip('no longer in the script', 'warn')) + '</div>';
+  if (!s) return h + `<p class="k">First stated at event ${esc(claimFirst(c))}. <a href="#graph" data-seqgo="${esc(claimFirst(c))}">Move the replay there</a></p><h3>Template</h3><p class="k mono">${esc(c.template)}</p>`;
+  h += `<p class="claim">${claimText(c)}</p>` + (c.versions > 1 ? `<p class="k">Wording as last stated; this claim was stated in ${esc(c.versions)} versions.</p>` : '') +
+    `<p class="k">${esc(c.tag === 'confirmatory' ? 'Confirmatory: ' : 'Exploratory: ')}${esc(c.tag_why)}.${k < maxSeq ? ' The tag is read from the whole ledger.' : ''}</p>` +
+    `<h3>Evidence</h3><ul class="plain">${(c.evidence || []).map(key => { const gg = gById.get(key); return `<li>${nlink(key)} ${stateChip(S.nodes.get(key), k)} <span class="k">${esc(gg ? subLabel(gg, {}) : '')}</span></li>`; }).join('')}</ul>` +
+    `<h3>Template</h3><p class="k mono">${esc(c.template)}</p>` + (c.live && c.cell != null ? `<div class="acts"><a class="btn pri" href="#export" data-export="claim:${esc(c.name)}">Export notebook for this claim</a></div>` : '');
+  return h;
+}
+function groupDetail(gk, S, k) {
+  const ms = G.filter(g => g.gk === gk).sort((a, b) => a.ord - b.ord);
+  if (!ms.length) return '<p class="k">This group is empty.</p>';
+  let cur = 0, dead = 0, later = 0;
+  const st0 = ms.map(g => { const s = itemState(g, S); if (s.shown) { if (s.current) cur++; else dead++; } else later++; return s; });
+  const isOpen = st.open.has(gk);
+  let h = `<h2>${esc(ms[0].glabel)}</h2><div class="chips">${chip('group')}${chip(plural(ms.length, 'node'))}${chip(cur + ' current' + (k < maxSeq ? ' at event ' + k : ''), cur ? 'ok' : '')}${dead ? chip(dead + ' dead', 'warn') : ''}${later ? chip(later + ' not recorded yet') : ''}</div>` +
+    `<p class="k">${gk.indexOf('grp:g:') === 0 ? 'Alternatives recorded in one group.' : 'Nodes whose names differ only in a trailing number, or versions of one name.'} While the graph has more than ${COLLAPSE_AT} boxes, a group is drawn as one box.</p>` +
+    `<div class="acts"><button type="button" class="pri" data-${isOpen ? 'collapse' : 'expand'}="${esc(gk)}">${isOpen ? 'Collapse this group' : 'Expand this group'}</button></div><h3>Members</h3><ul class="plain">`;
+  const cap = 300;
+  ms.slice(0, cap).forEach((g, i) => { const s = st0[i]; h += `<li>${nlink(g.id)} ${s.shown ? (s.current ? chip('current', 'ok') : chip('dead', 'warn')) : chip(s.planned ? 'declared' : 'not recorded yet')} <span class="k">${esc(subLabel(g, s.planned ? {planned: true} : {}))}</span></li>`; });
+  if (ms.length > cap) h += `<li class="k">and ${ms.length - cap} more: use Find to reach one.</li>`;
+  return h + '</ul>';
+}
+function renderDetail() {
+  const el = $('#detail'), k = st.cur, S = snap(k), id = st.sel;
+  if (id && String(id).indexOf('grp:') === 0) { el.innerHTML = groupDetail(id, S, k); return; }
+  const g = gById.get(id);
+  if (!g) { el.innerHTML = '<p class="k">Select a node to see what it declared, what went in and what came out.</p>'; return; }
+  const note = k < maxSeq ? '<p class="k" style="margin:0 0 8px">' + chip('as of event ' + k, 'warn') + ' This panel shows the selection as it was at this position of the replay.</p>' : '';
+  const ingroup = g.gk && lastM && lastM.collapsed && st.open.has(g.gk) ? `<p class="k">In group <span class="mono">${esc(g.glabel)}</span>. <button type="button" data-collapse="${esc(g.gk)}">Collapse group</button></p>` : '';
+  if (g.kind === 'claim') { el.innerHTML = note + claimDetail(g, S, k) + ingroup; return; }
+  if (g.planned) { el.innerHTML = `<h2>${esc(g.name)}</h2><div class="chips">${chip(g.kind)}${chip('declared, not run yet')}</div>` + declaredHTML(g.p); return; }
+  const n = g.n, s = S.nodes.get(n.key);
+  const evs = eventsOf(n.key).filter(e => e.seq <= k), reused = evs.filter(e => e.t === 'step' && e.cached).length;
+  const ver = (n.verified || []).filter(v => v.seq <= k).slice(-1)[0];
+  let h = `<h2>${esc(n.name)}</h2><div class="chips">${chip(n.kind)}${stateChip(s, k)}` +
+    (n.kind === 'step' && s ? chip(n.status === 'error' ? 'failed' : 'computed in run ' + n.first_run + (n.dur_ms != null ? ', ' + (n.dur_ms / 1000).toFixed(2) + ' s' : ''), n.status === 'error' ? 'bad' : '') + chip('reused ' + plural(reused, 'time')) : '') +
+    (ver ? chip(ver.ok ? 'recomputed in run ' + ver.run + ': ' + (ver.verdict || (ver.exact === false ? 'equal within tolerance' : 'identical')) : 'recomputed: ' + (ver.verdict || 'DIFFERS'), ver.ok ? 'ok' : 'bad') : '') +
+    (n.kind === 'step' && n.tag === 'confirmatory' && s ? chip('confirmatory', 'acc') : '') + (n.protected ? chip('protected, budget ' + n.protected.budget, 'warn') : '') + (n.ser ? chip('stored as ' + n.ser) : '') + '</div>';
+  if (!s) {
+    el.innerHTML = note + h + `<p class="k">First recorded at event ${esc(n.first_seq)} (run ${esc(n.first_run)}). <a href="#graph" data-seqgo="${esc(n.first_seq)}">Move the replay there</a></p>` + declaredHTML(planFor(n.var)) + ingroup;
+    return;
+  }
+  if (!s.current) {
+    const al = n.alive || [], last = al.length ? al[al.length - 1] : null;
+    if (last && last[1] != null && k > last[1]) h += n.superseded_by ? `<p class="k">Replaced by ${nlink(n.superseded_by)} at event ${esc(last[1] + 1)}.</p>` : `<p class="k">Its part of the script was removed at event ${esc(last[1] + 1)}; nothing took its place.</p>`;
+    else h += '<p class="k">Not current at this position of the replay.</p>';
+  }
+  if (n.var) h += `<p class="k">Variable in the script: <span class="mono">${esc(n.var)}</span>${n.cell != null ? ', cell ' + esc(n.cell) : ''}</p>`;
+  if (n.warnings && n.warnings.length) h += '<h3>Warnings</h3><ul class="plain">' + n.warnings.map(w => `<li>${chip('warning', 'warn')} ${esc(typeof w === 'string' ? w : JSON.stringify(w))}</li>`).join('') + '</ul>';
+  if (n.kind === 'decision') {
+    const d = D.decisions.find(x => x.name === n.name);
+    h += `<h3>Value</h3><pre class="code">${esc(JSON.stringify(n.value, null, 1))}</pre>` + (n.why ? `<h3>Why</h3><p style="margin:2px 0">${esc(n.why)}</p>` : '') +
+      ((n.evidence || []).length ? `<h3>Decided on the evidence of</h3><p class="row">${n.evidence.map(nlink).join(' ')}</p>` : '');
+    const hist = d ? d.history.filter(x => x.seq <= k) : [];
+    if (hist.length) h += '<h3>History' + (k < maxSeq ? ' up to event ' + k : '') + '</h3><ul class="plain">' + hist.map(x => `<li><span class="mono">run ${esc(x.run)}, event ${esc(x.seq)}</span>: ${esc(shortVal(x.value))}${x.key === n.key ? ' ' + chip('this version', 'acc') : ''}` +
+      (x.why && x.key !== n.key ? `<div class="k">${esc(x.why)}</div>` : '') +
+      (x.after_results && x.after_results.length ? `<div>${chip('revised after results existed', 'warn')} <span class="k">${esc(x.after_results.join(', '))}</span></div>` : '') + '</li>').join('') + '</ul>';
+  } else if (n.kind === 'count') {
+    h += `<h3>Value</h3><p style="margin:2px 0"><b class="mono">k = ${esc((n.value || {}).k)}</b> alternatives tried in group <span class="mono">${esc(n.group)}</span>, dead ends included.</p><ul class="plain">` +
+      (n.keys || []).map(key => `<li>${nlink(key)} ${N[key] ? stateChip(S.nodes.get(key), k) : ''} <span class="k">${esc(N[key] ? subLabel(gById.get(key), {}) : '')}</span></li>`).join('') + '</ul>';
+  } else if (n.kind === 'ref') {
+    h += '<h3>By reference</h3><dl class="kv">' + `<dt>location</dt><dd>${esc(n.location)}</dd><dt>fingerprint</dt><dd>${esc(n.fingerprint)}</dd>` + '</dl>' +
+      '<p class="k">The data stays where it is. A step that takes it gets a new key exactly when the fingerprint changes.</p>';
+    const users = G.filter(x => x.n && (x.n.inputs || []).some(i => i.key === n.key));
+    if (users.length) h += '<h3>Taken by</h3><p class="row">' + users.map(x => nlink(x.id)).join(' ') + '</p>';
+  } else {
+    h += declaredHTML(planFor(n.var));
+    h += '<h3>What went in</h3><ul class="plain">' + ((n.inputs || []).length || Object.keys(n.params || {}).length ? '' : '<li class="k">Nothing.</li>') +
+      (n.inputs || []).map(i => `<li><span class="mono k">${esc(i.arg)}</span> ${nlink(i.key)} <span class="k">${esc(gById.get(i.key) ? subLabel(gById.get(i.key), {}) : '')}</span></li>`).join('') +
+      Object.entries(n.params || {}).map(([pk, v]) => `<li><span class="mono k">${esc(pk)}</span> <span class="mono">${esc(JSON.stringify(v))}</span> <span class="k">literal</span></li>`).join('') + '</ul>';
+    h += '<h3>What came out</h3>' + (n.status === 'error' ? `<p class="err">${esc(n.error)}</p>` : digestHTML(n.digest)) +
+      `<p class="k mono">content ${esc(n.out || '-')} · node ${esc(n.key)} · seed ${esc(n.seed)}</p>` + (n.stdout ? `<pre class="code">${esc(n.stdout)}</pre>` : '');
+    if (n.tag) h += `<h3>Order</h3><p class="k">${esc(n.tag === 'confirmatory' ? 'Confirmatory: ' : 'Exploratory: ')}${esc(n.tag_why)}.${k < maxSeq ? ' The tag is read from the whole ledger.' : ''}</p>`;
+  }
+  const bs = badgesAt(n.key, S);
+  if (bs.length) h += '<h3>Checks on this result' + (k < maxSeq ? ' at event ' + k : '') + '</h3><ul class="plain">' + bs.map(checkLine).join('') + '</ul>';
+  const rv = (n.reviews || []).filter(r => r.seq <= k);
+  if (rv.length) h += '<h3>Reviews of this exact version</h3><ul class="plain">' + rv.map(r => `<li>${chip(r.verdict === 'ok' ? 'approved' : 'rejected', r.verdict === 'ok' ? 'ok' : 'bad')} <b>${esc(r.by)}</b> ${s.current ? '' : chip('void: that version is not current', 'warn')} <span class="k">${esc(r.note || '')}</span></li>`).join('') + '</ul>';
+  const cl = D.claims.filter(c => claimFirst(c) <= k && ((c.evidence || []).indexOf(n.key) >= 0 || c.primary === n.key));
+  if (cl.length) h += '<h3>Claims that cite it</h3><ul class="plain">' + cl.map(c => { const cs = S.claims.get(c.name); return `<li>${nlink('claim:' + c.name)} ${chip(c.tag, c.tag === 'confirmatory' ? 'acc' : '')} ${cs && cs.live ? '' : chip('no longer stated', 'warn')}</li>`; }).join('') + '</ul>';
+  if (n.src) h += `<details><summary>Function source</summary><pre class="code">${esc(n.src)}</pre></details>`;
+  if (n.current && n.cell != null && n.kind === 'step') h += `<div class="acts"><a class="btn pri" href="#export" data-export="${esc(n.key)}">Export notebook for this result</a></div>`;
+  el.innerHTML = note + h + ingroup;
+}
+function reveal(id) {
+  const g = gById.get(id);
+  if (!g) return;
+  const M = lastM || model();
+  if (g.gk && M.collapsed && !st.open.has(g.gk) && (M.sizes.get(g.gk) || 0) >= 2) st.open.add(g.gk);
+  const s = itemState(g, snap(st.cur));
+  if (!st.dead && (!g.live || (s.shown && !s.current))) { st.dead = true; $('#dead').checked = true; }
+}
+function select(id, opts) {
+  opts = opts || {};
+  if (id == null || (!gById.has(id) && String(id).indexOf('grp:') !== 0)) return;
+  if (opts.reveal !== false) reveal(id);
+  st.sel = id;
+  renderGraph(); renderDetail();
+  if (opts.center !== false) centerOn(id, !!opts.vertical);
+}
+
+/* ---------- search ---------- */
+function findNodes(q) {
+  q = q.trim().toLowerCase();
+  if (!q) return [];
+  const hits = [];
+  G.forEach(g => {
+    let sc = -1;
+    const look = (t, keyLike) => { if (t == null) return; t = String(t).toLowerCase(); if (t === q) sc = Math.max(sc, 3); else if (t.indexOf(q) === 0) sc = Math.max(sc, 2); else if (!keyLike && t.indexOf(q) > 0) sc = Math.max(sc, 1); };
+    look(g.name); if (g.n) { look(g.n.var); look(g.n.fn); look(g.n.key, true); } if (g.p) { look(g.p.id); look(g.p.fn); }
+    if (sc >= 0) hits.push([sc, g]);
+  });
+  hits.sort((a, b) => (b[0] - a[0]) || (b[1].live - a[1].live) || (a[1].ord - b[1].ord));
+  return hits.map(x => x[1]);
+}
+function renderFind() {
+  const q = $('#q').value, ul = $('#q-res');
+  if (!q.trim()) { ul.hidden = true; ul.innerHTML = ''; return; }
+  const hits = findNodes(q), S = snap(st.cur), cap = 12;
+  ul.hidden = false;
+  ul.innerHTML = hits.slice(0, cap).map(g => { const s = itemState(g, S); return `<li><button type="button" data-go="${esc(g.id)}">${esc(g.name)} <span>${esc(g.kind)}${g.n && g.n.var ? ' · ' + esc(g.n.var) : ''}${g.n ? ' · run ' + esc(g.n.first_run) : ''} · ${s.planned ? 'declared' : s.gone || !s.shown ? 'not recorded yet' : s.current ? 'current' : 'dead end'}</span></button></li>`; }).join('') +
+    (hits.length > cap ? `<li class="k">${hits.length - cap} more: type more of the name.</li>` : '') + (hits.length ? '' : '<li class="k">No node matches.</li>');
+}
+
+/* ---------- header, replay ---------- */
+function renderHeader() {
+  const m = D.meta, s = D.summary, last = D.runs[D.runs.length - 1];
+  document.title = 'wf workflow monitor';
+  $('#m-eyebrow').textContent = [m.script, plural(D.runs.length, 'run'), 'built ' + m.generated, 'wf ' + (m.version || '')].filter(Boolean).join(' · ');
+  $('#m-title').textContent = m.title || m.script;
+  let pill = ['Declared, not run yet', 'warn'];
+  if (last) {
+    const ver = EV.filter(e => e.run === last.run && e.t === 'verify');
+    if (m.status === 'running') pill = ['Running', 'warn'];
+    else if (m.status !== 'ok') pill = ['Last run failed', 'bad'];
+    else if (s.checks_block) pill = [s.checks_block + ' blocking check' + (s.checks_block > 1 ? 's' : '') + ' failing', 'bad'];
+    else if (last.cold) { const k = ver.filter(e => e.ok).length; pill = ['Recomputed cold: ' + k + ' of ' + ver.length + ' reproduced', k === ver.length ? 'ok' : 'bad']; }
+    else pill = ['Last run clean', 'ok'];
+  }
+  $('#m-status').textContent = pill[0]; $('#m-status').className = 'pill ' + pill[1];
+  if (m.note) { $('#m-note').hidden = false; $('#m-note-text').textContent = m.note; }
+  $('#m-live').hidden = !(m.live && m.status === 'running');
+  const env = m.env && typeof m.env === 'object' ? m.env : null;
+  if (env) {
+    const pk = env.packages && typeof env.packages === 'object' ? env.packages : null, rest = Object.keys(env).filter(k => k !== 'packages');
+    $('#m-env').hidden = false;
+    $('#m-env-sum').textContent = 'Environment of the latest run: ' + rest.map(k => k + ' ' + (typeof env[k] === 'string' ? env[k] : JSON.stringify(env[k]))).join(' · ') + (pk ? ' · ' + plural(Object.keys(pk).length, 'package') : '');
+    $('#m-env-body').innerHTML = pk && Object.keys(pk).length ? '<div class="scroll"><table class="t"><thead><tr><th>package</th><th>version</th></tr></thead><tbody>' +
+      Object.keys(pk).sort().map(k => `<tr><td>${esc(k)}</td><td>${esc(typeof pk[k] === 'string' ? pk[k] : JSON.stringify(pk[k]))}</td></tr>`).join('') + '</tbody></table></div>' : '<p class="k">No package versions recorded.</p>';
+  }
+  const cells = [];
+  const stat = (dt, dd, sm) => cells.push(`<div><dt>${esc(dt)}</dt><dd>${esc(dd)}<small>${esc(sm)}</small></dd></div>`);
+  if (last) {
+    stat('Results', s.results, s.dead_ends + ' dead ends kept');
+    stat('Checks', s.checks_pass + ' pass', s.checks_flag + ' flagged, ' + s.checks_block + ' blocking');
+    stat('Decisions', s.decisions, s.revised + ' revised');
+    D.counts.groups.forEach(g => stat('Tried: ' + g.group, 'k = ' + g.k, g.current + ' in the script now'));
+    D.counts.budgets.forEach(b => stat('Protected: ' + b.name, b.used + ' of ' + b.budget, 'uses' + (b.peeks ? ', ' + b.peeks + ' peeks' : '')));
+    stat('Claims', s.claims_conf + ' confirmatory', s.claims_expl + ' exploratory');
+  } else {
+    stat('Declared results', D.plan.nodes.filter(p => p.kind === 'step').length, 'nothing has run');
+    stat('Decisions', D.plan.nodes.filter(p => p.kind === 'decision').length, 'declared');
+    stat('Exit conditions', D.plan.checks.length, D.plan.checks.filter(c => c.blocking).length + ' blocking');
+    stat('Claims', D.plan.claims.length, 'declared');
+  }
+  $('#stats').innerHTML = cells.join('');
+  $('#c-claims').textContent = D.claims.filter(c => c.live).length || '';
+  $('#c-decisions').textContent = D.decisions.filter(d => d.live).length || '';
+  $('#c-checks').textContent = D.checks.filter(c => c.live).length || '';
+  $('#c-ledger').textContent = EV.length || '';
+  $('#dead-n').textContent = '(' + G.filter(g => !g.live).length + ')';
+  $('#legend').innerHTML = '<span><svg width="26" height="14" aria-hidden="true"><rect x="1" y="1" width="24" height="12" rx="6" fill="none" stroke="currentColor"/></svg>decision</span>' +
+    '<span><svg width="26" height="14" aria-hidden="true"><rect x="4" y="3" width="18" height="8" rx="2" fill="none" stroke="currentColor"/><rect x="1" y="0.7" width="24" height="12.6" rx="4" fill="none" stroke="var(--accent)"/></svg>confirmatory</span>' +
+    '<span><svg width="26" height="14" aria-hidden="true"><rect x="1" y="1" width="24" height="12" rx="2" fill="none" stroke="currentColor" stroke-dasharray="4 3"/></svg>declared or dead end</span>' +
+    '<span><svg width="30" height="16" aria-hidden="true"><rect x="5" y="1" width="24" height="11" rx="2" fill="none" stroke="currentColor"/><rect x="1" y="4.5" width="24" height="11" rx="2" fill="var(--card)" stroke="currentColor"/></svg>group of similar nodes</span>' +
+    '<span><svg width="8" height="14" aria-hidden="true"><rect x="1" y="1" width="5" height="12" rx="2" fill="var(--warn)"/></svg>protected data</span>' +
+    '<span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--ok)"/></svg>check passed</span><span><svg width="14" height="14" aria-hidden="true"><path d="M7 .5L13.5 7L7 13.5L.5 7Z" fill="var(--warn)"/></svg>flagged</span>' +
+    '<span><svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="1.5" fill="var(--bad)"/></svg>failed, blocking</span>';
+}
+function renderCap() {
+  const e = evBySeq.get(st.cur), sl = $('#seq');
+  sl.max = maxSeq; sl.value = st.cur;
+  sl.setAttribute('aria-valuetext', st.cur >= maxSeq ? 'latest, event ' + maxSeq : 'event ' + st.cur);
+  $('#cap').textContent = !EV.length ? 'Nothing has run. The graph shows what the script declares.' :
+    st.cur >= maxSeq ? 'Latest state, event ' + maxSeq + ' of ' + maxSeq + '. Drag the slider or press Replay: the graph and the selected node are redrawn as they were at that event.' :
+    st.cur <= 0 ? 'Before the first run: everything the script declares, nothing computed.' :
+    'Event ' + st.cur + ' of ' + maxSeq + ', run ' + (e ? e.run : runAt(st.cur).run) + ': ' + (e ? e.msg : '');
+  document.querySelectorAll('#ledger-list .ev.at').forEach(a => a.classList.remove('at'));
+  const at = document.querySelector('#ledger-list .ev[data-seq="' + Number(st.cur) + '"]'); if (at) at.classList.add('at');
+}
+let raf = 0;
+function setCur(v) {
+  st.cur = Math.max(0, Math.min(maxSeq, Math.round(Number(v) || 0)));
+  if (raf) return;
+  raf = requestAnimationFrame(() => { raf = 0; renderGraph(); renderCap(); renderDetail(); if (!$('#q-res').hidden) renderFind(); });
+}
+function setCurNow(v) { st.cur = Math.max(0, Math.min(maxSeq, Math.round(Number(v) || 0))); renderGraph(); renderCap(); renderDetail(); }
+const interesting = e => !e.cached && ['step', 'decide', 'check', 'claim', 'review', 'verify', 'run_start', 'peek', 'ref'].indexOf(e.t) >= 0;
+function stop() { if (st.timer) { clearInterval(st.timer); st.timer = null; } $('#play').textContent = 'Replay'; }
+function play() {
+  if (st.timer) return stop();
+  if (st.cur >= maxSeq) setCurNow(0);
+  $('#play').textContent = 'Pause';
+  st.timer = setInterval(() => {
+    const i = EV.findIndex(e => e.seq > st.cur && interesting(e));
+    if (i < 0) { setCur(maxSeq); return stop(); }
+    setCur(EV[i].seq);
+  }, 320);
+}
+
+/* ---------- script, claims, decisions, checks, ledger ---------- */
+function renderScript() {
+  $('#script-list').innerHTML = D.cells.map(c => {
+    const kind = c.kind === 'record' ? chip('recorded', 'acc') : c.kind === 'look' ? chip('look, scratch') : chip('definitions');
+    const stt = c.status === 'error' ? chip('failed', 'bad') : c.status === 'not run' ? chip('not run') : c.cached ? chip('reused') : chip('ran', 'ok');
+    const ws = c.warnings && c.warnings.length ? `<p class="warns">${chip('warning', 'warn')} Name analysis cannot see everything here: ${esc(c.warnings.map(w => typeof w === 'string' ? w : JSON.stringify(w)).join('; '))}</p>` : '';
+    return `<article class="cell"><header><b>[${esc(c.i)}] ${esc(c.title || 'untitled')}</b>${kind}${stt}${ws ? chip('warning', 'warn') : ''}<span class="grow"></span>${(c.nodes || []).map(nlink).join(' ')}</header>` + ws +
+      `<pre class="code">${esc(c.src)}</pre>${c.error ? `<pre class="code out">${esc(c.error)}</pre>` : ''}${c.stdout ? `<pre class="code out">${esc(c.stdout)}</pre>` : ''}</article>`;
+  }).join('') || '<p class="k">No script cells.</p>';
+}
+function renderClaims() {
+  const live = D.claims.filter(c => c.live), old = D.claims.filter(c => !c.live);
+  const card = c => `<article class="card ${c.tag === 'confirmatory' ? 'conf' : 'expl'}"><div class="row">${chip(c.tag, c.tag === 'confirmatory' ? 'acc' : '')}${c.kind && c.kind !== 'finding' ? chip(c.kind, 'warn') : ''}<b class="mono">${esc(c.name)}</b></div>` +
+    `<p class="claim">${claimText(c)}</p><p class="k">${esc(c.tag_why)}.</p><div class="acts"><a class="btn" href="#graph" data-go="claim:${esc(c.name)}">Show in graph</a>${c.live && c.cell != null ? `<a class="btn" href="#export" data-export="claim:${esc(c.name)}">Export notebook</a>` : ''}</div></article>`;
+  $('#claims-list').innerHTML = (live.map(card).join('') || '<p class="k">No claims stated yet.' + (D.plan.claims.length ? ' The script declares: ' + esc(D.plan.claims.map(c => c.name).join(', ')) + '.' : '') + '</p>') +
+    (old.length ? '<h3>No longer in the script</h3>' + old.map(card).join('') : '');
+}
+const ovId = name => 'ov-' + Array.from(String(name)).map(ch => /\w/.test(ch) ? ch : '_' + ch.charCodeAt(0).toString(16)).join('');
+function renderDecisions() {
+  $('#decisions-list').innerHTML = D.decisions.filter(d => d.live).map(d => {
+    const cur = d.history.filter(x => x.key === d.current).slice(-1)[0] || d.history[d.history.length - 1] || {}, id = ovId(d.name);
+    const has = own(st.ov, d.name);
+    return `<article class="card"><div class="row"><b class="mono">${esc(d.name)}</b>${d.history.length > 1 ? chip(d.history.length - 1 + ' revision' + (d.history.length > 2 ? 's' : ''), 'warn') : ''}${has ? chip('override set', 'acc') : ''}` +
+      `<span class="grow"></span><a class="nl" href="#graph" data-go="${esc(d.current)}">show in graph</a></div>` +
+      (cur.why ? `<p style="margin:6px 0 2px">${esc(cur.why)}</p>` : '') +
+      '<ul class="plain">' + d.history.map(x => `<li><span class="mono k">run ${esc(x.run)}, event ${esc(x.seq)}</span> <span class="mono">${esc(JSON.stringify(x.value))}</span>` +
+        (x.after_results && x.after_results.length ? `<div>${chip('revised after results existed', 'warn')} <span class="k">${esc(x.after_results.join(', '))} had already been computed with the old value</span></div>` : '') + '</li>').join('') + '</ul>' +
+      `<div class="form" style="margin-top:8px"><label for="${esc(id)}">Try another value (JSON)</label><textarea id="${esc(id)}" rows="2" data-ov="${esc(d.name)}">${esc(JSON.stringify(has ? st.ov[d.name] : cur.value))}</textarea>` +
+      `<div class="row"><button type="button" data-ovset="${esc(d.name)}">Use in export</button>${has ? `<button type="button" data-ovclr="${esc(d.name)}">Clear</button>` : ''}</div><p class="err" id="${esc(id)}-err" hidden></p></div></article>`;
+  }).join('') || '<p class="k">No decisions recorded.</p>';
+  $('#ovbox').hidden = !Object.keys(st.ov).length;
+  $('#ovcmd').textContent = rerunCmd();
+}
+const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+function rerunCmd() { return 'python wf.py exec ' + shq(D.meta.script || 'analysis.py') + Object.keys(st.ov).map(k => ' --set ' + shq(k + '=' + JSON.stringify(st.ov[k]))).join(''); }
+function renderChecks() {
+  const live = D.checks.filter(c => c.live).sort((a, b) => (a.ok - b.ok) || (b.blocking - a.blocking));
+  $('#checks-list').innerHTML = (live.length ? '<ul class="plain card">' + live.map(c => {
+    const hist = c.history.map(x => 'run ' + x.run + (x.ok ? ' pass' : ' fail')).join(', then ');
+    return `<li><div class="row">${chip(c.ok ? 'pass' : c.blocking ? 'fail, blocking' : 'flag', c.ok ? 'ok' : c.blocking ? 'bad' : 'warn')}<b class="mono">${esc(c.name)}</b>${chip(c.kind)}${c.blocking ? chip('blocking') : chip('advisory')}<span class="grow"></span>on ${nlink((c.on || [])[0])}</div>` +
+      `<div class="k">${esc(c.detail || '')}${c.history.length > 1 ? ' · history: ' + esc(hist) : ''}</div><div class="k mono">${esc(c.src || '')}</div>${c.note ? `<div class="k">${esc(c.note)}</div>` : ''}</li>`;
+  }).join('') + '</ul>' : '<p class="k">No checks recorded yet.' + (D.plan.checks.length ? ' The script declares ' + D.plan.checks.length + '.' : '') + '</p>') +
+    (D.reviews.length ? '<h3>Reviews</h3><ul class="plain card">' + D.reviews.map(r => `<li>${chip(r.verdict === 'ok' ? 'approved' : 'rejected', r.verdict === 'ok' ? 'ok' : 'bad')} ${nlink(r.key)} by <b>${esc(r.by)}</b> ${r.valid ? '' : chip('void: that version is gone', 'warn')}<div class="k">${esc(r.note || '')}</div></li>`).join('') + '</ul>' : '');
+}
+
+/* ---------- check composer: a patch for wf apply (contracts/README.md section 11) ----------
+   The patch is data: each check names a form and fills its slots, and wf apply writes the Python line from its own table.
+   TPL renders the same table here, so the preview is the line that lands in the script. */
+const pyStr = s => JSON.stringify(String(s));
+const pyRef = v => { const s = String(v), m = /^([^[\]]+)\[([\s\S]*)\]$/.exec(s); return m && /^[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}]*$/u.test(m[1]) ? m[1] + '[' + (/^(0|-?[1-9][0-9]*)$/.test(m[2]) ? m[2] : pyStr(m[2])) + ']' : s; };
+const CHECK_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,119}$/, NUMBER = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+/* form: label, the value input's caption (val) or an other-result select (other), slots(text) -> the form's slots or null, line(N, R, slots) */
+const TPL = {
+  rows: {label: 'has at least N rows', val: 'N', err: 'Write the row count as a whole number, 1 or more.',
+    slots: x => { const t = String(x || '').trim() || '1', n = Number(t); return /^\d+$/.test(t) && Number.isSafeInteger(n) && n >= 1 ? {n} : null; },
+    line: (N, R, s) => `check(${N}, ${R}, lambda d: d["rows"] >= ${s.n})`},
+  nulls: {label: 'has no nulls', line: (N, R) => `check(${N}, ${R}, lambda d: d["nulls"] == 0)`},
+  keep: {label: 'keeps the row count of another result', other: true, line: (N, R, s) => `check_rows(${N}, ${R}, ${pyRef(s.other)})`},
+  field: {label: 'a field meets a threshold', val: 'Condition, for example max_smd < 0.1', err: 'Write the condition as: field < number.',
+    slots: x => { const m = /^\s*(\w+)\s*(<=|>=|<|>|==|!=)\s*(\S+)\s*$/.exec(x || ''); return m && NUMBER.test(m[3]) ? {field: m[1], op: m[2], value: m[3]} : null; },
+    line: (N, R, s) => `check(${N}, ${R}, lambda d: d[${pyStr(s.field)}] ${s.op} ${s.value})`},
+  budget: {label: 'is used within its budget (protected data)', line: (N, R) => `check_budget(${N}, ${R})`},
+  notfrom: {label: 'does not descend from another result', other: true, line: (N, R, s) => `check_lineage(${N}, ${R}, must_not=[${pyRef(s.other)}])`},
+  from: {label: 'descends from a required function', val: 'Function name, for example validate_model', err: 'Write the function name, for example validate_model.',
+    slots: x => { const f = String(x || '').trim(); return /^[A-Za-z_]\w*$/.test(f) ? {fn: f} : null; },
+    line: (N, R, s) => `check_lineage(${N}, ${R}, must=[${pyStr(s.fn)}])`},
+  reviewed: {label: 'was reviewed in this exact version', line: (N, R) => `check_reviewed(${N}, ${R})`},
+  conf: {label: 'is confirmatory', line: (N, R) => `check_confirmatory(${N}, ${R})`}
+};
+/* the line wf apply writes for one check of the patch (section 11's table) */
+const patchLine = c => { const l = TPL[c.form].line(pyStr(c.name), pyRef(c.on), c); return c.blocking ? l.slice(0, -1) + ', blocking=True)' : l; };
+const PATCH_TITLE = 'checks added from the monitor';
+const usedCheckNames = () => new Set(D.checks.map(c => c.name).concat(D.plan.checks.map(c => c.name), st.patch.map(p => p.check.name)));
+const comp = {check: null, line: null, err: null};
+function composeLine() {
+  const form = own(TPL, $('#mk-tpl').value) ? $('#mk-tpl').value : 'rows', t = TPL[form], v = $('#mk-on').value, used = usedCheckNames();
+  $('#mk-val-l').hidden = !t.val; $('#mk-other-l').hidden = !t.other;
+  if (t.val) $('#mk-val-t').textContent = t.val;
+  let name = $('#mk-name').value.trim(), err = null;
+  if (name) { if (!CHECK_NAME.test(name)) err = 'A check name starts with a letter or an underscore and has only letters, digits and underscores, at most 120 characters.'; else if (used.has(name)) err = 'A check named ' + name + ' already exists in the script or in this patch; wf apply would refuse it.'; }
+  else { let b0 = (base(v) || 'result').replace(/\W/g, '_').slice(0, 100); if (/^\d/.test(b0)) b0 = '_' + b0; b0 += '_' + form; name = b0; for (let i = 2; used.has(name); i++) name = b0 + '_' + i; }
+  let check = null;
+  if (!v) err = err || 'Nothing to check yet: run the script first.';
+  else if (st.patch.length >= 50) err = 'A patch holds at most 50 checks: apply this one, then compose the rest.';
+  else if (!err) {
+    const slots = t.slots ? t.slots($('#mk-val').value) : t.other ? {other: $('#mk-other').value || v} : {};
+    if (!slots) err = t.err;
+    else { check = Object.assign({form, name, on: v}, slots); if ($('#mk-block').checked) check.blocking = true; }
+  }
+  const line = check ? patchLine(check) : null;
+  comp.check = check; comp.line = line; comp.err = err;
+  $('#mk-out').textContent = line || '# ' + (err || '');
+  $('#mk-err').hidden = !err; $('#mk-err').textContent = err || '';
+  $('#mk-add').disabled = !line;
+}
+function patchObj() {
+  return {wf_patch: 2, script: D.meta.script || '', script_sha: D.meta.script_sha || '', title: PATCH_TITLE, checks: st.patch.map(p => p.check)};
+}
+const patchText = () => JSON.stringify(patchObj(), null, 1) + '\n';
+const applyCmd = () => 'python wf.py apply ' + shq(D.meta.script || 'analysis.py') + ' wf-patch.json';
+function renderPatch() {
+  const n = st.patch.length;
+  $('#mk-ph').textContent = n ? 'Patch: ' + plural(n, 'check') : 'Patch: nothing added yet';
+  $('#mk-patch').textContent = n ? patchText() : 'Add a check above. The patch names the script and its sha, so wf apply refuses it if the script changed since this page was built.';
+  $('#mk-lines-l').hidden = !n;
+  $('#mk-lines').hidden = !n;
+  $('#mk-lines').textContent = n ? '# %% ' + PATCH_TITLE + '\n' + st.patch.map(p => p.line).join('\n') : '';
+  $('#mk-apply').textContent = applyCmd();
+  ['#mk-copy', '#mk-dl', '#mk-clear'].forEach(s => { $(s).disabled = !n; });
+}
+function composer() {
+  /* a reference is the var of a current recorded result (section 11): planned results are not recorded yet, so wf apply would refuse them;
+     so would it a var several current results share (df = step(load); df = step(clean, df)), which names only the last one at the end of the script */
+  const shared = new Map(); Object.values(N).forEach(n => { if (n.current && n.var) shared.set(n.var, (shared.get(n.var) || 0) + 1); });
+  const vars = Array.from(new Set(Object.values(N).filter(n => n.current && n.var && n.kind !== 'count' && shared.get(n.var) === 1).sort((a, b) => a.first_seq - b.first_seq).map(n => n.var)));
+  const opts = vars.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  $('#mk-on').innerHTML = opts; $('#mk-other').innerHTML = opts;
+  $('#mk-tpl').innerHTML = Object.keys(TPL).map(k => `<option value="${k}">${esc(TPL[k].label)}</option>`).join('');
+  $('#mk').addEventListener('input', composeLine); $('#mk').addEventListener('change', composeLine); $('#mk').addEventListener('submit', e => e.preventDefault());
+  $('#mk-add').addEventListener('click', () => { composeLine(); if (!comp.check) return; st.patch.push({check: comp.check, line: comp.line}); $('#mk-name').value = ''; composeLine(); renderPatch(); });
+  $('#mk-clear').addEventListener('click', () => { st.patch = []; composeLine(); renderPatch(); });
+  $('#mk-copy').addEventListener('click', ev => copy(patchText(), ev.currentTarget));
+  $('#mk-cmd').addEventListener('click', ev => copy(applyCmd(), ev.currentTarget));
+  $('#mk-dl').addEventListener('click', ev => download('wf-patch.json', patchText(), 'application/json', ev.currentTarget));
+  composeLine(); renderPatch();
+}
+function renderLedger() {
+  const hide = $('#hidereuse').checked;
+  const rows = EV.filter(e => !hide || !(e.cached || e.t === 'cell')), shown = rows.slice(0, st.ledgerLimit);
+  $('#ledger-list').innerHTML = shown.map(e =>
+    `<a class="ev ${e.t === 'run_start' ? 'runstart' : ''} ${(e.t === 'check' && e.ok === false) || e.status === 'error' || (e.t === 'verify' && e.ok === false) ? 'fail' : ''} ${e.seq === st.cur ? 'at' : ''}" href="#graph" data-seq="${esc(e.seq)}"><span>${esc(e.seq)}</span><span>run ${esc(e.run)}</span><span>${esc(e.msg)}</span></a>`).join('') || '<p class="k" style="padding:10px">The ledger is empty.</p>';
+  const more = $('#ledger-more'), left = rows.length - shown.length;
+  more.hidden = left <= 0;
+  more.textContent = 'Show ' + fmtInt(Math.min(500, left)) + ' more (' + fmtInt(left) + ' not shown)';
+}
+function renderAsk() {
+  const qs = D.ask || [], sel = $('#ask-q');
+  if (!sel.options.length) sel.innerHTML = qs.map((x, i) => `<option value="${i}">${esc(x.q)}</option>`).join('');
+  const x = qs[+sel.value || 0];
+  $('#ask-out').textContent = x ? '$ ' + x.q + '\n' + x.out : 'Run the script first: there is nothing to ask yet.';
+  $('#ask-n').textContent = x ? x.out.split('\n').length + ' lines, ' + x.out.length + ' characters. Other questions: wf find with --kind, --status, --tag, --group, --run, --col, --text, --up, --down; wf show; wf diff; wf graph for the nodes and typed edges as JSON.' : '';
+}
+
+/* ---------- notebook export, built in the page exactly as contracts/README.md section 10 says (S36 compares it with the CLI).
+   The page assembles; Python computes: a cell's source without its wf imports (cells[].nb_src) and the markdown lines
+   that depend on the ledger or the script (export.lines) come from the island as they are. ---------- */
+function closure(start) {
+  const need = new Set(start); let grew = true;
+  while (grew) { grew = false; Array.from(need).forEach(i => ((D.cells[i] || {}).deps || []).forEach(j => { if (!need.has(j)) { need.add(j); grew = true; } })); }
+  return need;
+}
+const REGISTERS = /(^|[^\w.])register_(digester|serializer)\s*\(/;
+const registers = c => String(c.src || '').split('\n').some(l => REGISTERS.test(l.replace(/#.*$/, '')));
+function sliceCells(start) {
+  /* the dependency closure of the target's cell, every cell that registers a digester or serializer, and every cell with a
+     name-analysis warning that runs before an included cell (its bindings cannot be seen, so it may be needed) */
+  const need = closure([start].concat(D.cells.filter(registers).map(c => c.i)));
+  for (let grew = true; grew;) {
+    grew = false;
+    const last = Math.max.apply(null, Array.from(need));
+    D.cells.forEach(c => { if (c.warnings && c.warnings.length && c.i < last && !need.has(c.i)) { closure([c.i]).forEach(j => need.add(j)); grew = true; } });
+  }
+  return Array.from(need).sort((a, b) => a - b);
+}
+const nbLines = src => { const p = String(src).split('\n'); return p.map((l, i) => i < p.length - 1 ? l + '\n' : l).filter((l, i, a) => !(i === a.length - 1 && l === '')); };
+const fmtUTC = ts => { const d = new Date(Number(ts) * 1000); if (isNaN(d.getTime())) return String(ts); const s = d.toISOString(); return s.slice(0, 10) + ' ' + s.slice(11, 16) + ' UTC'; };
+function targetInfo(t) {
+  if (!t) return null;
+  if (t === '*') return D.cells.length && D.runs.length ? {label: 'the whole script', all: true} : null;
+  if (t.indexOf('claim:') === 0) { const c = D.claims.find(x => 'claim:' + x.name === t && x.live); return c && c.cell != null ? {label: c.name, cell: c.cell, kind: 'claim'} : null; }
+  const n = own(N, t) ? N[t] : null; return n && n.current && n.cell != null && n.kind === 'step' ? {label: n.name, cell: n.cell, kind: n.kind} : null;
+}
+function cellsGone() {
+  /* cells were removed from the script after its last run: a cell number the island records (a current node's or a live
+     claim's cell, or a cell event of the last run) no longer names a script cell, so no notebook can be built from them
+     until the script is run again (export.cells_gone) */
+  const last = D.runs[D.runs.length - 1], n = D.cells.length, gone = i => Number.isInteger(i) && i >= n;
+  return !!last && (Object.values(N).some(x => x.current && gone(x.cell)) || D.claims.some(c => c.live && gone(c.cell)) ||
+    EV.some(e => e.t === 'cell' && e.run === last.run && gone(e.i)));
+}
+function localFiles(need) {
+  /* the local module files the included cells import (island cells[].local), in first-use order: export.local_files */
+  const out = [];
+  need.forEach(i => (D.cells[i].local || []).forEach(f => { if (out.indexOf(f) < 0) out.push(f); }));
+  return out;
+}
+function buildNotebook(t, overrides) {
+  const ti = targetInfo(t); if (!ti) return null;
+  if (cellsGone() || (!ti.all && !D.cells[ti.cell])) return {stale: true, ti};
+  const ov = overrides || st.ov, last = D.runs[D.runs.length - 1];
+  const need = ti.all ? D.cells.map(c => c.i) : sliceCells(ti.cell), expected = Object.create(null);
+  if (need.some(i => !D.cells[i])) return {stale: true, ti};
+  need.forEach(i => (D.cells[i].steps || []).forEach(s => { const n = N[s.key]; if (!n) return; (expected[s.name] = expected[s.name] || []).push({occ: s.occ, out: n.out == null ? null : n.out, digest: n.digest == null ? null : n.digest, seed: n.seed == null ? null : n.seed}); }));
+  const md = ['# Rerun: ' + ti.label + '\n', '\n', 'Exported from the wf ledger of `' + D.meta.script + '` (run ' + last.run + ', ' + fmtUTC(last.ts) + ').\n', '\n'];
+  if (ti.all) md.push('This notebook holds all ' + D.cells.length + ' of the script\'s cells. It needs no agent and no wf install. Run all cells; the last one compares every result with the recorded run.\n');
+  else md.push('This notebook holds ' + need.length + ' of the script\'s ' + D.cells.length + ' cells: the ones `' + ti.label + '` depends on. ',
+    'It needs no agent and no wf install. Run all cells; the last one compares every result with the recorded run.\n');
+  const lines = D.export.lines || {recorded: null, files: null}, local = localFiles(need);
+  if (lines.recorded) md.push('\n', lines.recorded);
+  if (Object.keys(ov).length) md.push('\n', '**Overrides in effect:** `' + JSON.stringify(ov) + '`. Results downstream of them are expected to differ, and the claims keep their original wording.\n');
+  if (local.length && lines.files) md.push('\n', lines.files.replace('%s', () => local.map(f => '`' + f + '`').join(', ')));
+  const code = src => ({cell_type: 'code', execution_count: null, metadata: {}, outputs: [], source: nbLines(src)});
+  const cells = [{cell_type: 'markdown', metadata: {}, source: md}, code(D.export.shim), code('_WF.update(json.loads(' + JSON.stringify(JSON.stringify({expected, frozen: D.frozen, overrides: ov})) + '))')]
+    .concat(need.map(i => code('# %% ' + (D.cells[i].title || 'cell ' + i) + '\n' + (typeof D.cells[i].nb_src === 'string' ? D.cells[i].nb_src : D.cells[i].src))), [code('wf_report()')]);
+  return {nb: {cells, metadata: {kernelspec: {display_name: 'Python 3', language: 'python', name: 'python3'}, language_info: {name: 'python'}}, nbformat: 4, nbformat_minor: 4}, need, expected, ti};
+}
+function renderExport() {
+  const sel = $('#ex-target');
+  if (!sel.options.length) {
+    const o = (D.cells.length && D.runs.length ? [['*', 'the whole script']] : []).concat(D.claims.filter(c => c.live && c.cell != null).map(c => ['claim:' + c.name, 'claim: ' + c.name]))
+      .concat(Object.values(N).filter(n => n.current && n.cell != null && n.kind === 'step').sort((a, b) => a.first_seq - b.first_seq).map(n => [n.key, 'result: ' + n.name + (n.var ? '  (' + n.var + ')' : '')]));
+    sel.innerHTML = o.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('');
+    const first = D.claims.find(c => c.live && c.cell != null);
+    if (!st.target && first) st.target = 'claim:' + first.name;
+  }
+  if (st.target && targetInfo(st.target)) sel.value = st.target;
+  st.target = sel.value;
+  const b = buildNotebook(st.target);
+  exOffer(!!b && !b.stale);
+  if (!b) { $('#ex-info').innerHTML = '<p class="k">Nothing to export yet: run the script first.</p>'; $('#ex-text').value = ''; return; }
+  if (b.stale) {
+    $('#ex-info').innerHTML = '<p class="k" id="ex-stale">Cells were removed from the script after its last run, so the cells the ledger recorded are no longer the script\'s cells: rerun the script before exporting (Copy rerun command), then rebuild this page.</p>';
+    $('#ex-text').value = '';
+    return;
+  }
+  const nres = Object.values(b.expected).reduce((a, x) => a + x.length, 0), ovk = Object.keys(st.ov);
+  $('#ex-info').innerHTML = `<h2 class="mono">${esc(b.ti.label)}</h2><div class="chips">${chip(b.need.length + ' of ' + D.cells.length + ' cells', 'acc')}${chip(plural(nres, 'result') + ' to recompute')}${b.ti.all ? '' : chip(D.cells.length - b.need.length + ' cells left out')}${ovk.length ? chip('what-if, overrides: ' + ovk.join(', '), 'warn') : ''}</div>` +
+    `<p class="k">Cells included: ${b.need.map(i => '[' + i + '] ' + esc(D.cells[i].title || '')).join(', ')}.</p>` +
+    '<p class="k">Counts and ledger-derived checks (order, lineage, budget, review) travel as recorded facts, because a notebook has no ledger to recompute them from.</p>';
+  $('#ex-whatif').innerHTML = ovk.length ? chip('what-if', 'warn') + ' ' + esc('Overrides are set, so this notebook is a what-if: results downstream of them are expected to differ, and the claims keep their original wording. The report prints a what-if banner directly above the claims.')
+    : esc('With an override set in the Decisions view, the notebook becomes a what-if: results downstream of the override are expected to differ, and the claims keep their original wording. The report prints a what-if banner directly above the claims.');
+  $('#ex-text').value = JSON.stringify(b.nb, null, 1);
+}
+function copy(text, btn) {
+  const old = btn.textContent, done = ok => { btn.textContent = ok ? 'Copied' : 'Copy blocked: select the text'; setTimeout(() => { btn.textContent = old; }, 1800); };
+  const fallback = () => { try { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.left = '0'; ta.style.top = '0'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); btn.focus(); done(ok); } catch (e) { done(false); } };
+  try { navigator.clipboard.writeText(text).then(() => done(true), fallback); } catch (e) { fallback(); }
+}
+const flash = (btn, msg) => { const old = btn.textContent; btn.textContent = msg; setTimeout(() => { btn.textContent = old; }, 1800); };
+let hostSave = null;
+const exState = {canSave: false, ok: true};
+function exOffer(ok) {
+  /* the Export view offers a download and a copy only for a notebook it could build */
+  exState.ok = ok;
+  $('#ex-dl').hidden = !(exState.canSave && ok);
+  $('#ex-copy').disabled = !ok;
+}
+function download(name, text, type, btn) {
+  /* a download the user asked for: the browser saves it; the page itself never writes (I11) */
+  if (hostSave) { hostSave({filename: /\.json$/.test(name) ? name : name + '.json', data: text}).then(() => flash(btn, 'Saved'), e => flash(btn, e && e.code === 'declined' ? 'Not saved' : 'Saving is unavailable here')); return; }
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], {type}));
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/* ---------- routing and events ---------- */
+const VIEWS = ['graph', 'script', 'claims', 'decisions', 'checks', 'ask', 'ledger', 'export'];
+function route() {
+  const h = (location.hash || '').slice(1), v = VIEWS.indexOf(h) >= 0 ? h : 'graph';
+  VIEWS.forEach(x => { $('#v-' + x).hidden = x !== v; });
+  document.querySelectorAll('nav.views a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (!st.done[v]) {
+    st.done[v] = true;
+    if (v === 'script') renderScript();
+    if (v === 'claims') renderClaims();
+    if (v === 'checks') { renderChecks(); composer(); }
+    if (v === 'ask') renderAsk();
+    if (v === 'ledger') renderLedger();
+  }
+  if (v === 'export') renderExport();
+  if (v === 'decisions') renderDecisions();
+  const nav = $('nav.views');
+  if (st.view !== undefined && st.view !== v && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({block: 'start'});   /* a new view starts at its top */
+  st.view = v;
+  if (v === 'graph') { renderGraph(); if (st.sel) centerOn(st.sel, st.wantScroll); st.wantScroll = false; }
+}
+function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+document.addEventListener('click', ev => {
+  const t = ev.target && ev.target.closest ? ev.target : (ev.target && ev.target.parentNode);
+  if (!t || !t.closest) return;
+  const node = t.closest('#g .n'), goEl = t.closest('[data-go]'), ex = t.closest('[data-export]'), sq = t.closest('[data-seq]'), sg = t.closest('[data-seqgo]');
+  if (node) { select(node.getAttribute('data-id'), {center: false, reveal: false}); if (window.matchMedia('(max-width: 999px)').matches) $('#detail').scrollIntoView({block: 'nearest'}); return; }
+  if (goEl) { ev.preventDefault(); const id = goEl.getAttribute('data-go'); if ($('#q-res').contains(goEl)) { $('#q').value = ''; renderFind(); } select(id, {vertical: true}); st.wantScroll = true; go('#graph'); return; }
+  if (ex) { ev.preventDefault(); st.target = ex.getAttribute('data-export'); go('#export'); return; }
+  if (sg) { ev.preventDefault(); stop(); setCurNow(+sg.getAttribute('data-seqgo')); return; }
+  if (sq) { ev.preventDefault(); stop(); setCurNow(+sq.getAttribute('data-seq')); go('#graph'); return; }
+  const exp = t.closest('[data-expand]'), col = t.closest('[data-collapse]');
+  if (exp) { expandGroup(exp.getAttribute('data-expand')); return; }
+  if (col) { const gk = col.getAttribute('data-collapse'); st.open.delete(gk); st.sel = gk; renderGraph(); renderDetail(); const el = unitEl(gk); if (el) el.focus(); return; }
+  const set = t.closest('[data-ovset]'), clr = t.closest('[data-ovclr]');
+  if (set) {
+    const name = set.getAttribute('data-ovset'), ta = document.getElementById(ovId(name)), er = document.getElementById(ovId(name) + '-err');
+    try { st.ov[name] = JSON.parse(ta.value); renderDecisions(); } catch (e) { er.hidden = false; er.textContent = 'That is not valid JSON. Strings need double quotes, for example "ancova".'; }
+  }
+  if (clr) { delete st.ov[clr.getAttribute('data-ovclr')]; renderDecisions(); }
+});
+function expandGroup(gk) {
+  /* draw the members of a group; the selection moves to its first current member, which takes the focus */
+  st.open.add(gk);
+  const ms = G.filter(g => g.gk === gk), m = ms.find(g => g.live) || ms[0];
+  if (m) st.sel = m.id;
+  renderGraph(); renderDetail();
+  const el = unitEl((lastM.rid.get(st.sel)) || st.sel); if (el) el.focus();
+}
+$('#g').addEventListener('keydown', ev => {
+  const n = ev.target.closest && ev.target.closest('.n');
+  if (!n || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+  ev.preventDefault();
+  const id = n.getAttribute('data-id');
+  if (String(id).indexOf('grp:') === 0 && st.sel === id) expandGroup(id);   /* Enter on a selected group draws its members */
+  else if (st.sel === id) { const d = $('#detail'); d.focus({preventScroll: true}); d.scrollIntoView({block: 'nearest'}); }   /* and on a selected box, moves into its details */
+  else select(id, {center: false, reveal: false});
+});
+$('#seq').addEventListener('input', ev => { stop(); setCur(+ev.target.value); });
+$('#play').addEventListener('click', play);
+$('#latest').addEventListener('click', () => { stop(); setCurNow(maxSeq); });
+$('#dead').addEventListener('change', ev => { st.dead = ev.target.checked; renderGraph(); });
+$('#grp').addEventListener('click', () => { st.collapse = !(lastM && lastM.collapsed); st.open.clear(); renderGraph(); renderDetail(); });
+$('#q').addEventListener('input', renderFind);
+$('#q').addEventListener('keydown', ev => {
+  if (ev.key === 'Enter') { ev.preventDefault(); const h = findNodes($('#q').value)[0]; if (h) { $('#q').value = ''; renderFind(); select(h.id, {vertical: true}); const el = unitEl(lastM.rid.get(h.id) || h.id); if (el) el.focus(); } }
+  if (ev.key === 'Escape') { $('#q').value = ''; renderFind(); }
+});
+$('#zin').addEventListener('click', () => { st.zoom = Math.min(1.6, st.zoom * 1.2); renderGraph(); });
+$('#zout').addEventListener('click', () => { st.zoom = Math.max(0.3, st.zoom / 1.2); renderGraph(); });
+$('#zfit').addEventListener('click', () => { st.zoom = Math.max(0.3, Math.min(1, ($('#g').clientWidth - 2) / getLayout(model()).w)); renderGraph(); });
+$('#lin').addEventListener('click', ev => { st.lineage = !st.lineage; ev.currentTarget.setAttribute('aria-pressed', String(st.lineage)); renderGraph(); });
+$('#hidereuse').addEventListener('change', () => { st.ledgerLimit = 500; renderLedger(); });
+$('#ledger-more').addEventListener('click', () => { st.ledgerLimit += 500; renderLedger(); });
+$('#ask-q').addEventListener('change', renderAsk);
+$('#ex-target').addEventListener('change', ev => { st.target = ev.target.value; renderExport(); });
+$('#ex-copy').addEventListener('click', ev => { if (exState.ok) copy($('#ex-text').value, ev.currentTarget); });
+$('#ex-cmd').addEventListener('click', ev => copy(rerunCmd(), ev.currentTarget));
+$('#ovcopy').addEventListener('click', ev => copy(rerunCmd(), ev.currentTarget));
+const nbName = ext => 'rerun_' + String((targetInfo(st.target) || {}).label || 'result').replace(/[^\w]+/g, '_') + ext;
+$('#ex-dl').addEventListener('click', ev => { if (exState.ok) download(nbName('.ipynb'), $('#ex-text').value, 'application/x-ipynb+json', ev.currentTarget); });
+if (window.claude && typeof window.claude.use === 'function' && location.protocol !== 'file:') {
+  /* hosted viewer: saving goes through the host, which does not accept .ipynb, so files are offered as .json */
+  window.claude.use('downloads').then(dl => {
+    if (!dl) return;
+    hostSave = x => dl.save(x);
+    const b = $('#ex-dl'); exState.canSave = true; b.hidden = !exState.ok; b.textContent = 'Save notebook (.json)';
+    $('#ex-hint').textContent = 'The file is saved as .json here: rename it to .ipynb. If saving or copying is blocked, select the text below.';
+  }, () => {});
+} else {
+  exState.canSave = true; $('#ex-dl').hidden = false;
+}
+window.addEventListener('hashchange', route);
+let rz = null;
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderGraph, 120); });
+
+$('#dead').checked = st.dead;
+renderHeader();
+const firstConf = D.claims.find(c => c.live && c.tag === 'confirmatory');
+const liveSteps = G.filter(g => g.live && g.n && g.n.kind === 'step');
+st.sel = firstConf && firstConf.primary && gById.has(firstConf.primary) ? firstConf.primary : liveSteps.length ? liveSteps[liveSteps.length - 1].id : (G[0] ? G[0].id : null);
+renderGraph(); renderDetail(); renderCap(); route();
+if (st.sel) centerOn(st.sel);
+if (D.meta.live && D.meta.status === 'running') setTimeout(() => location.reload(), 2000);
+window.__wf = {D, st, buildNotebook, select, setCur: setCurNow, replayState, findNodes, model: () => lastM};
+window.__wfReady = performance.now();
+})();
+</script>
+</body>
+</html>
+````
+<!-- wf:end -->
+
+### The packager
+
+`tools/package.py` builds `dist/wf.py` and then calls `tools/plan_appendix.py`, which rewrites the generated parts of this plan. It copies the single file into `skills/wf/` only where that folder has a `SKILL.md`.
+
+### `tools/package.py`
+
+<!-- wf:file tools/package.py -->
+````python
+#!/usr/bin/env python3
+"""Build the single-file wf.py from the wf/ package (plan phase 5; contracts/README.md sections 1 and 2).
+
+    python tools/package.py              write dist/wf.py and what follows from it (below)
+    python tools/package.py --out PATH   write PATH only
+    python tools/package.py --src DIR --out PATH   build from another copy of the package (for tests)
+
+The modules are concatenated in the contract's import order (read from the "Import graph" line of
+contracts/README.md), then wf/__init__.py (the exports) and wf/__main__.py (the entry point). Package-relative
+imports are removed, and wf/monitor.template.html is inlined as _TEMPLATE_INLINE, so the result needs no other file.
+
+A module that breaks a packaging rule stops the build before anything is written: exit 1, one line per problem,
+naming the module and line. The rules: siblings are imported only at module top level, relatively, from a module
+earlier in the order; no absolute import of wf; no two modules bind the same top-level name; module-level imports are
+standard library only; no module reads its own file except monitor._template; no `if __name__ == "__main__"` block
+outside __main__.py. The output depends only on the source files, so two builds give identical bytes.
+
+After dist/wf.py the default build writes three more things, each only where it has a place, so it runs the same
+in the repository and in a tree split from the build plan (plan section 0):
+
+- skills/wf/wf.py, a copy of the single file, when skills/wf/SKILL.md exists (the skill is not part of the plan);
+- the generated parts of wf-build-plan.md (tools/plan_appendix.py), when the plan is in the tree. In a tree split
+  from the plan this rewrites nothing: the last line says the plan is unchanged;
+- .specs/wf/MANIFEST.sha256: the sha256 of every build source that exists (the modules, the template, the plan, the
+  contracts and this tool) and of dist/wf.py, in `shasum -a 256 -c` format, paths relative to the root.
+"""
+import argparse, ast, hashlib, os, re, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PKG = os.path.join(ROOT, "wf")
+TEMPLATE_NAME = "monitor.template.html"
+CONTRACT = os.path.join(ROOT, "contracts", "README.md")
+DIST = os.path.join(ROOT, "dist", "wf.py")
+SKILL_COPY = os.path.join(ROOT, "skills", "wf", "wf.py")
+MANIFEST = os.path.join(ROOT, ".specs", "wf", "MANIFEST.sha256")
+BEGIN, END = "# ==== WF-CORE-BEGIN ====", "# ==== WF-CORE-END ===="
+TAIL = ["__init__", "__main__"]          # after the import order: the package's exports, then the entry point
+ORDER_FREE = {"__all__", "__version__"}  # may be bound by more than one module; the last one (__init__) wins
+OWN_FILE_OK = {("monitor", "_template")}  # the only function allowed to read its own file through __file__
+STD = set(sys.stdlib_module_names)
+
+
+class Problems(list):
+    def add(self, mod, node_or_line, msg):
+        line = node_or_line if isinstance(node_or_line, int) else getattr(node_or_line, "lineno", 0)
+        self.append("wf/%s.py:%d: %s" % (mod, line, msg))
+
+
+def read(path):
+    with open(path, encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def import_order(problems):
+    """The module order from contracts/README.md: the backticked names after 'Import graph ...:'."""
+    for line in read(CONTRACT).splitlines():
+        if line.startswith("Import graph"):
+            names = re.findall(r"`(\w+)`", line.split(":", 1)[1] if ":" in line else "")
+            if names:
+                return names
+    problems.append("contracts/README.md: no 'Import graph ...: `a`, `b`, ...' line giving the module order")
+    return []
+
+
+def core_block(src):
+    """What shim._core_src() returns for a file: the lines between the WF-CORE markers (first occurrences)."""
+    a, b = src.index(BEGIN), src.index(END)
+    return src[a:b].split("\n", 1)[1].rstrip() + "\n"
+
+
+def walk_module_level(tree, into_classes=True):
+    """Nodes that run when the module is imported: everything but the bodies of functions, lambdas and
+    comprehensions (and of classes, when into_classes is false: names bound there are not module names)."""
+    stack = list(tree.body)
+    while stack:
+        n = stack.pop(0)
+        yield n
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp,
+                          ast.GeneratorExp)) or (isinstance(n, ast.ClassDef) and not into_classes):
+            continue
+        stack[0:0] = list(ast.iter_child_nodes(n))
+
+
+def bindings(tree):
+    """Top-level names a module binds: {name: (source, line)}. Source is 'def' for a definition or assignment (a
+    clash with any other module), or 'import:<what>' for an import (two modules may import the same thing)."""
+    out = {}
+    for n in walk_module_level(tree, into_classes=False):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.setdefault(n.name, ("def", n.lineno))
+        elif isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            out.setdefault(n.id, ("def", n.lineno))
+        elif isinstance(n, ast.Import):
+            for a in n.names:
+                top = a.name.split(".")[0]
+                out.setdefault(a.asname or top, ("import:" + (a.name if a.asname else top), n.lineno))
+        elif isinstance(n, ast.ImportFrom) and not n.level:
+            for a in n.names:
+                out.setdefault(a.asname or a.name, ("import:%s.%s" % (n.module, a.name), n.lineno))
+    for n in ast.walk(tree):  # `global x` in a function creates a module name at run time
+        if isinstance(n, ast.Global):
+            for g in n.names:
+                out.setdefault(g, ("def", n.lineno))
+    return out
+
+
+def is_main_guard(n):
+    t = n.test if isinstance(n, ast.If) else None
+    return isinstance(t, ast.Compare) and isinstance(t.left, ast.Name) and t.left.id == "__name__" and \
+        any(isinstance(c, ast.Constant) and c.value == "__main__" for c in t.comparators)
+
+
+def analyse(mod, src, earlier, exports, problems):
+    """Check one module against the packaging rules, given the modules before it and the names each binds.
+    Returns (line ranges to drop, {line: alias lines}, its top-level bindings, the names it imports from siblings)."""
+    try:
+        tree = ast.parse(src, "wf/%s.py" % mod)
+    except SyntaxError as ex:
+        problems.add(mod, ex.lineno or 0, "does not parse: %s" % ex.msg)
+        return [], {}, {}, set()
+    top = {id(n): i for i, n in enumerate(tree.body)}
+    drop, alias, aliased, rel = [], {}, {}, set()
+    used_names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and n.level:
+            if id(n) not in top:
+                problems.add(mod, n, "relative import inside a block: siblings are imported only at module top level (rule 1)")
+                continue
+            if n.level != 1:
+                problems.add(mod, n, "relative import with level %d: only `from .module import names` (rule 1)" % n.level)
+                continue
+            i = top[id(n)]
+            prev_end = tree.body[i - 1].end_lineno if i else 0
+            next_start = tree.body[i + 1].lineno if i + 1 < len(tree.body) else 10 ** 9
+            if n.col_offset != 0 or prev_end >= n.lineno or next_start <= n.end_lineno:
+                problems.add(mod, n, "a relative import must be the only statement on its lines")
+                continue
+            drop.append((n.lineno, n.end_lineno))
+            lines = []
+            if n.module is None:  # from . import a, b: importing for side effects, or using a.attr
+                for a in n.names:
+                    if a.name not in earlier:
+                        problems.add(mod, n, "imports module %s, which is not before %s in the contract's import order"
+                                     % (a.name, mod))
+                    nm = a.asname or a.name
+                    if nm in used_names:  # `a.attr` must still work: a is this one file
+                        lines.append('%s = __import__("sys").modules[__name__]  # was: from . import %s' % (nm, a.name))
+                        aliased[nm] = n.lineno
+            else:
+                if n.module not in earlier:
+                    problems.add(mod, n, "imports from %s, which is not before %s in the contract's import order"
+                                 % (n.module, mod))
+                for a in n.names:
+                    if a.name == "*":
+                        problems.add(mod, n, "`from .%s import *` cannot be packaged: name what is imported" % n.module)
+                    elif n.module in earlier and a.name not in exports.get(n.module, ()):
+                        problems.add(mod, n, "imports %s from %s, which does not bind it at top level" % (a.name, n.module))
+                    elif a.asname and a.asname != a.name:
+                        lines.append("%s = %s  # was: from .%s import %s as %s" % (a.asname, a.name, n.module, a.name, a.asname))
+                        aliased[a.asname] = n.lineno
+                    else:
+                        rel.add(a.name)
+            if lines:
+                alias[n.lineno] = lines
+        elif isinstance(n, ast.Import) and any(a.name == "wf" or a.name.startswith("wf.") for a in n.names):
+            problems.add(mod, n, "imports wf by absolute name; use `from .module import names` (rule 1)")
+        elif isinstance(n, ast.ImportFrom) and not n.level and (n.module or "").split(".")[0] == "wf":
+            problems.add(mod, n, "imports from wf by absolute name; use `from .module import names` (rule 1)")
+    for n in walk_module_level(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name.split(".")[0] not in STD | {"wf"}:
+                    problems.add(mod, n, "imports %s at module level: not standard library (rule 3); import it inside "
+                                 "the function that needs it" % a.name)
+        elif isinstance(n, ast.ImportFrom) and not n.level and (n.module or "").split(".")[0] not in STD | {"wf"}:
+            problems.add(mod, n, "imports from %s at module level: not standard library (rule 3); import it inside "
+                         "the function that needs it" % n.module)
+        elif isinstance(n, ast.If) and is_main_guard(n) and mod != "__main__":
+            problems.add(mod, n, "an `if __name__ == \"__main__\"` block would run in the middle of the single file")
+    allowed = {id(x) for f in tree.body if isinstance(f, ast.FunctionDef) and (mod, f.name) in OWN_FILE_OK
+               for x in ast.walk(f)}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name) and n.id in ("__file__", "__package__", "__spec__", "__path__") and id(n) not in allowed:
+            problems.add(mod, n, "uses %s: a module never reads its own file or package (rule 4)" % n.id)
+    binds = bindings(tree)
+    binds.update({nm: ("def", ln) for nm, ln in aliased.items()})
+    return drop, alias, binds, rel
+
+
+def template_literal(text):
+    """A triple-quoted Python literal that evaluates to text exactly (checked by the caller)."""
+    out, run = [], 0
+    for ch in text:
+        if ch == '"':
+            if run == 2:
+                out.append('\\"')
+                run = 0
+                continue
+            run += 1
+            out.append(ch)
+            continue
+        run = 0
+        o = ord(ch)
+        if ch == "\\":
+            out.append("\\\\")
+        elif ch in "\n\t" or (o >= 32 and o != 127):
+            out.append(ch)
+        else:
+            out.append("\\x%02x" % o)
+    s = "".join(out)
+    k = len(s) - len(s.rstrip('"'))  # quotes at the very end would merge with the closing delimiter
+    if k:
+        s = s[:-k] + '\\"' * k
+    return '"""' + s + '"""'
+
+
+def build(pkg=PKG):
+    """Returns (text of the single file, problems). Writes nothing."""
+    problems = Problems()
+    order = import_order(problems)
+    files = sorted(f[:-3] for f in os.listdir(pkg) if f.endswith(".py"))
+    for f in files:
+        if f not in order and f not in TAIL:
+            problems.append("wf/%s.py: not in the contract's import order (contracts/README.md, 'Import graph')" % f)
+    for m in order:
+        if m not in files:
+            problems.append("contracts/README.md: module %s is in the import order but wf/%s.py does not exist" % (m, m))
+    if problems:
+        return None, problems
+    mods = order + [t for t in TAIL if t in files]
+    srcs = {m: read(os.path.join(pkg, m + ".py")) for m in mods}
+    template = read(os.path.join(pkg, TEMPLATE_NAME))
+    defined, exports, chunks, future = {}, {}, [], []
+    for k, m in enumerate(mods):
+        if "\r" in srcs[m]:
+            problems.add(m, 1, "has carriage returns; use \\n line endings")
+        drop, alias, binds, rel = analyse(m, srcs[m], mods[:k], exports, problems)
+        exports[m] = set(binds) | rel
+        for name, (how, line) in sorted(binds.items(), key=lambda kv: kv[1][1]):
+            if name in ORDER_FREE:
+                continue
+            for other, how2, line2 in defined.get(name, []):
+                if how == "def" or how2 == "def" or how != how2:
+                    problems.add(m, line, "binds %s at top level, already bound at wf/%s.py:%d; give it a module-specific "
+                                 "name (rule 2)%s" % (name, other, line2, "" if how == how2 == "def" else
+                                                      " (%s here, %s there)" % (how, how2)))
+            defined.setdefault(name, []).append((m, how, line))
+        lines = srcs[m].split("\n")
+        dropped = set()
+        for a, b in drop:
+            dropped |= set(range(a, b + 1))
+        keep = []
+        for i, line in enumerate(lines, 1):
+            if i in alias:
+                keep += alias[i]
+            if i in dropped:
+                continue
+            if line.startswith("from __future__ import"):
+                future.append(line)
+                continue
+            if m == "monitor" and re.match(r"_TEMPLATE_INLINE\s*=\s*None\b", line):
+                keep.append("_TEMPLATE_INLINE = " + template_literal(template) + "  # wf/monitor.template.html")
+                continue
+            keep.append(line)
+        chunks.append("# " + "=" * 64 + " wf/%s.py\n" % m + "\n".join(keep).strip("\n") + "\n")
+    if problems:
+        return None, problems
+    version = ast.literal_eval(next(n.value for n in ast.parse(srcs["base"]).body if isinstance(n, ast.Assign)
+                                    and any(getattr(t, "id", "") == "VERSION" for t in n.targets)))
+    h = hashlib.sha256()
+    for m in mods:
+        h.update(("wf/%s.py\0" % m).encode() + srcs[m].encode() + b"\0")
+    h.update(b"wf/monitor.template.html\0" + template.encode())
+    head = ('#!/usr/bin/env python3\n'
+            '"""wf %s: run an analysis as a recorded, reproducible workflow. One file, standard library only.\n\n'
+            '    python wf.py exec analysis.py      run a `# %%%%` script; only new work is computed\n'
+            '    python wf.py --help                every command\n\n'
+            'Generated by tools/package.py from the wf/ package and wf/monitor.template.html (sources sha256 %s).\n'
+            'Do not edit this file: change the modules and rebuild.\n"""\n' % (version, h.hexdigest()[:32]))
+    text = head + "".join(f + "\n" for f in sorted(set(future), key=future.index)) + "\n" + "\n\n".join(chunks)
+    # the single file must parse, carry the template exactly, and keep the WF-CORE block that notebooks embed
+    try:
+        out_tree = ast.parse(text, "wf.py")
+    except SyntaxError as ex:
+        return None, ["dist/wf.py:%s: the concatenation does not parse: %s" % (ex.lineno, ex.msg)]
+    lit = [n.value for n in out_tree.body if isinstance(n, ast.Assign)
+           and any(getattr(t, "id", "") == "_TEMPLATE_INLINE" for t in n.targets)]
+    if not lit:
+        problems.append("wf/monitor.py: no top-level line `_TEMPLATE_INLINE = None` for the template to fill")
+    elif len(lit) != 1 or ast.literal_eval(lit[0]) != template:
+        problems.append("dist/wf.py: _TEMPLATE_INLINE does not equal wf/monitor.template.html")
+    try:
+        if core_block(text) != core_block(srcs["core"]):
+            problems.append("dist/wf.py: the block between the WF-CORE markers differs from wf/core.py's")
+    except ValueError:
+        problems.append("dist/wf.py: the WF-CORE markers are missing")
+    return (None if problems else text), problems
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+def manifest(text):
+    """sha256 lines for the build sources and for dist/wf.py (whose text is given), sorted by path."""
+    srcs = ["wf/" + f for f in os.listdir(PKG) if f.endswith(".py") or f == TEMPLATE_NAME]
+    srcs += ["contracts/" + f for f in os.listdir(os.path.join(ROOT, "contracts")) if f.endswith((".md", ".json"))]
+    srcs += ["wf-build-plan.md", "tools/package.py"]
+    lines = []
+    for p in sorted(p for p in srcs if os.path.exists(os.path.join(ROOT, p))):
+        with open(os.path.join(ROOT, p), "rb") as f:
+            lines.append("%s  %s" % (hashlib.sha256(f.read()).hexdigest(), p))
+    lines.append("%s  dist/wf.py" % hashlib.sha256(text.encode("utf-8")).hexdigest())
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="build the single-file wf.py from wf/")
+    ap.add_argument("--out", help="write only this file (default: dist/wf.py, and what follows from it)")
+    ap.add_argument("--src", default=PKG, help="the package folder to build from (default: wf/); needs --out")
+    a = ap.parse_args(argv)
+    if a.src != PKG and not a.out:
+        ap.error("--src needs --out: only the repository's wf/ may write dist/wf.py")
+    text, problems = build(os.path.abspath(a.src))
+    if problems:
+        print("package: %d problem%s; nothing written" % (len(problems), "" if len(problems) == 1 else "s"))
+        for p in problems:
+            print("  " + p)
+        return 1
+    has_skill = os.path.exists(os.path.join(os.path.dirname(SKILL_COPY), "SKILL.md"))
+    outs = [os.path.abspath(a.out)] if a.out else [DIST] + [SKILL_COPY] * has_skill
+    for p in outs:
+        write(p, text)
+    show = lambda p: p if os.path.relpath(p).startswith("..") else os.path.relpath(p)
+    print("package: wrote %s (%s lines, %s bytes)" % (", ".join(show(p) for p in outs),
+                                                      format(text.count("\n"), ","), format(len(text.encode()), ",")))
+    if not a.out:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import plan_appendix  # the plan carries the tree this file is built from, and states what the build gives
+        changed = plan_appendix.update(text)
+        write(MANIFEST, manifest(text))
+        print("package: sha256 %s" % hashlib.sha256(text.encode("utf-8")).hexdigest())
+        print("package: wf-build-plan.md %s" % ("is not in this folder" if changed is None else "rewritten: its "
+              "generated parts were not what this tree gives" if changed else "unchanged: it carries this tree"))
+    return 0
 
 
 if __name__ == "__main__":
@@ -8414,9 +9205,330 @@ if __name__ == "__main__":
 ````
 <!-- wf:end -->
 
-### `demo/session.py`
+### `tools/plan_appendix.py`
 
-Replays an 11-run analysis into a folder: `WF_CMD="$PWD/wf.py" python demo/session.py work` writes `work/analysis.py`, its ledger and `work/monitor.html` (needs pandas and numpy; `WF_CMD` is the absolute path of the `wf.py` to drive).
+<!-- wf:file tools/plan_appendix.py -->
+````python
+"""Write the generated parts of the build plan from the tree, so the plan always carries the tool it describes.
+
+    python tools/plan_appendix.py            rewrite wf-build-plan.md
+    python tools/plan_appendix.py --check    exit 1 when the plan is not what the tree gives
+
+tools/package.py calls update() after it writes dist/wf.py. Generated:
+
+- the appendices: A the tool's sources (the wf/ package, the packager, the demo), B the contracts, C the tests. Each
+  file is in a block that split.py (plan section 0) writes back out, byte for byte; the two schemas are printed as
+  compact JSON instead.
+- the regions of the body between `<!-- wf:gen NAME -->` and `<!-- wf:gen-end NAME -->`: `build` in section 0 (the
+  numbers of the build and of the tests) and `cli` in 4.11 (every command and option, read from the registry that
+  cli.main builds argparse from).
+
+Everything written is a function of the files the plan carries, so the plan rewritten in a tree that split.py wrote
+is the same plan (tests/test_package.py, S70).
+"""
+import ast
+import hashlib
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PLAN = os.path.join(ROOT, "wf-build-plan.md")
+SCHEMAS = ("ledger.schema.json", "island.schema.json")
+LANG = {".py": "python", ".html": "html", ".json": "json", ".md": "markdown", ".js": "javascript"}
+TEST_SUPPORT = ("tests/browser/driver.js", "tests/fixtures/large/make_large.py")  # beside tests/*.py
+BUILT = ("dist/wf.py", "wf-build-plan.md")  # not carried, but in a tree split from the plan once it is built
+COVERS = {  # what a test file covers beyond the scenarios its test names carry
+    "test_contracts.py": "the schemas; replay at every ledger position equals derive (4.6)",
+    "test_hardening.py": "one test per hardening rule: S44 to S59 (round 1), then round 2 and the architecture review",
+    "test_layout.py": "the packaging rules (4.13), on every module",
+    "test_package.py": "the single file is current and the plan carries the tree it is built from; the block format; "
+                       "the ownership tables; `WF_CMD` as a path; the skill folder passes its checker",
+    "test_scenarios.py": "Q1 to Q4",
+}
+
+
+def _read(rel):
+    with open(os.path.join(ROOT, rel), encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+# ---------------------------------------------------------------- what the plan carries, and the block format
+
+def carried():
+    """[(appendix, path)] for every file the plan carries, in the plan's order. The package is listed in build order
+    (the import order of contracts/README.md, then __init__ and __main__), so the list is the same in the repository
+    and in a tree split from the plan."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import package
+    problems = []
+    order = package.import_order(problems)
+    if problems:
+        raise SystemExit("plan_appendix: " + problems[0])
+    out = [("A", "wf/%s.py" % m) for m in order + package.TAIL]
+    out += [("A", "wf/" + package.TEMPLATE_NAME), ("A", "tools/package.py"), ("A", "tools/plan_appendix.py"),
+            ("A", "demo/session.py"), ("B", "contracts/README.md")]
+    out += [("B", "contracts/" + n) for n in SCHEMAS]
+    tests = sorted(f for f in os.listdir(os.path.join(ROOT, "tests")) if f.endswith(".py"))
+    out += [("C", "tests/" + f) for f in tests if not f.startswith("test_")]
+    out += [("C", p) for p in TEST_SUPPORT]
+    out += [("C", "tests/" + f) for f in tests if f.startswith("test_")]
+    return out
+
+
+def block(path, text):
+    """One file as split.py reads it back: a marker naming the path, a fence, the text, the same fence, an end marker.
+    The fence is longer than any run of backticks in the text, so no line of the file can close its own block."""
+    if re.search(r"\s", path) or (text and not text.endswith("\n")):
+        raise SystemExit("plan_appendix: the plan cannot carry %s: it needs a path without spaces and text that ends "
+                         "with a newline" % path)
+    fence = "`" * max([3] + [len(r) for r in re.findall("`+", text)]) + "`"
+    return "<!-- wf:file %s -->\n%s%s\n%s%s\n<!-- wf:end -->\n" % (
+        path, fence, LANG.get(os.path.splitext(path)[1], ""), text, fence)
+
+
+def compact(o, ind=0, lead=0, width=110):
+    """JSON with every object or list that fits in `width` characters (with its indent and key) on one line, the
+    rest one item per line, one more space of indent per level."""
+    one = json.dumps(o, ensure_ascii=False)
+    if not isinstance(o, (dict, list)) or not o or ind + lead + len(one) <= width:
+        return one
+    pad = " " * (ind + 1)
+    if isinstance(o, dict):
+        items = []
+        for k, v in o.items():
+            key = json.dumps(k, ensure_ascii=False) + ": "
+            items.append(pad + key + compact(v, ind + 1, len(key), width))
+        return "{\n" + ",\n".join(items) + "\n" + " " * ind + "}"
+    return "[\n" + ",\n".join(pad + compact(v, ind + 1, 0, width) for v in o) + "\n" + " " * ind + "]"
+
+
+def carried_text(path):
+    """The text the plan carries for a file: the file itself, or compact JSON for the two schemas."""
+    text = _read(path)
+    if path.startswith("contracts/") and path.endswith(".json"):
+        return compact(json.loads(text)) + "\n"
+    return text
+
+
+# ---------------------------------------------------------------- the tests: what each file covers, and what skips
+
+def _needs(node):
+    """The paths of a `@needs("path", ...)` mark (tests/helpers.py) on a test or a test class."""
+    out = []
+    for d in node.decorator_list:
+        if isinstance(d, ast.Call) and getattr(d.func, "id", getattr(d.func, "attr", "")) == "needs":
+            out += [a.value for a in d.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+    return out
+
+
+def test_map(paths):
+    """(file, scenario numbers, tests, tests that skip without the repository, the paths those need) for every
+    tests/test_*.py. A test skips when it or its class is marked @needs with a path the plan neither carries nor
+    builds."""
+    have = lambda p: p in paths or p in BUILT or any(q.startswith(p.rstrip("/") + "/") for q in paths)
+    rows = []
+    for path in paths:
+        fn = os.path.basename(path)
+        if not (path.startswith("tests/test_") and fn.endswith(".py")):
+            continue
+        names, skip, gone = [], 0, set()
+        for cls in ast.parse(_read(path)).body:
+            if not isinstance(cls, ast.ClassDef):
+                continue
+            for f in cls.body:
+                if isinstance(f, ast.FunctionDef) and f.name.startswith("test_"):
+                    names.append(f.name)
+                    miss = [p for p in _needs(cls) + _needs(f) if not have(p)]
+                    skip += bool(miss)
+                    gone |= set(miss)
+        sc = sorted({int(n) for n in re.findall(r"test_S(\d+)", " ".join(names))})
+        rows.append((fn, sc, len(names), skip, sorted(gone)))
+    return rows
+
+
+def _ranges(ns):
+    out, i = [], 0
+    while i < len(ns):
+        j = i
+        while j + 1 < len(ns) and ns[j + 1] == ns[j] + 1:
+            j += 1
+        out.append("S%d" % ns[i] if i == j else "S%d%sS%d" % (ns[i], ", " if j == i + 1 else " to ", ns[j]))
+        i = j + 1
+    return ", ".join(out)
+
+
+# ---------------------------------------------------------------- 4.11: the commands, from the registry
+
+def commands():
+    """[(name, help, args)] in --help order, from the registry of the package in this tree (base.COMMANDS, which
+    cli.main turns into argparse): each arg is (names, keywords) as given to add_argument."""
+    sys.path.insert(0, ROOT)
+    try:
+        import wf.cli  # noqa: F401  importing cli registers every command
+        from wf.base import COMMANDS
+    finally:
+        sys.path.remove(ROOT)
+    return [(n, c["help"], c["args"]) for n, c in sorted(COMMANDS.items(), key=lambda kv: kv[1]["order"])]
+
+
+def _md(s):
+    return str(s).replace("|", "\\|").replace("*", "\\*")
+
+
+def _arg(names, kw):
+    """(how it shows in the command line, how it shows in the option table or None for a positional, its meaning)."""
+    if not names[0].startswith("-"):
+        return names[0], None, ""
+    longs = [n for n in names if n.startswith("--")]
+    takes = kw.get("action") not in ("store_true", "store_false", "count")
+    value = " " + (kw.get("metavar") or (kw.get("dest") or (longs or names)[0].lstrip("-").replace("-", "_")).upper())
+    use = names[0] + (value if takes else "")
+    notes = [kw["help"]] if kw.get("help") else []
+    if kw.get("required"):
+        notes.append("required")
+    if kw.get("action") == "append":
+        notes.append("may be repeated")
+    if kw.get("default") not in (None, False, "") and "default" not in (kw.get("help") or ""):
+        notes.append("default `%s`" % kw["default"])
+    return (use if kw.get("required") else "[%s]" % use), ", ".join(names) + (value if takes else ""), "; ".join(notes)
+
+
+def cli_tables():
+    cmds, opts = [], []
+    for name, help, args in commands():
+        shown = [_arg(names, kw) for names, kw in args]
+        cmds.append("| `wf %s` | %s |" % (" ".join([name] + [s[0] for s in shown]), _md(help)))
+        opts += ["| `%s` | `%s` | %s |" % (name, s[1], _md(s[2])) for s in shown if s[1]]
+    return ("| Command, with every argument | Does (the parser's help) |\n|---|---|\n%s\n\n"
+            "| Command | Option | Meaning (the parser's help; empty where it has none) |\n|---|---|---|\n%s\n"
+            % ("\n".join(cmds), "\n".join(opts)))
+
+
+# ---------------------------------------------------------------- the plan
+
+def fill(body, name, text):
+    a, b = "<!-- wf:gen %s -->\n" % name, "<!-- wf:gen-end %s -->" % name
+    if a not in body or b not in body.split(a, 1)[1]:
+        raise SystemExit("plan_appendix: wf-build-plan.md has no region %sto %s" % (a.replace("\n", " "), b))
+    i = body.index(a) + len(a)
+    return body[:i] + text + body[body.index(b, i):]
+
+
+def build_note(wf_text, rows):
+    ver = re.search(r'^VERSION = "([^"]+)"', wf_text, re.M)
+    total, skip = sum(r[2] for r in rows), sum(r[3] for r in rows)
+    gone = sorted({p for r in rows for p in r[4]})
+    return ("The build is wf %s: `dist/wf.py` has %s lines and %s bytes, and its sha256 is `%s`. The suite has %d "
+            "tests. In a tree split from this file %d of them run and %d skip, because they read files the plan does "
+            "not carry (%s); in the repository none skip for that reason.\n"
+            % (ver[1] if ver else "?", format(wf_text.count("\n"), ","), format(len(wf_text.encode("utf-8")), ","),
+               hashlib.sha256(wf_text.encode("utf-8")).hexdigest(), total, total - skip, skip,
+               ", ".join("`%s`" % p for p in gone) or "none"))
+
+
+def appendices(files, rows):
+    def blocks(letter, pick=lambda p: True):
+        return "".join("\n### `%s`\n\n%s" % (p, block(p, carried_text(p))) for a, p in files if a == letter and pick(p))
+
+    tbl = "\n".join("| `tests/%s` | %s | %d | %s |" % (
+        fn, "; ".join(x for x in (_ranges(sc), COVERS.get(fn)) if x) or "-", k,
+        "%d: %s" % (skip, ", ".join("`%s`" % p for p in gone)) if skip else "0") for fn, sc, k, skip, gone in rows)
+    a = ("## Appendix A: the tool\n\n"
+         "Normative: this is the tool the plan describes, as built. It is carried as the tree it is built from: the "
+         "`wf/` package, the packager and the demo here, the contracts in Appendix B and the tests in Appendix C. "
+         "`split.py` (section 0) writes every block to the path its marker names, byte for byte as the repository has "
+         "it. `dist/wf.py`, the single file, is not printed: `python tools/package.py` builds it from the package by "
+         "the rules of 4.13, and section 0 states its sha256. The appendices are generated from the tree by "
+         "`tools/plan_appendix.py`, and a test splits this file into an empty folder, builds there, and checks that "
+         "the single file and this plan come out the same (S70). A new build starts here: split, build, run the "
+         "tests, then change what the new requirements change (section 9).\n\n"
+         "### The package\n\n"
+         "The modules of `wf/` in build order (4.13), then the monitor's page template, which the packager inlines.\n"
+         + blocks("A", lambda p: p.startswith("wf/")) +
+         "\n### The packager\n\n"
+         "`tools/package.py` builds `dist/wf.py` and then calls `tools/plan_appendix.py`, which rewrites the generated "
+         "parts of this plan. It copies the single file into `skills/wf/` only where that folder has a `SKILL.md`.\n"
+         + blocks("A", lambda p: p.startswith("tools/")) +
+         "\n### The demo\n\n"
+         "`python demo/session.py work` replays an 11-run analysis into the folder `work`: it writes "
+         "`work/analysis.py`, its ledger and `work/monitor.html` (needs pandas and numpy). It deletes that folder "
+         "first, so name one that holds nothing else. `WF_CMD` chooses the wf it drives, as for the tests (4.13): the "
+         "package by default, `WF_CMD=dist` for the single file.\n"
+         + blocks("A", lambda p: p.startswith("demo/")))
+    b = ("\n## Appendix B: the contracts\n\n"
+         "Normative, with section 4. `contracts/README.md` is the lead's record: the ownership table, the packaging "
+         "rules, and every decision the build took where section 4 was silent. Its first paragraph says which of the "
+         "two wins where they differ. A new build continues it. The two schemas are printed compactly (an object or "
+         "list that fits in 110 characters is on one line); the JSON is the same as in the repository's `contracts/`. "
+         "`ledger.schema.json` describes one line of `.wf/ledger.jsonl` (4.3). `island.schema.json` describes the "
+         "island, the JSON every view reads (4.6). Fields marked (build) are optional, so POC ledgers stay valid.\n"
+         + blocks("B"))
+    c = ("\n## Appendix C: the tests\n\n"
+         "The acceptance tests as the repository has them. Section 11 states every scenario; this table says where "
+         "each is tested, and which tests skip in a tree split from this file because they read a file the plan does "
+         "not carry. Such a test is marked `@needs(path)` (`tests/helpers.py`) and names the file when it skips.\n\n"
+         "| Test file | Covers | Tests | Skip without the repository |\n|---|---|---|---|\n%s\n\n"
+         "Carried with them: `tests/__init__.py` (empty; `python -m unittest discover -s tests -t .` needs `tests` to "
+         "be a package), the helpers, the browser driver, and the generator of the large fixture. Not carried: the "
+         "frozen fixtures (`tests/fixtures/poc/`, the POC's ledger with the island and notebooks derived from it, and "
+         "`tests/fixtures/large/island.json.gz`; 2.8 MB together, part of it binary), the skill folder (section 5 has "
+         "the draft of its text), the POC (Appendix A of plan v0.1), and the repository's `tools/freeze_fixtures.py` and "
+         "`tools/check_skills.py`. Tests also skip, on any machine, where Node and Playwright with Chromium, DuckDB or "
+         "`jsonschema` are missing.\n" % tbl
+         + blocks("C"))
+    return a + b + c
+
+
+def render(plan_text, wf_text):
+    files = carried()
+    rows = test_map([p for _, p in files])
+    if "\n## Appendix A" not in plan_text:
+        raise SystemExit("plan_appendix: wf-build-plan.md has no '## Appendix A' heading to write the appendices from")
+    i = plan_text.index("\n## Appendix A")
+    body = fill(plan_text[:i + 1], "build", build_note(wf_text, rows))
+    return fill(body, "cli", cli_tables()) + appendices(files, rows)
+
+
+def update(wf_text=None):
+    """Rewrite the plan's generated parts. True when the file changed, False when it already carried this tree, None
+    when there is no plan here."""
+    if not os.path.exists(PLAN):
+        return None
+    old = _read("wf-build-plan.md")
+    new = render(old, _read("dist/wf.py") if wf_text is None else wf_text)
+    if new != old:
+        with open(PLAN, "w", encoding="utf-8", newline="") as f:
+            f.write(new)
+    return new != old
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--check"]:
+        old = _read("wf-build-plan.md")
+        if render(old, _read("dist/wf.py")) != old:
+            print("plan_appendix: wf-build-plan.md does not carry the current tree: run python tools/package.py")
+            return 1
+        print("plan_appendix: the plan carries the current tree")
+        return 0
+    did = update()
+    print("plan_appendix: %s" % ("no wf-build-plan.md here" if did is None else
+                                 "rewrote the generated parts of wf-build-plan.md" if did else "the plan is current"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+````
+<!-- wf:end -->
+
+### The demo
+
+`python demo/session.py work` replays an 11-run analysis into the folder `work`: it writes `work/analysis.py`, its ledger and `work/monitor.html` (needs pandas and numpy). It deletes that folder first, so name one that holds nothing else. `WF_CMD` chooses the wf it drives, as for the tests (4.13): the package by default, `WF_CMD=dist` for the single file.
+
+### `demo/session.py`
 
 <!-- wf:file demo/session.py -->
 ````python
@@ -8431,7 +9543,7 @@ import os, shlex, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-# Where to build the demo: the first argument, or demo/work.
+# Where to build the demo: the first argument, or demo/work. That folder is deleted first, with everything in it.
 WORK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(HERE, "work")
 
 
@@ -8444,7 +9556,9 @@ def wf_command():
         return [sys.executable, os.path.join(ROOT, "poc", "wf.py")]
     if sel == "dist":
         return [sys.executable, os.path.join(ROOT, "dist", "wf.py")]
-    return [sys.executable] + shlex.split(sel)
+    if os.path.exists(sel):  # a path, taken whole: it may hold spaces
+        return [sys.executable, sel]
+    return [sys.executable] + shlex.split(sel)  # a command line, such as `-I /path/to/wf.py`
 
 
 def wf_env():
@@ -8734,9 +9848,327 @@ if __name__ == "__main__":
 ````
 <!-- wf:end -->
 
-## Appendix B: contract schemas
+## Appendix B: the contracts
 
-Normative, with section 4. `split.py` writes both to `contracts/`. They are printed compactly here (an object or list that fits in 110 characters is on one line); the JSON is the same as in `contracts/`. `ledger.schema.json` describes one line of `.wf/ledger.jsonl` (4.3). `island.schema.json` describes the island, the JSON every view reads (4.6). Fields marked (build) are optional, so POC ledgers stay valid.
+Normative, with section 4. `contracts/README.md` is the lead's record: the ownership table, the packaging rules, and every decision the build took where section 4 was silent. Its first paragraph says which of the two wins where they differ. A new build continues it. The two schemas are printed compactly (an object or list that fits in 110 characters is on one line); the JSON is the same as in the repository's `contracts/`. `ledger.schema.json` describes one line of `.wf/ledger.jsonl` (4.3). `island.schema.json` describes the island, the JSON every view reads (4.6). Fields marked (build) are optional, so POC ledgers stay valid.
+
+### `contracts/README.md`
+
+<!-- wf:file contracts/README.md -->
+````markdown
+# wf build contracts
+
+Owner: the lead. Implementers read this, plan sections 2, 4 and 8, and the two schemas. Where this file and plan section 4 disagree, this file wins, because it records the lead's decisions for the build; where it is silent, section 4 is normative. An implementer that needs a change here stops and reports. Nothing here may break an invariant of plan section 2.
+
+| File | What |
+|---|---|
+| `ledger.schema.json` | One line of `.wf/ledger.jsonl` (plan 4.3 plus the build additions below) |
+| `island.schema.json` | The data island of `monitor.html` (plan 4.9 plus the build additions below) |
+| `README.md` | This file: everything the schemas cannot say |
+
+Check them with `python -m unittest tests.test_contracts` (stdlib checker in `tests/schemacheck.py`; `jsonschema` cross-checks when installed).
+
+## 1. Layout and ownership
+
+One owner per file (plan section 10, rule 2). The package is `wf/`; `python -m wf` runs it from the repo root. Phase 5 concatenates it into one file, `dist/wf.py`.
+
+| Owner | Files |
+|---|---|
+| Lead | `wf/base.py` (version, verbs, `WfError`, command registry, `_parse_sets`), `wf/island.py` (`load_state`), `wf/cli.py`, `wf/__init__.py`, `wf/__main__.py`, `contracts/**`, `demo/**`, `tests/__init__.py`, `tests/helpers.py`, `tests/schemacheck.py`, `tests/run_ipynb.py`, `tests/test_contracts.py`, `tests/test_scenarios.py`, `tests/test_layout.py`, `tests/test_hardening.py`, `tests/fixtures/**`, `tools/freeze_fixtures.py`, `tools/split.py`, `tools/plan_appendix.py` |
+| A kernel | `wf/core.py`, `wf/ledger.py`, `wf/kernel.py`, `wf/cells.py`, `wf/derive.py`, `tests/test_kernel_*.py` |
+| B monitor | `wf/monitor.py`, `wf/monitor.template.html`, `tests/browser/**`, `tests/test_monitor_*.py` |
+| C export | `wf/export.py`, `wf/shim.py`, `tests/test_export_*.py` |
+| D query | `wf/query.py`, `tests/test_query_*.py` |
+| E packaging | `skills/wf/**`, `.specs/wf/**`, `tools/package.py`, `tools/check_skills.py`, `dist/wf.py`, `tests/test_package.py` |
+
+Every file the plan carries has exactly one owner here and in plan section 10 (`tests/test_package.py` checks both tables). `tests/test_hardening.py` holds every package's hardening tests, so the lead owns it.
+
+Import graph (acyclic; a module imports only from modules before it): `base`, `core`, `ledger`, `cells`, `derive`, `shim`, `island`, `query`, `export`, `monitor`, `kernel`, `cli`.
+
+`island.load_state(script)` opens the ledger beside the script and returns the derived state plus `meta`, `plan` and `export.shim`. `monitor.build_island(script)` adds `ask`; `monitor.render(island)` returns the page; `monitor.view(script)` writes it. Status, submit, queries and export read `load_state`.
+
+## 2. Packaging rules (enforced by `tests/test_layout.py`)
+
+1. Siblings are imported only at module top level, as `from .module import a, b` or `from . import module`. Never `import wf...`, never a relative import inside a function.
+2. No two modules define the same top-level name. Give private helpers a module-specific name when in doubt.
+3. Module-level imports are standard library only (I9). Optional libraries (pandas, numpy, pyarrow, duckdb) are imported inside functions, guarded.
+4. A module never reads its own file except through `shim._core_src()` (which reads the file defining `chash`, so it works in both forms) and `monitor._template()` (which returns `_TEMPLATE_INLINE` when the packager set it).
+5. The WF-CORE block in `core.py` stays self-contained (its own imports, no names from other modules): it is pasted into notebooks.
+
+What `tools/package.py` writes from modules that keep these rules (the header and its sources hash, the place of `__init__` and `__main__`, the template literal, its checks) is stated in plan 4.13.
+
+## 3. Commands
+
+A module adds a command with `@command(name, help, arg(...), ...)` from `base.py`. The function takes the parsed arguments and returns an exit code. `cli.main` builds argparse from the registry, so each owner edits only its own module. Exit codes: 0 ok; 1 a cell failed, or the command could not do what was asked; 2 `--strict`, `--cold` or `submit` failed; 3 another run holds the lock (section 9). Plan 4.11 states them command by command, as the tool behaves (section 18).
+
+Commands by owner: A `exec plan status log submit review apply gc`; B `view`; C `export`; D `why trace show diff lessons find graph`.
+
+Kernel command rules (A2):
+
+- `wf status script [--at K]`: with `--at K`, the status as derived from the events with seq <= K, the same state the page's replay shows at K (I11). Problems derive found in the ledger (section 15) follow as `ledger: ...` lines, five at most.
+- `wf log script [--from K] [--to K] [--kind KIND] [--limit N]`: one line per event (`seq  run R  type  message`, the page's ledger view). `KIND` is one of the event types of plan 4.3. The code keeps them in one list, `ledger.EVENT_TYPES`: the keys of the type table `_EV_TYPES`, in 4.3's order, `peek` included. `log` checks `--kind` against it and prints it in its help. Any other value prints `--kind is one of <the types>, not '<value>'` and exits 1, in `find`'s wording for its own filters (S69); a type that no event has still prints `no event matches` and exits 0. At most `N` lines (default 30): when more events match, the first line gives the count and how to narrow, and the last `N - 1` follow.
+- `wf submit` and `wf exec --strict` also refuse (exit 2, one `refused: ...` line each) what section 15 lists: a seq that does not strictly increase, and a gate check whose recorded outcome differs from the recomputed one.
+- A ledger with a line that does not parse before its last line: every command prints one line (`wf: ledger line N does not parse; the ledger is damaged: ...`) and exits 1, with no traceback.
+
+Tests choose the wf under test with `WF_CMD`: `pkg` (default, `python -m wf`), `poc`, `dist`, or a path to a `wf.py`. A value that is a path that exists is taken whole, so it may hold spaces; any other value is split as a shell would split it (`-I /path/to/wf.py`). Tests drive the CLI through `tests/helpers.py` and import `wf` only for pure functions (`derive`, `render`).
+
+## 4. Hashes
+
+The build writes 32 lowercase hex characters for every key and hash: node keys, content hashes (`out`, `expected`), check and claim `ident`, look-cell `lkey`, cell `sha`, `script_sha`. Readers accept 10 or more (the POC wrote 10, 12 and 16), so the frozen POC ledger stays readable: `derive` must accept every ledger valid under `ledger.schema.json`.
+
+## 5. Membership, dead ends and replay (gaps 1 and 6)
+
+Normative. `derive._Membership` is the reference implementation.
+
+- Every step, decision, count, ref, check and claim fills a **slot**: `(step, name, occ)` (a `verify` event fills the slot of its step), `(decision, name)`, `(count, group)`, `(ref, name, occ)`, `(check, name)`, `(claim, name)`.
+- The latest thing recorded in a slot is in it. A run that ends `ok` empties every slot it did not touch: that part of the script is gone. A run that ends in `error`, or has not ended (live, or killed), empties nothing, so the parts it did not reach keep their last value.
+- A node is **current** when it is in at least one slot. A node that leaves its last slot gets `superseded_by` = the key that took the slot, or `null` when the slot was emptied. A decision, check or claim is `live` when its slot is filled.
+- `alive`: for each node and each claim, the closed ledger intervals `[from_seq, to_seq]` (`to_seq` null: still current) where it is current. By construction, for every position k, `k ∈ alive(N)` in `derive(all events)` equals `current(N)` in `derive(events with seq ≤ k)`. `tests/test_contracts.py` checks this at every position of the POC ledger.
+- A node's `first_seq` and `first_run` are those of the first event with its key, whatever its status: a step that failed and was later recomputed ok under the same key keeps the position of the failure (it is where the node first appears, plan 4.6). Its other fields come from the ok event, except (V) `digest` and `out`, which come from the latest ok event of its key, in the kernel's index and in `derive` alike, so `.d`, checks and claims read the value the cache holds and downstream steps receive. A recorded key whose cache file is gone (after `wf gc`) is recomputed in a run that is not `--cold`, and the result is compared with the recorded one (`verdict`, section 16): when it is not identical or equal within tolerance, the run writes a `verify` event (`ok` false, its `verdict`) after the step event and the report warns `<name> was recomputed (its cache file was gone) and the result differs from the recorded one, so the step is not deterministic: seed it` (or `..., as its input <x> does` when an input of the step differed the same way in this run).
+- `run_end.left` (build, written by the kernel): every node that stopped being current during that run, mapped to what took its slot or `null`. It must agree with the rule above; `derive` does not need it.
+- Look cells. A look cell is skipped from cache only when its `lkey` was seen before, it has no warnings, the run is not `--cold`, its last execution recorded nothing (no verb event carries its cell in that run), and (V) it loads no code of the script or of a local module: a look cell that records through a helper (`gate(raw)`) or an alias (`[check][0](...)`) runs every time, so its checks stay live and blocking; so does (V) a look cell that loads a function, class or module of the script or of a local module, or an instance of a class defined there, directly or inside a list, tuple, dict or set (three levels deep, the first 1,000 items of each, 10,000 values in all), because that code can start recording a check without the cell's key changing (a stub method filled in later, a helper looping over a data global, a function mapped over a list of tuples of handles). Other look cells (reading results, data and installed libraries) keep the rule above. Because every cell that recorded anything runs on every run, no slot needs keeping for a skipped cell (the review removed that rule: a skipped cell never recorded anything). Its `lkey` is H(`look`, cell sha, sorted keys of the results it reads) and, when the cell reads a function or class of the script or of a local module, also the sorted fingerprints of those (section 8), so editing a helper the cell calls reruns the cell.
+- Verbs inside a step (A3). A verb (`step decide trials ref check check_* claim`) called while a step function computes raises `WfError` naming the verb and the step (`check('x') was called while step 'y' was computing; ...`); the step fails. A reused step does not run its body, so such a call could never be recorded again.
+
+**Replay state at position k.** The page's replay must show exactly this, computed from the island:
+
+| For | Shown at k | State at k |
+|---|---|---|
+| node N | `N.first_seq ≤ k` | current iff `k ∈ N.alive`, otherwise dead |
+| claim C | `C.first_seq ≤ k` | live iff `k ∈ C.alive` |
+| check badges on N | | for each check c: the last `h` in `c.history` with `h.seq ≤ k` and `h.on[0] = N.key` gives `(c.name, h.ok)` |
+
+S28 compares the page's answer, from a test hook `window.wfReplayState(k)` returning `{nodes: {key: {current}}, claims: {name: {live}}, badges: {key: [[name, ok], ...]}}` for shown things only, with the same structure computed in Python from `derive(events with seq ≤ k)`. Position 0 is the declared plan: nothing recorded is shown.
+
+## 6. Ledger additions (optional in the schema, so POC ledgers stay valid; the build writes them)
+
+| Event | Field | Meaning |
+|---|---|---|
+| `run_start` | `env` | `{"python", "platform", "wf"}` versions (gaps 3, 5) |
+| `run_end` | `packages` | `{name: version}` of the packages the script had imported when the run ended (gaps 3, 5) |
+| `run_end` | `left` | Section 5 |
+| `cell` | `warnings` | What name analysis cannot see in this cell: `import *`, `globals()`, `exec`, attribute or item assignment to a name bound in another cell (gap 9). A look cell with warnings is never skipped from cache (A2): it may bind names that later cells read. (A3) An assignment, augmented assignment or `del` of an attribute or item of `builtins` (or `__builtins__`, or an alias from `import builtins as b`), and `setattr`/`delattr` on it, warns `changes builtins (<name>), which every cell reads without name analysis seeing it`; such a cell is included in every notebook slice that reaches past it (section 10). |
+| `cell` | `binds` | (A3) A walrus target inside a comprehension (`[H := x for x in xs]`) is a binding of the cell, as Python makes it one of the enclosing scope, so a later cell that reads `H` depends on it. |
+| `cell` | `error` | (A3) `<Exception>: <message>` for any exception, `KeyboardInterrupt` and `SystemExit` included (the run ends in error, the command exits 1); a `SyntaxError` inside a cell adds ` (cell <i> line <n>)`. The cell's `stdout` ends with `error: ...` and one `  at cell <i> line <n>: <line>` per frame in a cell or local module (at most 8); the report prints the error and the innermost of those lines, never a Python traceback. |
+| `step` | `var` | The script variable the call is assigned to, read from the call site (gap 10). Also on the cached form. |
+| `step` | `ser` | Serializer of the cache file: `pickle`, `parquet`, or `custom:<module>.<qualname>` (gap 2) |
+| `step` | `warnings` | Undeclared inputs: a literal file path opened inside the step; a local module the fingerprint could not read, or one outside the script's folder (gap 3, section 8); a recorded result the function reads through a global, closure or default (A2: pass it as an argument); a value it reads that cannot be hashed. Python warnings raised inside the step, as `python warning: <Category>: <message>` (A2, at most 20, distinct); the report prints them as one line per step, `<n> warnings, first: ...`, instead of raw stderr. |
+| `step` | `inputs[].arg` | Besides parameter names (A2): `global:<name>`, `closure:<fn>.<var>`, `default:<fn>.<param>` for a result the function reaches without being passed it, and `<param>[i]` / `<param>[k]` for a handle inside a list or dict argument. All count as consumers (budgets, lineage). |
+| `step` | `error` | `<Exception>: <message>`, then ` (at cell <i> line <n>: <line>)` or ` (at <file> line <n>: <line>)`: the innermost frame in a cell or a local module file (A2) |
+| `check` | `on` | A check whose `on` holds no recorded result is recorded on the key `000...0` (32 zeros, `ledger.NO_RESULT`), which no node has (A2) |
+| `check` | `args` | (A2) `{"helper": ...}` for `check_budget`, `check_reviewed`, `check_confirmatory`; for `check_lineage` also `must_not` (keys), `must` (keys) and `must_fn` (function names). What submit recomputes (section 15). |
+| `claim` | `warnings` | (A2) Numbers the template writes by hand outside its placeholders: (A3) `(\d+(\.\d+)?\|\.\d+)%?` not preceded by a letter, digit, `_` or `.`, so `.049` counts. Only the conventional levels `80 90 95 99 99.9` followed by `%`, an optional space or `-`, and `CI CrI confidence credible prediction interval` (any case) are a convention and not counted: `25% CI` counts. (A3) Also: cited steps whose order tags differ (`it cites results with different order tags (confirmatory: a; exploratory: b); the claim takes the tag of its primary result`). Recorded, printed once when the claim is stated, never refused. (Y3) A cited decision is not a warning: citing it is how a claim states a choice, and `wf why` labels its number `<value>  <- decision <name> (chosen, run N)`. |
+| `ref` (new) | | A by-reference input was first seen or its fingerprint changed; cached form when unchanged (S18) |
+| `repair` (new) | `dropped_bytes`, `dropped` | A torn last line was cut off when the ledger was opened (gap 8, S22) |
+
+The ledger is never rewritten, with one exception: a torn last line (bytes after the last newline, or a last line that does not parse) is cut off when the ledger is opened under the lock, and a `repair` event records what was cut.
+
+## 7. API additions (plan 4.1, "to add in the build")
+
+All are in `base.VERBS`, so they are injected into the script, `from wf import *` exports them, and a cell that calls one is a `record` cell (never skipped as a look cell; if it registers, always included in a notebook slice).
+
+- `register_digester(type, fn)`: `fn(obj)` returns a small plain-JSON dict with a `"type"` field. `digest()` consults registrations first (latest wins, `isinstance`). Lives in the WF-CORE block, so notebooks digest the same way (S19).
+- `register_serializer(type, dump, load)`: `dump(obj) -> bytes`, `load(bytes) -> obj`. The cache file for such a result is `.wf/cache/<key>.bin` with `ser = "custom:<module>.<qualname>"`, and its content hash is sha256 over a type tag plus the dump bytes, stable across processes (S20). Lives in WF-CORE.
+- `ref(location, fingerprint=None, name=None)`: a by-reference handle for a data file or for data too large to copy. `fingerprint` is a string or a callable `fingerprint(location) -> str`, evaluated every run; when it is omitted the location must be a readable file and the fingerprint is `core.file_fingerprint` (in WF-CORE, so notebooks agree): `sha256:` and 32 hex of the bytes up to 64 MB, `size:<n>:mtime:<ns>` beyond. Node key = H(`ref`, name, location, fingerprint), so a step that takes it gets a new key exactly when the fingerprint changes (S18). `.value` is the location string; the step opens the data itself. The kernel stays agnostic (I8): a DuckDB fingerprint is the caller's function, shown in the skill's reference.
+- Tables: when `pyarrow` is importable, a DataFrame is cached as parquet, but only if reading it back gives the same content hash; otherwise pickle. Pickle remains the fallback for anything (decision 3).
+- Default seed (gap 16): derived from the step name, its input keys and its literal parameters, not from the occurrence index. The `step` event records the seed actually used; notebooks use the recorded seed.
+
+Verb rules added by the hardening (A2). Every event the kernel writes validates against `ledger.schema.json`.
+
+- Names. The names of `step`, `decide`, `check`, `claim`, `ref` and the `trials` group are coerced to text. `seed` and `budget` must be whole numbers (`budget >= 0`), else `WfError` at the call.
+- Repeated names. Within one run, the second and later uses of a check name or a claim name are recorded and printed as `name#2`, `name#3`, ... in call order (a name already taken in the run is skipped), so a loop cannot hide a failing check behind a passing one and the names are stable across unchanged runs. Nothing is refused (I7).
+- Issued handles only (I3). Steps, checks and claims accept only a `Handle` the kernel issued in this process: type exactly `Handle`, registered by identity when issued. The kernel reads key, kind, value, protection and digest from its own record of the issue, never from the object; `.d` and `.digest` return private copies; `.value` of a handle it did not issue raises. A step given another Handle (built by the script, or a subclass), also inside a list or dict argument, raises `WfError`; a check given one is a failed check.
+- Checks never refuse (I7). A check whose `on` is empty or holds anything but an issued handle, whose predicate raises or cannot be evaluated, or a `check_rows` on results without a row count, is recorded as a failed check (blocking as given) whose detail says why, and the run goes on. `check(kind=...)` outside the five families records `contract` and says so in the detail. `must_not` and `must` of `check_lineage` take one item or a list.
+- Claims. A claim that cites no result, has a kind outside `finding lesson caveat`, a template that is not text or cannot be filled, or cites anything but an issued handle raises `WfError` at the call and writes nothing. The template is filled from the digest the ledger records for each cited key (a private copy), never from the object's current `.d`.
+- Decisions. `decide` stores and passes a copy normalised through JSON (`json.loads(json.dumps(v))`): the step sees exactly the ledger value (int dict keys become text, tuples lists), and a later change to the script's object changes nothing.
+- Overrides (`--set`, `.wf/overrides.json`, the notebook's overrides): `core.override_like(script_value, override)` in WF-CORE, used by the kernel's and the notebook shim's `decide`: a number takes the numeric type of the script's own value when it is integral (script float, override 2 -> 2.0; script int, override 2.0 -> 2), dicts and same-length lists item by item; a bool never converts. An override naming a decision the run never made prints `warning: override <name> names no decision this run made`.
+- Report lines: a step called again in one run with exactly the same key prints a warning that its result is identical and to pass `seed=` for replicates; a run whose script differs from the previous run's (`run_start.script`) prints that the folder's ledger mixes both scripts' runs.
+
+Verb rules added by the second round (A3):
+
+- `register_digester` accepts any type, built-in ones included: it is the documented extension point (plan 4.1, I8). A digester that describes a value falsely misleads only the script that registered it, which is outside the threat line (section 17).
+- `claim(primary=...)` must be one of the results the claim cites, else `WfError` at the call. A format spec in a placeholder is limited to `[sign][,|_][.precision][type]` with sign `+ - space`, precision 0 to 99 and type one of `f e g % d s` (`core._CLAIM_SPEC`); any other spec (`>10`, `{0.__class__}` style, nested fields) is a `WfError` at the call, in the kernel and in the notebook.
+- An empty or blank check name is recorded as `check` (then `check#2`, ...), with the report warning `a check with an empty name is recorded as check`.
+- `step(fn, /, *args, ...)`: the function is positional-only, so a step function may take a parameter named `fn` (`step(load, fn=3)`). The notebook shim has the same signature.
+- `wf exec` reads `.wf/overrides.json` before it opens the ledger: a file that is not JSON, or JSON that is not an object, stops the command with one line (section 12). When the file holds overrides, the report prints `  overrides from .wf/overrides.json: <json>` (one line, at most 160 characters).
+- Every name, title, detail, error, warning and path the run report, `plan`, `status`, `log`, `submit`, `review`, `apply` and `export` print goes through `base.tty`: a newline, carriage return, ESC, lone surrogate or other control character in a step, check, claim or decision name prints as a visible escape (`\n`, `\x1b`, `\ud800`), so no name forges a report line. `sys.stdout` and `sys.stderr` write with `errors="backslashreplace"`.
+
+Verb rule added by the final verification (V):
+
+- A protected step's uses are counted over its slot (section 5), not its key: `check_budget` counts the distinct consumer keys and the peeks of every key that has ever filled the protected step's slot (its name and occurrence), dead keys included, so an edit upstream of a holdout does not give it a fresh budget; the order rule's "fixed before first use" dates from the first use of any key of that slot. The kernel (`check_budget`, `_order_tag`) and `derive` (node `tag`, `counts.budgets`, and `recheck` for `submit` and `--strict`) compute the same, over what the ledger held before the check's position. Upstream edits made before the holdout is first used cost nothing.
+
+Verb rules added by work package W:
+
+- Aliases of protected data (O1, decided). A step that takes a protected result as an input and whose own result has the same content hash (`out`) as that input (a copy, an identity, a no-op transform) is an **alias** of it; so is a step that takes an alias and returns its content unchanged (an alias of an alias). An alias is protected with the same budget (its handle and its island node carry `protected: {budget, alias_of}`; the ledger records nothing new), it is not itself a use of the data, and its consumers and peeks count as uses of the original: the budget, "first use" and the confirmatory order treat the protected slot family above and all its aliases as one, and `check_budget` on an alias counts the same. Anything else stays as before: a direct consumer is one use, and its descendants are free. `derive._alias_roots` is the rule; the kernel applies it as it indexes the ledger (`ledger._index`, then `check_budget` and `_order_tag`), and `derive` in node `tag`, `counts.budgets` (protected results that are not aliases) and `recheck`. Limit: only an identical content hash makes an alias, so a step that changes the data even trivially (a slice, a renamed column, a reordered list) is a consumer, not an alias, and what descends from it is free.
+- Failed steps the script caught. When a run ends ok after steps failed in it (the script caught the `WfError`), the run report ends with `warning: N steps failed and the script went on: <names> (wf find <script> --status error)`; `wf submit` still exits 0 and prints the same line, and `wf status` counts current failed results beside results and dead ends (`summary.failed`). Nothing is refused (I7).
+- Tables. A table's digest describes its columns by position, so a repeated column name (`pd.concat([a, a], axis=1)`) is listed once for each of its columns; in `head` rows and in a table's view (`.d["columns"]`), which are JSON objects, the second and later uses of a name are `name#2`, `name#3`, ... A numeric column with no values (an all-missing `Int64`, `boolean` or `Float64`, or an all-NaN float column) has no `min`, `max` or `mean`.
+
+## 8. Fingerprints (gap 3)
+
+Beyond the POC's functions and constants, the fingerprint of a step adds `mod:<name>` = hash of the source of each local module the function reaches (a module object it reads, or a function whose `__module__` is that module), where a local module is one whose file lives under the script's folder. Package versions are not part of the key; they are recorded per run and named by `--cold` when a result differs.
+
+Additions (A2):
+
+- The globals a function reads are taken from its bytecode (`LOAD_GLOBAL`, `LOAD_NAME`, nested code included) and the modules it imports from `IMPORT_NAME`, so an attribute such as `x.spend` is not mistaken for a global `spend`.
+- Every global it reads whose value is data (not a module, function, class, callable or Handle) is part of the key as `const:<name>`: its canonical JSON when that is at most 4,000 characters, otherwise `chash:<content hash>` (numpy arrays, DataFrames, sets, long lists, other objects by `chash`). A value that cannot be hashed gives a warning.
+- Its default argument values (`default:<fn>.<param>`, `__defaults__` and `__kwdefaults__`) and its closure cells (`closure:<fn>.<var>`), by the same rules; a `functools.partial` adds its args and keywords (`partial:<fn>`) and fingerprints its function; a bound method fingerprints its function and the content of its instance `__dict__` (`self:<qualname>`), as does a callable object of a class the script defines.
+- A Handle reached through a global, closure cell, default or partial becomes a recorded input of the step (`inputs[].arg` in section 6), counted as a consumer for budgets and lineage, with a warning to pass it as an argument; its key is in the fingerprint as `handle:<label>`.
+- `_canon` writes a set or frozenset as `{"__set__": [its canonical elements, sorted by their JSON]}`, and `chash` hashes sets through it, so a set parameter or result gives the same key and hash in every process.
+- A module the function reaches whose file is outside the script's folder and is neither standard library (under `sys.prefix`, `sys.base_prefix` or the exec prefixes) nor an installed package (`site-packages`, `dist-packages`) gets the warning `module <name> (<file>) is outside the script's folder and is not an installed package, so edits to it are not seen`.
+- wf itself is never a local module: the file that defines `chash` (the single-file `wf.py`) and every file of the `wf` package are excluded, so installing or upgrading wf beside the script recomputes nothing.
+
+Additions (A3), each closing a hole where an edit recomputed nothing:
+
+- Functions inside data. A global (or default, closure, partial argument) that is a dict, list or tuple holding functions or callables (`OPS = {"op": double}`, `[double]`) is fingerprinted item by item: the functions as functions (`fn:<label>`), the rest as data.
+- Wrappers. A callable with `__wrapped__` (`functools.wraps`, `functools.lru_cache`, `functools.cache`) is fingerprinted through what it wraps, as a step function and as a global the function reads.
+- Functions as arguments. A function, bound method, partial or callable object passed to `step` as an argument or parameter is fingerprinted like a step function (`arg:<label>`), and the step's params record it as `["f", "<module>.<qualname>"]`, not its repr.
+- Instances. A global whose value is an instance of a class the script (or a local module) defines adds its class (`class:<qualname>`: the source of every method and property in its MRO that the script defines, and the class's data attributes) and its instance data (`self:<label>`), so editing `Model.predict` or `M = Model(4)` recomputes a step that calls `M.predict`.
+- Still a limit: a global read through `globals()["K"]` or `vars()` is not seen; the cell gets the warning `globals() can read or bind names that name analysis cannot see`.
+
+## 9. Concurrency (gap 8)
+
+`exec`, `review`, `apply` and `gc` hold an exclusive lock on `.wf/lock` (`fcntl.flock`; where that is missing, an `O_EXCL` lock file holding the owner's pid). A second writer waits up to `WF_LOCK_TIMEOUT` seconds (default 30), then exits 3 with a message naming the holder. Readers (`view`, `status`, queries, `export`) take no lock: they read up to the last complete line.
+
+## 10. Notebook layout (plan 4.10; the CLI and the page must produce the same notebook, S36)
+
+Target `T`: a live claim name (page: `claim:<name>`), a current result's name, key or variable (page: the node key), or `*` for the whole script (S34).
+
+Cells, in order:
+
+1. Markdown, as a list of lines:
+   - `# Rerun: <label>\n`, `\n`. The label is the claim or result name, or `the whole script` for `*`.
+   - `` Exported from the wf ledger of `<script>` (run <n>, <time>).\n ``, `\n`. `<n>` is the last run; `<time>` is that run's `run_start.ts` as `YYYY-MM-DD HH:MM UTC`.
+   - For a slice, two list items: `` This notebook holds <k> of the script's <N> cells: the ones `<label>` depends on.  `` (ending in one space) and `It needs no agent and no wf install. Run all cells; the last one compares every result with the recorded run.\n`. For `*`, one item: `This notebook holds all <N> of the script's cells. It needs no agent and no wf install. Run all cells; the last one compares every result with the recorded run.\n`
+   - (A3) When the last run had overrides (`run_start.overrides`, carried as `island.frozen.overrides`): `\n`, then `` **Recorded with overrides:** `<json>`. The notebook starts from them, as the recorded run did.\n ``. They are the notebook's baseline: the payload's `frozen` carries them, the shim's `decide` applies them, and results computed with them are expected to match the recorded run (no what-if banner).
+   - With overrides (`--set`, or the page's what-if; added on top of the baseline): `\n`, then `` **Overrides in effect:** `<json>`. Results downstream of them are expected to differ, and the claims keep their original wording.\n ``, where `<json>` is `JSON.stringify(overrides)`, in Python `export.js_json`: strings, lists and dicts as `json.dumps(..., ensure_ascii=False)` with no spaces, numbers as ECMAScript's Number::toString (A2: `1.0` -> `1`, `1e-07` -> `1e-7`, `1e-05` -> `0.00001`, `1e21` -> `1e+21`, `1e16` -> `10000000000000000`, integers beyond 2^53 as the double the page holds), because the page cannot tell 1 from 1.0.
+   - (A3) When an included cell imports a local module (island `cells[].local`: `name.py`, or `name/` for a package, beside the script; never `wf`): `\n`, then `` **Files this notebook needs beside it:** `a.py`, `pkg/`. The script imports them from its folder, so copy them into the notebook's folder.\n `` (files in first-use order over the included cells). `wf export` also prints `  warning: the notebook imports <file> from the script's folder; copy it beside the notebook` for each.
+2. The shim (`island.export.shim`, verbatim).
+3. The data line: `_WF.update(json.loads(<a JSON string literal of the payload>))`. Payload: `{"expected": {step name: [{"occ", "out", "digest", "seed"}, ...]}, "frozen": island.frozen, "overrides": {...}}`. `expected` lists the steps of the included cells in cell order, then event order. `overrides` holds only the additions (`--set`); the baseline is `frozen.overrides`.
+4. The included script cells, in script order, each as `# %% <title or "cell <i>">\n<src>`, verbatim except (A3) that every `from wf import ...` and `import wf` statement is replaced (`export.strip_wf_imports`), so an installed wf never replaces the shim's verbs: a statement alone on its lines at column 0 becomes `# <statement>  (not needed: this notebook defines the wf verbs itself, in the shim cell above)`; an indented one `pass  # <statement>  (not needed: ...)`; one sharing its line with another statement becomes `pass`; `import wf, numpy as np` keeps `import numpy as np` with the comment. The slice (the page's `sliceCells` is the reference) is computed in this order:
+   1. `need` = the dependency closure (cell `deps`, transitively) of the target's cell together with every cell that registers. A cell registers when some line of its source, with everything from `#` to the end of the line removed, matches `(^|[^\w.])register_(digester|serializer)\s*\(`.
+   2. Repeat until nothing changes: let `last` = the largest index in `need`; every cell with non-empty `warnings` whose index is below `last` and is not in `need` is added, with its dependency closure.
+   Export never refuses for a warned cell (S35: the cell is included). It refuses when the target is not a live claim or a current step with a cell, and (A3) for every target, `*` included, when the script lost cells since the last run: some cell index the island records (a current node's `cell`, a live claim's `cell`, or the `i` of a `cell` event of the last run) is at or beyond the number of the script's cells now (`export.cells_gone`, the page's `cellsGone`). The message is `export: the script lost cells since the last run: rerun it before exporting`, exit 1. `-o` into a folder that does not exist is one line, exit 1. A lone surrogate in a recorded name is written as its JSON escape.
+
+   The shim does what the kernel does (A3): `check_rows` on results without a row count is a failed check with the kernel's detail (`check_rows compares two tables, and <a> and <b> do not both have a row count`), not an error; check and claim names are numbered as the kernel numbers them (an empty check name is `check`; the second `lin` is `lin#2`), so ledger-only checks (budget, lineage, order, review) are looked up in `frozen.checks` under the name the kernel recorded; `step` takes `fn` positional-only.
+5. `wf_report()`.
+
+The page assembles; Python computes (review). Every text the notebook needs that Python derives is in the island, so the page copies it instead of re-implementing it: `cells[].nb_src`, a cell's source after `export.strip_wf_imports` (present only when it differs from `src`; the page uses it in place of `src`); `export.lines.recorded`, the whole "Recorded with overrides" markdown line or null; `export.lines.files`, the "Files this notebook needs beside it" line with `%s` where the comma-separated, backticked file names of the included cells' `local` go (the page joins them in script order, without repeats, exactly as `export.local_files` does). The page writes the "Overrides in effect" line itself from the user's overrides with `JSON.stringify`, which `export.js_json` matches. S36 covers a run recorded with `--set`, a cell with `from wf import *`, and a slice that imports a local module.
+
+Cell dicts: markdown `{"cell_type": "markdown", "metadata": {}, "source": [...]}`; code `{"cell_type": "code", "execution_count": null, "metadata": {}, "outputs": [], "source": [...]}`. A source list is the text split on `\n` only (not `\r` or other line breaks), each piece but the last keeping its `\n`, and an empty last piece dropped. Notebook: `{"cells": [...], "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}, "language_info": {"name": "python"}}, "nbformat": 4, "nbformat_minor": 4}`. The CLI writes it with `json.dump(nb, f, indent=1, ensure_ascii=False)`.
+
+S36 equality: both files parse; same number of cells; equal cell types; equal sources compared as joined strings, except the data line, whose payload is compared after `json.loads` of its string literal.
+
+`wf_report()` prints, in order: one reproduction line per result, then `<m> of <n> results match the recorded run.`; when overrides are active, the what-if banner; the checks; when overrides are active, the banner again directly above the claims (gap 19); the claims.
+
+## 11. Patches from the monitor (`wf apply`, S26): data forms
+
+The page never writes (I11). Its check composer produces a patch that the user copies or downloads; `wf apply script.py patch.json` validates it and appends the checks it names. A patch is **data**: each check names one of nine forms and fills its slots, and `wf apply` writes the Python line from its own table. No Python source from the patch is parsed or run, so there is no grammar to escape (the review replaced the v1 whitelist grammar, which was broken twice).
+
+```json
+{"wf_patch": 2, "script": "analysis.py", "script_sha": "<island.meta.script_sha>", "title": "checks added from the monitor",
+ "checks": [{"form": "rows", "name": "clean_rows", "on": "clean", "n": 1000, "blocking": true},
+            {"form": "field", "name": "balance_ok", "on": "balance", "field": "max_smd", "op": "<", "value": "0.1"}]}
+```
+
+| form | slots | line written (`N` the name, `R` the reference, as below) |
+|---|---|---|
+| `rows` | `n` (int >= 1) | `check(N, R, lambda d: d["rows"] >= n)` |
+| `nulls` | | `check(N, R, lambda d: d["nulls"] == 0)` |
+| `field` | `field` (text), `op` (`< <= > >= == !=`), `value` (a number written as `-?\d+(\.\d+)?([eE][+-]?\d+)?`) | `check(N, R, lambda d: d[F] op value)`, `F` the field as a JSON string |
+| `keep` | `other` (a reference) | `check_rows(N, R, O)` |
+| `budget` | | `check_budget(N, R)` |
+| `notfrom` | `other` (a reference) | `check_lineage(N, R, must_not=[O])` |
+| `from` | `fn` (a Python identifier) | `check_lineage(N, R, must=[FN])`, `FN` the name as a JSON string |
+| `reviewed` | | `check_reviewed(N, R)` |
+| `conf` | | `check_confirmatory(N, R)` |
+
+- `blocking` (optional, bool): when true, `, blocking=True` is added before the closing parenthesis.
+- `wf_patch` is 2; `script_sha` equals the first 32 hex of the sha256 of the script as it is now; `title` is one line of 1 to 120 characters with no character of Unicode category C, Zl or Zp; `checks` is a list of 1 to 50 objects with only the keys their form takes (plus `form`, `name`, `on`, `blocking`); unknown keys or forms are refused.
+- `name` matches `[A-Za-z_][A-Za-z0-9_]{0,119}` and is not already a check name in the script or earlier in the patch.
+- A reference (`on`, `other`) equals the `var` of a current recorded result in the island, as the monitor shows it (`clean`, `res[k]`, `x[0]`); it is written into the line as Python (`res["k"]`, `x[0]`). Before the first run nothing is recorded, so every patch is refused.
+- (V) Exactly one current result has that `var`. A var that several current results share (`df = step(load)` then `df = step(keep_big, df)`) is refused with one line naming them: `on 'df' names 2 current results (raw, kept): a check appended at the end of the script would take the last one, so give them distinct names`; the composer does not offer it. A result appended with `x.append(step(...))` takes the index the list has at the call (its length), so two append lines give `x[0]` and `x[1]`.
+- (V) Writing a reference `v[k]` (`v` an identifier; `k` everything between the first `[` and the last `]`, so `res[a]b]` has the key `a]b`): the subscript is written as an integer only when `k` is a canonical integer (`0` or `-?[1-9][0-9]*`), otherwise as a JSON string: `res[007]` → `res["007"]`, `res[a]b]` → `res["a]b"]`. The page's `pyRef` is the same rule, so the preview equals the written line. Every line is parsed (`ast.parse`) before anything is written, and a patch with a line that does not parse is refused. Limit: a string key that is itself a canonical integer (`res["12"]`, shown `res[12]`) is written `res[12]` and fails loudly (a `KeyError`) at the next run.
+- The JSON file is at most 1 MB; a file that is missing, not JSON or nested too deeply is refused with one line.
+- A valid patch appends `\n\n# %% <title>\n<line>\n...` to the script and prints the lines; it does not run them. An invalid one changes nothing, prints at most 20 reasons through `base.tty`, and exits 1. The lines are exactly the ones the composer shows, so the page's preview is what lands in the script.
+
+## 12. Island additions
+
+`meta.script_sha` (section 11) and `meta.env` (gaps 3, 5); node `superseded_by`, `alive`, `var`, `ser`, `warnings`, and for kind `ref`, `location` and `fingerprint`; claim `alive`; cell `warnings`. Digests carry integers beyond ±2^53 as strings (gap 18, done in `core._j`); so do decision values (node `value`, `decisions[].history[].value`) and run `overrides` in the island (`derive._bigs`), while the ledger keeps the numbers. `integrity`: what derive found wrong with the ledger (section 15). The page embeds the island with every `<` written as the JSON escape `\u003c` (gap 12), so no string can close the script element. (A3) `frozen.overrides`: the last run's own overrides, when it had any (section 10); cell `local`: the local module files the cell imports (section 10).
+
+Errors (A3). No command prints a Python traceback. `cli.main` turns a `WfError` into one line on stderr (through `base.tty`, prefixed `wf: ` when it does not start with `wf`) and exit 1; an `OSError` into one line and exit 1; `KeyboardInterrupt` into `wf: interrupted` and exit 130; and (review) any other exception into one line, `wf: internal error (<type>: <message>); the traceback is in <path>`, exit 1, with the traceback written to `.wf/crash-<UTC time>.txt` beside the script (or the system temp directory when `.wf` cannot be written). The script is read by `cells.read_script` and split by `cells.script_cells` in every command that reads it (`exec`, `plan`, `apply`, and through `island.load_state` `status`, `submit`, `view`, `log`, `review`, `export` and the queries): a folder, an unreadable file, a byte order mark, bytes that are not UTF-8 (naming the byte and line), a NUL byte (naming the line), or a script that does not parse (SyntaxError, or ValueError, RecursionError, MemoryError from the parser) is one line, exit 1. `\r\n` and `\r` read as `\n`, as in text mode. A `.wf` that is a file (or a folder that cannot be made) is one line. A cell or a step that raises `KeyboardInterrupt` or `SystemExit` is a failed cell or step: the run ends in error and records it.
+
+Query layer (plan 4.12, phase 4). The knowledge graph has six node kinds, each with its id form: result and ref (`<key>`), decision and count (`<key>`), claim (`claim:<name>`), check (`check:<name>`), review (`review:<seq>`). Every edge endpoint is one of these ids (S43). Lesson types (`wf lessons`, `--type`, `--json`): `fix` (a check failed, then passed under the same name), `revision`, `selection`, `replication`, `open failure`, `open flag`, `budget`, the authored `lesson` and `caveat`, and (Y4) `dropped`: a check whose last recorded outcome was a failure and that is no longer live, titled `<check> failed in run N (<detail>) and is no longer in the script`; `status` does not count it. (Y1) A query that lists the checks on something (`why`, `show`, `trace`) lists live checks only: a check that is gone is neither pass nor fail there, while `wf why check:NAME` still answers for it. A lesson's identity in a shared lessons file (`wf lessons --export FILE`) is ledger path + type + title + ids: a lesson whose wording changes in a later run is appended as a new line, and the old line stays. A query that finds nothing, or is given an address that does not resolve, exits 1 (section 3).
+
+## 13. Budgets
+
+| What | Budget | Scenario |
+|---|---|---|
+| Unchanged rerun report | 3 lines or fewer | S1, phase 1 |
+| `wf exec`, unchanged 13-cell demo script | under 1 s beyond interpreter startup | phase 1 |
+| `wf exec`, unchanged, large fixture (at least 20,000 events and 1,000 nodes) | under 2 s beyond startup | S25 |
+| `wf view`, large fixture | under 3 s | S25 |
+| Monitor, large fixture | opens in under 3 s; graph usable with groups collapsed | S29 |
+| Any query, large fixture | 30 lines or fewer by default, under 1 s beyond startup | S38 |
+
+Phase 0 baseline on the large fixture (21,840 events, 1,943 nodes): unchanged `exec` 0.52 s, `view` 0.26 s, queries about 0.16 s each. But `trace c49_00` prints 59 lines and `find --status dead` 41, so S38 fails today.
+
+## 14. Tests
+
+Standard library `unittest` (decision 7). `python -m unittest discover -s tests -t .` runs everything; `tests/__init__.py`, an empty file, makes `tests` the package that command needs. A test that reads a file the plan does not carry is marked `@needs(path, ...)` (`tests/helpers.py`) and skips, naming the file, in a tree that lacks it (section 18). Name scenario tests `test_S18_...` so the number shows. Use `tests/helpers.py` (`wf`, `build_demo`, `copy_demo`, `fresh`, `state`, `edit`, `run_notebook`, `ledger_events`, `tmpdir`). The large fixture is built by `tests/fixtures/large/make_large.py OUT` in about 10 s; its frozen island is `tests/fixtures/large/island.json.gz`. Browser tests use Node and Playwright (found on the path, or named by `WF_NODE` and `WF_PLAYWRIGHT`); when either is missing they skip with a message, but on the build machine they must run. Keep tests few and end to end: the scenarios are the acceptance; add a unit test only where no scenario reaches.
+
+Scratch work goes in a temp directory. Do not delete files with `rm` from a shell.
+
+## 15. Ledger trust (I2, A2): best-effort tamper detection, frozen (section 17)
+
+The runner writes the ledger; nothing else should. Without a hash chain (not built), the readers defend as follows.
+
+- Reading. `ledger._sane(e)` is applied to every line before any reader sees it (the kernel's indexes and `derive`): a line that is not an event (no integer `seq` and `run`, no type, no `key` text, a missing required field) is skipped; an event an older build or a bad call wrote is normalised (a name that is not text becomes text, a check with an empty `on` gets `NO_RESULT`, an unknown check kind becomes `contract`, an unknown claim kind `finding`, a run_end status other than ok or error becomes error). A claim citing a key that no recorded result has (an older kernel accepted forged handles) keeps its text, but the citation is dropped from `evidence`, `parts` and `primary`. `derive` never raises IndexError, TypeError or KeyError on such events, and lists what it skipped, normalised or dropped in `integrity`.
+- Order. `derive` reports every event whose seq does not strictly increase (`seq N follows seq M: ...`); `submit` and `--strict` refuse such a ledger.
+- Types (A3). A field the build writes with a fixed type (`ledger._EV_TYPES`: for example check `ok` and `blocking` booleans, run_end `blocked` a list of text and `left` an object of text or null, cell `i` an integer) that holds another type makes `_sane` skip the event, and so does a `step` with status ok (not cached) without an object `digest` and a text `out`, or a `check` or `verify` whose `ok` is not true or false: `event N (t) has <fields> of the wrong type, so it is skipped`. A field that is null reads as absent. Derive never reads such an event.
+- Trust (A3; `derive._sane_events`). `derive` lists in `integrity`, and `submit` and `--strict` refuse a ledger with, any of: a line `_sane` skips (above); a seq that skips numbers (`seq N follows seq M: k events are missing, so lines were cut from the ledger`; the first seq must be 1; a skipped line keeps its place); a second `run_start` for a run; an event naming a run with no `run_start` (`event N (t) names run R, which has no run_start`); an event of a run after that run's `run_end` (`event N (t) of run R comes after that run's run_end (event M)`; `review` and `repair` events, written between runs, are exempt); a run that ends ok with fewer `cell` events than its `run_start.n_cells`; a `run_end` whose `blocked` is not the list of blocking checks failing in that run's own latest check events. Once there, such an event stays in the ledger, so the ledger stays refused for later runs too: the fix is a fresh ledger, not another run.
+- Reviews. A `review` event written between a run_start and its run_end, so by the running script and not by `wf review` (which waits for the lock), is ignored by the kernel and by `derive`, and reported (the run prints it as a warning, `derive` in `integrity`). For a run with no run_end (killed) this covers the reviews that carry a `cell` and, in the process that runs it, every review.
+- Gate checks. `submit` and `--strict` (`derive.recheck`) recompute every live `check_budget`, `check_reviewed`, `check_confirmatory` and `check_lineage` from the derived state as it stood before the check's own position (what the kernel saw when it evaluated it), and refuse when the recorded outcome differs. The helper is taken from the script's plan when it names the check (a `#n` suffix stripped), otherwise from the event's `args.helper`; an event that the plan attributes to a helper but that records another, or none, is refused; a lineage check without `args` cannot be recomputed and is refused. Contract checks (predicates) are not recomputed.
+
+## 16. Reproduction verdicts (review; replaces the A3 sketches)
+
+A reproduction (`--cold`, the notebook's report) compares each recomputed result with the recorded one. Three verdicts, in WF-CORE so the kernel and the notebook agree:
+
+- **identical**: the content hashes are equal.
+- **equal within tolerance**: the hashes differ, but the digest shows the whole value (`core._complete`: a scalar, a record or list that `core._cut` did not shorten, a table whose every row and column the digest shows) and every shown leaf agrees (floats within `rtol * max(1, |x|, |y|)`, `rtol` 1e-9; the rest exactly).
+- **summary matches only**: the hashes differ and the digest shows only a summary (an array, a long list, a table beyond its head) whose shown fields agree, numbers within the same tolerance. It is not a reproduction: `--cold` exits 2, and the notebook says "summary matches only (not a full check)".
+- Anything else **differs**.
+
+The `verify` event records the verdict (`verdict`, one of the four; `ok` is true for the first two, `exact` for the first), and `wf log`, `wf why` and the page show it as written. A table digest says whether its index is the default `0..n-1` (`index`: `range` or `other`), since its head rows do not show the index: only a `range` table can be complete.
+
+An array's digest carries `min`, `max` and `mean` of its finite values beside `shape` and `dtype`, so unseeded noise of the same shape shows as **differs** in most cases and never as better than **summary matches only**. Claim numbers are compared field by field from the digests either way.
+
+## 17. The threat-model line (review)
+
+Every hardening finding is judged against this line before anything is built.
+
+**Inside: must be right, or loudly labelled.**
+- Honest mistakes in ordinary Python: no silent wrong answer, no gate that quietly stops gating, no folder bricked by one bad call. Examples: a blocking check recorded through a helper, same-named checks in a loop, a check on nothing, false reproduction verdicts, a stale cache through defaults, closures, partials, globals, dispatch dicts and local modules, a `decide` value mutated after the call, export ignoring the recorded overrides, the notebook shim differing from the kernel, tracebacks.
+- Careless shortcuts through the public API: recorded and labelled, never prevented. Protected data read through a global, hand-typed numbers in a claim, tuning until a check passes, the holdout budget spent through a copy step (O1, decided: aliases, section 7). Open and next in line: a protected result's digest showing head rows.
+- Hostile inputs that reach an honest agent: closed structurally. Data strings in reports, queries and the page (one print path, `base.tty`, and one embedding rule); patch files (data forms, section 11); a torn ledger line (repair); someone else's `.wf/` (stated, never loaded).
+
+**Outside: documented limits, not built.** Anything that needs intent to defeat wf from inside the script or by editing `.wf/`: forged or subclassed handles and edited `.d` (the issued-handle registry stays, because it also catches honest wrong-object mistakes), the script calling the ledger writer, hand-edited or consistently forged ledger lines, reviews written in-run, a hash chain (O2: closed as no), verb aliases, writes to `builtins`, a digester that lies, format specs that invent digits. What is already built for these stays and is frozen; nothing more is added. Ledger integrity checks (section 15) are **best-effort tamper detection**, not a security boundary: the script runs in the runner's process, and the cheap way past `submit` is to weaken a check in the script, which is legal and recorded.
+
+**Stop rule.** A finding is fixed only when an inside-the-line actor can reach it and it causes a silent wrong answer, a gate bypass or a bricked folder. Everything else goes to the limits list in `wf-build-notes.md`.
+
+## 18. The plan carries the tree (after a cold rebuild from the plan alone)
+
+An agent given only `wf-build-plan.md` and an empty folder regenerated the tool and ran it, but could not do phase 0 as the plan wrote it (plan gaps 59 to 66). These are the decisions that followed.
+
+- **What the plan carries.** The tree the single file is built from, one block per file. Appendix A: the modules of `wf/` in build order, `wf/monitor.template.html`, `tools/package.py`, `tools/plan_appendix.py`, `demo/session.py`. Appendix B: this file and the two schemas. Appendix C: `tests/*.py`, `tests/browser/driver.js`, `tests/fixtures/large/make_large.py`. `dist/wf.py` is not carried: the packager builds it, and plan section 0 states its sha256. Not carried: the frozen fixtures (`tests/fixtures/poc/**`, `tests/fixtures/large/island.json.gz`), `skills/**`, `.specs/**`, `poc/**`, `tools/check_skills.py`, `tools/freeze_fixtures.py`. `tools/split.py` is printed in plan section 0 instead, and a test keeps the two equal. The skill's text was left out because carrying it and its checker (39 KB) would save one skipped test.
+- **No unpack tool.** Nothing cuts the single file back into modules. The cut cannot be done by reading names (plan 4.13), and with the package carried nobody needs it.
+- **The block format.** A marker line naming the path, a fence, the file's text, the same fence, an end-marker line. The fence is four backticks or one more than the longest run of backticks in the file, so no line of a file can close its block, and the text between the fences is the file byte for byte. `plan_appendix.block` refuses a file that does not end with a newline (an empty file is carried) and a path with spaces. The schemas are the one exception to byte for byte: the plan prints them as compact JSON, and `split.py` writes that.
+- **The packager runs in any tree.** `python tools/package.py` always writes `dist/wf.py`. It copies it to `skills/wf/wf.py` only where `skills/wf/SKILL.md` exists, rewrites the plan only where `wf-build-plan.md` is in the folder, and lists in `.specs/wf/MANIFEST.sha256` the build sources that exist. It prints the single file's sha256 and whether the plan changed.
+- **The plan is a fixed point of its own tree.** Everything `tools/plan_appendix.py` writes is a function of the files the plan carries: the blocks, the test table, and two regions of the body between `wf:gen` comment markers (`build` in section 0: version, size and sha256 of the single file and the test counts; `cli` in 4.11). So in a tree that `split.py` wrote, the packager builds a byte-identical `dist/wf.py` and leaves the plan byte-identical (S70). Anything new the generator reads must be carried, or this breaks.
+- **Tests without the repository.** `@needs` marks say which tests read a file the plan does not carry. `plan_appendix.test_map` counts them from the marks, and the plan prints the counts (section 0, Appendix C). The price: in the repository a fixture that goes missing makes its tests skip, not fail. A full run on the build machine has no skips; a skip there is a finding.
+- **4.11 is generated.** Its command and option tables come from `base.COMMANDS`, the registry `cli.main` gives to argparse, and S71 compares them with `--help` for both builds. The table of exit codes is written by hand from what each command does; S71 only checks that it has a row per command. The 16 options that had no help text got one (`find`'s eight filters, `show --code`, `lessons --json`, `review`'s four, `export -o` and `--set`); nothing else about them changed.
+- **Behaviour that is uneven and was left alone** (plan gap 64; each is the owner's call). An empty listing exits 0 from `log` and `lessons`, 1 from `find`. A script path that does not exist exits 1 (`exec`, `plan`, `export`, the queries), 2 (`submit`) or 0 (`status`, `log`, `lessons`, `graph`, `gc`, `view`, which writes a page). `lessons --type` and `status --at` take any value. `find --limit 0` is refused and `log --limit 0` is read as 2. A command line argparse rejects exits 2, the code of a refused gate. `--help` lists `export` last in the package and before `view` in the single file, because the two import the modules in different orders.
+- **`review` takes exactly one verdict** (plan gap 67). With neither `--ok` nor `--reject` it used to record `ok`, and with both `reject`; `check_reviewed` gates on that event, so this one was changed: one line, exit 1, nothing recorded.
+````
+<!-- wf:end -->
 
 ### `contracts/ledger.schema.json`
 
@@ -9530,6 +10962,7 @@ Normative, with section 4. `split.py` writes both to `contracts/`. They are prin
    "properties": {
     "results": {"type": "integer"},
     "dead_ends": {"type": "integer"},
+    "failed": {"type": "integer"},
     "checks_pass": {"type": "integer"},
     "checks_block": {"type": "integer"},
     "checks_flag": {"type": "integer"},
@@ -9726,5 +11159,5106 @@ Normative, with section 4. `split.py` writes both to `contracts/`. They are prin
   }
  }
 }
+````
+<!-- wf:end -->
+
+## Appendix C: the tests
+
+The acceptance tests as the repository has them. Section 11 states every scenario; this table says where each is tested, and which tests skip in a tree split from this file because they read a file the plan does not carry. Such a test is marked `@needs(path)` (`tests/helpers.py`) and names the file when it skips.
+
+| Test file | Covers | Tests | Skip without the repository |
+|---|---|---|---|
+| `tests/test_contracts.py` | the schemas; replay at every ledger position equals derive (4.6) | 8 | 5: `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl`, `tests/fixtures/poc/notebooks` |
+| `tests/test_export_scenarios.py` | S6, S34 to S36 | 4 | 0 |
+| `tests/test_hardening.py` | one test per hardening rule: S44 to S59 (round 1), then round 2 and the architecture review | 39 | 0 |
+| `tests/test_kernel_scenarios.py` | S18 to S27, S69 | 11 | 0 |
+| `tests/test_layout.py` | the packaging rules (4.13), on every module | 3 | 0 |
+| `tests/test_monitor_browser.py` | S28 to S33 | 7 | 7: `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl` |
+| `tests/test_package.py` | S37, S70, S71; the single file is current and the plan carries the tree it is built from; the block format; the ownership tables; `WF_CMD` as a path; the skill folder passes its checker | 10 | 1: `skills/wf/SKILL.md`, `tools/check_skills.py` |
+| `tests/test_query_scenarios.py` | S38 to S43 | 14 | 0 |
+| `tests/test_scenarios.py` | S1 to S17; Q1 to Q4 | 21 | 0 |
+
+Carried with them: `tests/__init__.py` (empty; `python -m unittest discover -s tests -t .` needs `tests` to be a package), the helpers, the browser driver, and the generator of the large fixture. Not carried: the frozen fixtures (`tests/fixtures/poc/`, the POC's ledger with the island and notebooks derived from it, and `tests/fixtures/large/island.json.gz`; 2.8 MB together, part of it binary), the skill folder (section 5 has the draft of its text), the POC (Appendix A of plan v0.1), and the repository's `tools/freeze_fixtures.py` and `tools/check_skills.py`. Tests also skip, on any machine, where Node and Playwright with Chromium, DuckDB or `jsonschema` are missing.
+
+### `tests/__init__.py`
+
+<!-- wf:file tests/__init__.py -->
+````python
+````
+<!-- wf:end -->
+
+### `tests/helpers.py`
+
+<!-- wf:file tests/helpers.py -->
+````python
+"""Shared test helpers: drive the wf command line, build the demo once per process, read a monitor's island.
+
+Which wf is under test is chosen by WF_CMD: pkg (default, `python -m wf` from this repo), poc (poc/wf.py),
+dist (the single-file dist/wf.py), or a path to any wf.py. Tests never import wf when they can drive the CLI.
+
+A test that reads a file the build plan does not carry (the frozen fixtures, the skill folder) is marked with
+@needs(path, ...): it skips, naming the file, in a tree regenerated from the plan (plan section 0 and Appendix C).
+"""
+import json, os, re, shlex, shutil, subprocess, sys, tempfile, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+FIXTURES = os.path.join(HERE, "fixtures")
+SEL = os.environ.get("WF_CMD", "pkg")
+_TMP = tempfile.mkdtemp(prefix="wftest_")
+_DEMO = {}
+
+
+def needs(*rel):
+    """For a test or a test class: skip it, naming the files, when the tree lacks any of these paths (relative to
+    the repository root). tools/plan_appendix.py reads these marks to count what a regenerated tree skips."""
+    gone = [r for r in rel if not os.path.exists(os.path.join(ROOT, r))]
+    return unittest.skipIf(gone, "needs %s, which the plan does not carry" % ", ".join(gone))
+
+
+def wf_command():
+    if SEL == "pkg":
+        return [sys.executable, "-m", "wf"]
+    if SEL == "poc":
+        return [sys.executable, os.path.join(ROOT, "poc", "wf.py")]
+    if SEL == "dist":
+        return [sys.executable, os.path.join(ROOT, "dist", "wf.py")]
+    if os.path.exists(SEL):  # a path, taken whole: it may hold spaces
+        return [sys.executable, SEL]
+    return [sys.executable] + shlex.split(SEL)  # a command line, such as `-I /path/to/wf.py`
+
+
+def wf_env():
+    env = dict(os.environ)
+    if SEL == "pkg":
+        env["PYTHONPATH"] = ROOT + os.pathsep + env.get("PYTHONPATH", "")
+    return env
+
+
+def wf(cwd, *args, timeout=900):
+    """Run one wf command; return (exit code, stdout + stderr)."""
+    r = subprocess.run(wf_command() + list(args), cwd=cwd, text=True, capture_output=True, env=wf_env(), timeout=timeout)
+    return r.returncode, r.stdout + r.stderr
+
+
+def tmpdir(prefix="t"):
+    return tempfile.mkdtemp(prefix=prefix + "_", dir=_TMP)
+
+
+def build_demo():
+    """The 11-run demo analysis, built once per test process with the wf under test. Treat it as read-only."""
+    if "work" not in _DEMO:
+        work = os.path.join(tmpdir("demo"), "work")
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "demo", "session.py"), work], text=True,
+                           capture_output=True, env=dict(wf_env(), WF_CMD=SEL), timeout=900)
+        if r.returncode != 0 or not os.path.exists(os.path.join(work, "monitor.html")):
+            raise RuntimeError("demo session failed:\n" + r.stdout[-3000:] + r.stderr[-3000:])
+        _DEMO["work"], _DEMO["log"] = work, r.stdout
+    return _DEMO["work"]
+
+
+def copy_demo():
+    d = os.path.join(tmpdir("copy"), "w")
+    shutil.copytree(build_demo(), d)
+    return d
+
+
+def fresh(stage):
+    """A new folder holding only the script of one demo stage, with no ledger."""
+    d = tmpdir("fresh")
+    shutil.copy(os.path.join(build_demo(), "analysis.stage%d.py" % stage), os.path.join(d, "analysis.py"))
+    return d
+
+
+def island(html_path):
+    """The data island of a monitor page, parsed."""
+    with open(html_path, encoding="utf-8") as f:
+        html = f.read()
+    m = re.search(r'<script type="application/json" id="wf-data">(.*?)</script>', html, re.S)
+    return json.loads(m.group(1).replace("<\\/", "</"))
+
+
+def state(d):
+    return island(os.path.join(d, "monitor.html"))
+
+
+def edit(d, fn, name="analysis.py"):
+    p = os.path.join(d, name)
+    with open(p, encoding="utf-8") as f:
+        s = f.read()
+    s2 = fn(s)
+    assert s2 != s, "edit changed nothing"
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(s2)
+
+
+def by_name(st, name, current=True):
+    return [n for n in st["nodes"].values() if n["name"] == name and n["current"] == current]
+
+
+def run_notebook(path):
+    """Run a notebook's code cells in plain Python, in a fresh process; return (exit code, output)."""
+    r = subprocess.run([sys.executable, os.path.join(HERE, "run_ipynb.py"), path], cwd=tmpdir("nb"), text=True,
+                       capture_output=True, timeout=900)
+    return r.returncode, r.stdout + r.stderr
+
+
+def ledger_events(d):
+    with open(os.path.join(d, ".wf", "ledger.jsonl"), encoding="utf-8") as f:
+        return [json.loads(l) for l in f if l.strip()]
+````
+<!-- wf:end -->
+
+### `tests/run_ipynb.py`
+
+<!-- wf:file tests/run_ipynb.py -->
+````python
+#!/usr/bin/env python3
+"""Run the code cells of a notebook in order, in one fresh namespace. No Jupyter needed; used to test exported notebooks."""
+import json, sys
+nb = json.load(open(sys.argv[1]))
+ns = {"__name__": "__main__"}
+for i, c in enumerate(nb["cells"]):
+    if c["cell_type"] != "code":
+        continue
+    src = c["source"] if isinstance(c["source"], str) else "".join(c["source"])
+    exec(compile(src, "<nb cell %d>" % i, "exec"), ns)
+````
+<!-- wf:end -->
+
+### `tests/schemacheck.py`
+
+<!-- wf:file tests/schemacheck.py -->
+````python
+"""A small JSON Schema checker, standard library only (plan decision 7: no test dependencies).
+
+Supports the subset the contracts use: type, enum, const, required, properties, additionalProperties,
+items, minItems, maxItems, pattern, minimum, anyOf and local $ref. When an anyOf fails on an object with
+a "t" field, the errors reported are those of the alternatives with that t, so a bad event says why.
+"""
+import re
+
+_TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+
+
+def _is(v, t):
+    if t == "integer":
+        return isinstance(v, int) and not isinstance(v, bool)
+    if t == "number":
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+    return isinstance(v, _TYPES[t])
+
+
+def errors(v, s, root=None, path="$"):
+    """A list of 'path: problem' strings; empty when v is valid."""
+    root = s if root is None else root
+    if "$ref" in s:
+        target = root
+        for part in s["$ref"].lstrip("#/").split("/"):
+            target = target[part]
+        return errors(v, target, root, path)
+    out = []
+    if "type" in s:
+        ts = s["type"] if isinstance(s["type"], list) else [s["type"]]
+        if not any(_is(v, t) for t in ts):
+            return ["%s: expected %s, got %s" % (path, "/".join(ts), type(v).__name__)]
+    if "const" in s and v != s["const"]:
+        out.append("%s: expected %r" % (path, s["const"]))
+    if "enum" in s and v not in s["enum"]:
+        out.append("%s: %r not in %s" % (path, v, s["enum"]))
+    if "anyOf" in s:
+        alts = [errors(v, a, root, path) for a in s["anyOf"]]
+        if all(alts):
+            pick = [e for a, e in zip(s["anyOf"], alts) if isinstance(v, dict) and
+                    a.get("properties", {}).get("t", {}).get("const") == v.get("t")] or alts
+            out.append("%s: matches no alternative; nearest: %s" % (path, min(pick, key=len)[:4]))
+    if isinstance(v, str):
+        if "pattern" in s and not re.search(s["pattern"], v):
+            out.append("%s: %r does not match %s" % (path, v[:40], s["pattern"]))
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and "minimum" in s and v < s["minimum"]:
+        out.append("%s: %r below %r" % (path, v, s["minimum"]))
+    if isinstance(v, dict):
+        for r in s.get("required", []):
+            if r not in v:
+                out.append("%s: missing %s" % (path, r))
+        props = s.get("properties", {})
+        for k, x in v.items():
+            if k in props:
+                out += errors(x, props[k], root, path + "." + k)
+            elif s.get("additionalProperties") is False:
+                out.append("%s: unexpected field %s" % (path, k))
+            elif isinstance(s.get("additionalProperties"), dict):
+                out += errors(x, s["additionalProperties"], root, path + "." + k)
+    if isinstance(v, list):
+        if len(v) < s.get("minItems", 0) or len(v) > s.get("maxItems", 10 ** 12):
+            out.append("%s: %d items" % (path, len(v)))
+        if "items" in s:
+            for i, x in enumerate(v):
+                out += errors(x, s["items"], root, "%s[%d]" % (path, i))
+    return out
+````
+<!-- wf:end -->
+
+### `tests/browser/driver.js`
+
+<!-- wf:file tests/browser/driver.js -->
+````javascript
+#!/usr/bin/env node
+/* Browser driver for tests/test_monitor_browser.py (S28 to S33): opens monitor pages from file:// in headless Chromium
+   and reports what it saw as one JSON object on stdout. The Python tests decide pass or fail.
+
+   usage: node driver.js JOB.json        (WF_PLAYWRIGHT: path of the playwright package, else require('playwright'))
+
+   A job is {"kind": ..., ...}; see JOBS below. Every page is watched for console errors and warnings, page errors,
+   dialogs (each one is dismissed and counted) and requests (anything other than the page itself). */
+'use strict';
+const fs = require('fs');
+const {chromium} = require(process.env.WF_PLAYWRIGHT || 'playwright');
+
+const VIEWS = ['graph', 'script', 'claims', 'decisions', 'checks', 'ask', 'ledger', 'export'];
+
+async function open(browser, url, width, height) {
+  const ctx = await browser.newContext({viewport: {width, height: height || 900}, acceptDownloads: true});
+  const page = await ctx.newPage();
+  const log = {console: [], pageerrors: [], requests: [], local: [], dialogs: []};
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') log.console.push(m.type() + ': ' + m.text()); });
+  page.on('pageerror', e => log.pageerrors.push(String(e && e.stack || e)));
+  page.on('request', r => {
+    const u = r.url();
+    if (u === url) return;
+    if (/^(blob|data):/.test(u)) log.local.push(u.slice(0, 60)); else log.requests.push(u);
+  });
+  page.on('dialog', d => { log.dialogs.push(d.type() + ': ' + d.message()); d.dismiss().catch(() => {}); });
+  const t0 = Date.now();
+  await page.goto(url, {waitUntil: 'load'});
+  await page.waitForFunction(() => window.__wfReady !== undefined, null, {timeout: 20000});
+  log.openMs = Date.now() - t0;
+  log.readyMs = await page.evaluate(() => window.__wfReady);
+  return {ctx, page, log};
+}
+
+async function view(page, v) {
+  await page.evaluate(h => { location.hash = '#' + h; }, v);
+  await page.waitForFunction(h => !document.getElementById('v-' + h).hidden, v);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+/* sideways page scroll: how far the document is wider than the window, and the elements that stick out of it
+   (ignoring those clipped by a scrolling or clipping ancestor that itself fits) */
+async function overflow(page) {
+  return page.evaluate(() => {
+    const doc = document.scrollingElement || document.documentElement, W = doc.clientWidth, over = doc.scrollWidth - W, bad = [];
+    if (over > 0) {
+      for (const el of document.querySelectorAll('body *')) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || r.right <= W + 0.5) continue;
+        let p = el.parentElement, clipped = false;
+        while (p && p !== document.body) {
+          if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX) && p.getBoundingClientRect().right <= W + 0.5) { clipped = true; break; }
+          p = p.parentElement;
+        }
+        if (!clipped) bad.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : '') + ' right=' + Math.round(r.right));
+      }
+    }
+    return {over, bad: bad.slice(0, 8)};
+  });
+}
+
+async function readDownload(page, selector) {
+  const [dl] = await Promise.all([page.waitForEvent('download', {timeout: 10000}), page.click(selector)]);
+  const p = await dl.path();
+  return {name: dl.suggestedFilename(), text: fs.readFileSync(p, 'utf8')};
+}
+
+const JOBS = {
+  /* S28: the page's replay state at the given positions */
+  async replay(browser, job) {
+    const {ctx, page, log} = await open(browser, job.url, 1320);
+    const states = await page.evaluate(ks => ks.map(k => window.wfReplayState(k)), job.positions);
+    // the graph and the detail panel follow the slider without errors at every sampled position
+    const drawn = [];
+    for (const k of job.positions) {
+      await page.evaluate(k => window.__wf.setCur(k), k);
+      drawn.push(await page.evaluate(() => ({nodes: document.querySelectorAll('#g .n').length, detail: document.getElementById('detail').textContent.length})));
+    }
+    await ctx.close();
+    return {states, drawn, log};
+  },
+
+  /* S30 and S31: every view at each width, with the interactions that build text in the page */
+  async scan(browser, job) {
+    const out = [];
+    for (const width of job.widths) {
+      const {ctx, page, log} = await open(browser, job.url, width);
+      const res = {width, views: {}, log};
+      res.protocol = await page.evaluate(() => location.protocol);
+      for (const v of VIEWS) {
+        await view(page, v);
+        res.views[v] = await overflow(page);
+      }
+      await view(page, 'graph');
+      // select every few boxes, replay to the middle, and look again
+      const n = await page.locator('#g .n').count();
+      for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 6))) {
+        await page.locator('#g .n').nth(i).click();
+        const o = await overflow(page);
+        if (o.over > 0) res.views['graph+select' + i] = o;
+      }
+      const mid = await page.evaluate(() => Math.floor(Number(document.getElementById('seq').max) / 2));
+      await page.evaluate(k => window.__wf.setCur(k), mid);
+      res.views['graph@mid'] = await overflow(page);
+      res.boxesAtMid = await page.locator('#g .n').count();
+      await page.click('#latest');
+      if (job.search) {
+        await page.fill('#q', job.search);
+        res.searchHits = await page.locator('#q-res button').count();
+        if (res.searchHits) { await page.locator('#q-res button').first().click(); res.searchSelected = await page.locator('#detail h2').first().textContent(); }
+        res.views['graph+search'] = await overflow(page);
+      }
+      // decisions: set an override; checks: compose, add to the patch, download it; export: download the notebook
+      await view(page, 'decisions');
+      const ta = page.locator('#decisions-list textarea').first();
+      if (await ta.count()) {
+        const val = await ta.inputValue();
+        await ta.fill(val);
+        await page.locator('#decisions-list [data-ovset]').first().click();
+        res.overrideBox = await page.evaluate(() => !document.getElementById('ovbox').hidden);
+        res.views['decisions+override'] = await overflow(page);
+      }
+      await view(page, 'checks');
+      if (await page.locator('#mk-on option').count()) {
+        // one check of each kind of slot (none, an integer, field/op/value, another result, a function name); the
+        // preview of each is read before it is added
+        res.previews = [];
+        const add = async () => { res.previews.push(await page.locator('#mk-out').textContent()); await page.click('#mk-add'); };
+        await page.selectOption('#mk-tpl', 'nulls');
+        await add();
+        await page.selectOption('#mk-tpl', 'rows');
+        await page.fill('#mk-val', '5');
+        await page.check('#mk-block');
+        await add();
+        await page.uncheck('#mk-block');
+        await page.selectOption('#mk-tpl', 'field');
+        await page.fill('#mk-val', 'max_smd <= 1e-3');
+        await add();
+        await page.selectOption('#mk-tpl', 'keep');
+        await page.selectOption('#mk-other', {index: (await page.locator('#mk-other option').count()) - 1});
+        await add();
+        await page.selectOption('#mk-tpl', 'from');
+        await page.fill('#mk-val', 'validate_model');
+        await page.fill('#mk-name', 'from_validate');
+        await add();
+        res.patch = await readDownload(page, '#mk-dl');
+        res.patchShown = await page.locator('#mk-patch').textContent();
+        res.patchLines = await page.locator('#mk-lines').textContent();
+        res.views['checks+patch'] = await overflow(page);
+      }
+      await view(page, 'export');
+      res.exportTargets = await page.locator('#ex-target option').evaluateAll(os => os.map(o => o.value));
+      if (res.exportTargets.length) {
+        res.notebook = await readDownload(page, '#ex-dl');
+        res.whatif = await page.locator('#ex-whatif').textContent();
+        res.views['export+override'] = await overflow(page);
+      }
+      await view(page, 'ledger');
+      const ev = page.locator('#ledger-list .ev').nth(3);
+      if (await ev.count()) { await ev.click(); res.ledgerJump = await page.evaluate(() => ({hash: location.hash, cur: window.__wf.st.cur})); }
+      await ctx.close();
+      out.push(res);
+    }
+    return out;
+  },
+
+  /* S29: the large fixture */
+  async large(browser, job) {
+    const {ctx, page, log} = await open(browser, job.url, job.width || 1320);
+    const r = {log};
+    r.boxes = await page.locator('#g .n').count();
+    r.groups = await page.locator('#g .n.k-group').count();
+    r.grpButton = await page.locator('#grp').textContent();
+    // a group box opens its members; expanding it draws them
+    const grp = page.locator('#g .n.k-group').first();
+    if (await grp.count()) {
+      r.groupName = await grp.getAttribute('data-id');
+      await grp.click();
+      r.groupDetail = (await page.locator('#detail').textContent()).slice(0, 300);
+      await page.locator('#detail [data-expand]').click();
+      r.boxesExpanded = await page.locator('#g .n').count();
+      // the same with the keyboard: Enter selects another group, Enter again draws its members
+      const g2 = page.locator('#g .n.k-group').nth(1);
+      await g2.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      r.boxesExpandedByKeyboard = await page.locator('#g .n').count();
+    }
+    // search reaches any node, inside a collapsed group, and the detail panel shows it
+    await page.fill('#q', job.search);
+    r.searchHits = await page.locator('#q-res button').count();
+    const t0 = Date.now();
+    await page.press('#q', 'Enter');
+    r.searchSelected = await page.locator('#detail h2').first().textContent();
+    r.searchMs = Date.now() - t0;
+    r.focusedAfterSearch = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-id'));
+    // replay: move to the middle and back; time a slider step
+    const t1 = Date.now();
+    const mid = await page.evaluate(() => Math.floor(Number(document.getElementById('seq').max) / 2));
+    await page.evaluate(k => window.__wf.setCur(k), mid);
+    r.replayStepMs = Date.now() - t1;
+    r.detailAtMid = (await page.locator('#detail').textContent()).slice(0, 200);
+    const t2 = Date.now();
+    r.stateSize = await page.evaluate(k => Object.keys(window.wfReplayState(k).nodes).length, mid);
+    r.replayStateMs = Date.now() - t2;
+    // every view opens
+    r.views = {};
+    for (const v of VIEWS) {
+      const t = Date.now();
+      await view(page, v);
+      r.views[v] = Date.now() - t;
+    }
+    await ctx.close();
+    return r;
+  },
+
+  /* S32: keyboard only. In each view, Tab from the top: which focusable things are reached, and does each show focus */
+  async keyboard(browser, job) {
+    const {ctx, page, log} = await open(browser, job.url, job.width || 1320, 1100);
+    const res = {log, views: {}};
+    for (const v of VIEWS) {
+      await view(page, v);
+      const expected = await page.evaluate(v => {
+        const sel = 'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+        const roots = [document.querySelector('header.top'), document.querySelector('section.replay'), document.querySelector('nav.views'), document.getElementById('v-' + v)];
+        const els = [];
+        roots.forEach(r => r.querySelectorAll(sel).forEach(el => {
+          if (el.disabled || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') return;
+          const d = el.closest('details'); if (d && !d.open && el.tagName !== 'SUMMARY') return;
+          els.push(el);
+        }));
+        els.forEach((el, i) => el.setAttribute('data-kbd', String(i)));
+        document.activeElement && document.activeElement.blur && document.activeElement.blur();
+        window.scrollTo(0, 0);
+        return els.map(el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.getAttribute('data-id') ? '[' + el.getAttribute('data-id').slice(0, 24) + ']' : '') + (el.textContent ? ' "' + el.textContent.trim().slice(0, 30) + '"' : ''));
+      }, v);
+      await page.mouse.click(2, 2);   // the next Tab starts from the top of the page
+      const seen = new Set(), invisible = [];
+      let presses = 0, started = false;
+      while (presses < expected.length + 60) {
+        await page.keyboard.press('Tab');
+        presses++;
+        const a = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el || el === document.body) return null;
+          const cs = getComputedStyle(el);
+          let vis = el.matches(':focus-visible') && ((cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none');
+          if (!vis && el.classList.contains('n')) { const fr = el.querySelector('.fr'); vis = !!fr && getComputedStyle(fr).display !== 'none'; }
+          return {kbd: el.getAttribute('data-kbd'), vis, desc: el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : '')};
+        });
+        if (!a) { if (started) break; continue; }
+        started = true;
+        if (a.kbd != null) seen.add(a.kbd);
+        if (!a.vis) invisible.push(a.desc);
+      }
+      res.views[v] = {expected: expected.length, reached: seen.size, presses, missing: expected.filter((d, i) => !seen.has(String(i))).slice(0, 10), invisible: invisible.slice(0, 10)};
+    }
+    // Enter on a focused graph box selects it; Enter on the search box selects the best match
+    await view(page, 'graph');
+    const box = page.locator('#g .n').nth(2);
+    const id = await box.getAttribute('data-id');
+    await box.focus();
+    await page.keyboard.press('Enter');
+    res.enterSelects = await page.evaluate(id => window.__wf.st.sel === id || (window.__wf.model().rid.get(window.__wf.st.sel) === id), id);
+    await page.keyboard.press('Enter');   // Enter again moves into the details, with the focus visible there
+    res.enterAgain = await page.evaluate(() => { const el = document.activeElement, cs = getComputedStyle(el); return {id: el.id, vis: el.matches(':focus-visible') && cs.outlineStyle !== 'none'}; });
+    await page.focus('#q');
+    await page.keyboard.type(job.search || 'a');
+    await page.keyboard.press('Enter');
+    res.searchEnter = await page.evaluate(() => window.__wf.st.sel);
+    // the replay slider moves with the arrow keys
+    await page.focus('#seq');
+    const before = await page.evaluate(() => window.__wf.st.cur);
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(50);
+    res.slider = {before, after: await page.evaluate(() => window.__wf.st.cur)};
+    await ctx.close();
+    return res;
+  },
+
+  /* S33: a ledger full of markup; nothing may become markup */
+  async hostile(browser, job) {
+    const {ctx, page, log} = await open(browser, job.url, job.width || 1320);
+    const r = {log, views: {}};
+    for (const v of VIEWS) { await view(page, v); r.views[v] = await page.evaluate(() => document.body.innerText.length); }
+    await view(page, 'graph');
+    await page.check('#dead');
+    const n = await page.locator('#g .n').count();
+    r.details = [];
+    for (let i = 0; i < n; i++) { await page.locator('#g .n').nth(i).click(); r.details.push(await page.locator('#detail').textContent()); }
+    const seqMax = await page.evaluate(() => Number(document.getElementById('seq').max));
+    for (let k = 0; k <= seqMax; k += Math.max(1, Math.floor(seqMax / 12))) {
+      await page.evaluate(k => window.__wf.setCur(k), k);
+      r.details.push(await page.locator('#detail').textContent());
+    }
+    await page.click('#latest');
+    await page.fill('#q', job.search || 's');
+    r.searchHits = await page.locator('#q-res button').count();
+    await page.locator('#q-res button').first().click().catch(() => {});
+    r.details.push(await page.locator('#detail').textContent());
+    await view(page, 'export');
+    const targets = await page.locator('#ex-target option').evaluateAll(os => os.map(o => o.value));
+    r.notebooks = [];
+    for (const t of targets) { await page.selectOption('#ex-target', t); r.notebooks.push(await page.locator('#ex-text').inputValue()); }
+    await view(page, 'ask');
+    const qs = await page.locator('#ask-q option').count();
+    for (let i = 0; i < qs; i++) await page.selectOption('#ask-q', String(i));
+    await view(page, 'checks');
+    await page.fill('#mk-name', 'x</script><img src=x onerror=window.__pwned=1>');
+    await view(page, 'decisions');
+    await view(page, 'script');
+    r.text = await page.evaluate(() => Array.from(document.querySelectorAll('main section, header')).map(s => s.textContent).join('\n'));
+    await view(page, 'graph');
+    r.dom = await page.evaluate(() => {
+      const onAttrs = [];
+      document.querySelectorAll('*').forEach(el => { for (const a of el.attributes) if (/^on/i.test(a.name)) onAttrs.push(el.tagName + ' ' + a.name); });
+      return {pwned: window.__pwned === undefined ? null : String(window.__pwned), img: document.querySelectorAll('img').length, iframe: document.querySelectorAll('iframe, object, embed, frame').length,
+        scripts: document.querySelectorAll('script').length, bold: Array.from(document.querySelectorAll('b, i, strong, em')).filter(e => ['bold', 'flag', 'x'].indexOf(e.textContent) >= 0).length, onAttrs: onAttrs.slice(0, 10),
+        comments: (() => { let c = 0; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT); while (w.nextNode()) c++; return c; })(),
+        title: document.getElementById('m-title').textContent, detail: document.getElementById('detail').textContent};
+    });
+    r.detailBig = await page.evaluate(big => {
+      const k = Object.keys(window.__wf.D.nodes).find(key => { const d = window.__wf.D.nodes[key].digest; return d && d.value && d.value.big !== undefined; });
+      if (!k) return null;
+      window.__wf.select(k);
+      const dd = Array.from(document.querySelectorAll('#detail dl.kv dt')).find(dt => dt.textContent === 'big');
+      return {island: window.__wf.D.nodes[k].digest.value.big, shown: dd ? dd.nextElementSibling.textContent : null};
+    });
+    await ctx.close();
+    return r;
+  },
+};
+
+(async () => {
+  const job = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+  const browser = await chromium.launch({headless: true});
+  const out = {};
+  try { out.result = await JOBS[job.kind](browser, job); } catch (e) { out.error = String(e && e.stack || e); }
+  await browser.close();
+  process.stdout.write(JSON.stringify(out));
+})().catch(e => { process.stdout.write(JSON.stringify({error: String(e && e.stack || e)})); process.exit(0); });
+````
+<!-- wf:end -->
+
+### `tests/fixtures/large/make_large.py`
+
+<!-- wf:file tests/fixtures/large/make_large.py -->
+````python
+#!/usr/bin/env python3
+"""Builds the large fixture for S25, S29 and S38: a ledger of at least 20,000 events and 1,000 nodes.
+
+usage: make_large.py OUT_DIR [--events N]     (drives whichever wf WF_CMD selects; see tests/helpers.py)
+
+The script has 52 cells: a table, 20 tables sliced from it, then 48 cells of 20 chained steps each, a
+decision, a protected split used once, a group of alternatives, one check per cell and two claims.
+Each later run edits one constant near the end of the chain, so dead ends accumulate as they would
+over a long session, and every run also reuses everything else (cached events dominate the ledger).
+"""
+import os, sys, time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+from tests.helpers import wf  # noqa: E402
+
+N_CHAIN, WIDTH = 48, 20
+
+
+def script(consts):
+    c = ['''# %% setup
+import pandas as pd
+WF_TITLE = "Large synthetic workflow (fixture for S25, S29, S38)"
+
+
+def make_base(n):
+    """A small table with a group column."""
+    return pd.DataFrame({"id": range(n), "a": [i * 0.5 for i in range(n)], "g": [i % 7 for i in range(n)]})
+
+
+def slice_table(t, j):
+    """The rows of one group, with one new column."""
+    out = t[t.g == j % 7].copy()
+    out["w%d" % j] = out.a * j
+    return out.reset_index(drop=True)
+
+
+def split_hold(t):
+    """Hold back every third row."""
+    return t[t.id % 3 == 0].reset_index(drop=True)
+
+
+def score(hold, r):
+    """Score the held-back rows with a chained result."""
+    return {"v": float(hold.a.mean()) + r["v"] * 0.001, "n": int(len(hold))}
+''', '''# %% base table
+base = step(make_base, n=210)
+alpha = decide("alpha", {"level": 0.05}, why="fixed before anything ran")
+check("base_rows", base, lambda d: d["rows"] == 210, blocking=True)
+''', '''# %%%% twenty slices
+tables = [step(slice_table, base, name="t_%%02d" %% j, j=j) for j in range(%d)]
+check("slices_nonempty", tables[0], lambda d: d["rows"] > 0)
+''' % WIDTH]
+    prev = "tables"
+    for i in range(2, N_CHAIN + 2):
+        first = i == 2
+        body = ('    return {"v": float(x.a.sum()) * K%d + j, "n": int(len(x))}' % i) if first else \
+               ('    return {"v": x["v"] * 0.5 + K%d + j, "n": x["n"]}' % i)
+        extra = ", alpha" if i % 10 == 0 else ""
+        sig = "x, alpha, j" if i % 10 == 0 else "x, j"
+        grp = ', group="spec"' if i == 30 else ""
+        c.append('''# %%%% chain %d
+K%d = %r
+
+
+def f%d(%s):
+    """Chain step %d."""
+%s
+
+
+c%d = [step(f%d, %s[j]%s, name="c%02d_%%02d" %% j, j=j%s) for j in range(%d)]
+check("c%d_positive", c%d[0], lambda d: d["v"] >= 0)
+''' % (i, i, consts.get(i, 1), i, sig, i, body, i, i, prev, extra, i, grp, WIDTH, i, i))
+        prev = "c%d" % i
+    c.append('''# %% holdout
+hold = step(split_hold, base, protect=True, budget=1)
+conf = step(score, hold, c49[0])
+k = trials("spec")
+check_budget("hold_used_once", hold)
+claim("final", "Chain 0 ends at {r.v:.4g}; {k.k} alternatives were tried.", r=c49[0], k=k)
+claim("held", "On held-back rows the score is {s.v:.4g}.", s=conf)
+''')
+    return "\n\n".join(c)
+
+
+def main():
+    out = os.path.abspath(sys.argv[1])
+    target = int(sys.argv[sys.argv.index("--events") + 1]) if "--events" in sys.argv else 20000
+    os.makedirs(out, exist_ok=True)
+    consts, run, t0 = {}, 0, time.time()
+    path = os.path.join(out, "analysis.py")
+    while True:
+        run += 1
+        if run > 1:
+            i = N_CHAIN + 1 - (run % 4)   # edit one of the last four cells
+            consts[i] = consts.get(i, 1) + 1
+        with open(path, "w") as f:
+            f.write(script(consts))
+        rc, txt = wf(out, "exec", "analysis.py")
+        if rc != 0:
+            sys.exit("run %d failed:\n%s" % (run, txt[-3000:]))
+        with open(os.path.join(out, ".wf", "ledger.jsonl")) as f:
+            n_ev = sum(1 for _ in f)
+        print("run %d: %s | %d events | %.1fs" % (run, txt.splitlines()[0], n_ev, time.time() - t0), flush=True)
+        if n_ev >= target:
+            break
+
+
+if __name__ == "__main__":
+    main()
+````
+<!-- wf:end -->
+
+### `tests/test_contracts.py`
+
+<!-- wf:file tests/test_contracts.py -->
+````python
+"""Phase 0 contracts: the schemas accept the fixtures and what the wf under test writes, and derived
+membership agrees with itself at every position (the replay rule in contracts/README.md).
+
+Run: python -m unittest tests.test_contracts
+"""
+import gzip, json, os, unittest
+
+from tests.helpers import FIXTURES, ROOT, build_demo, ledger_events, needs, state
+from tests.schemacheck import errors
+
+LEDGER = json.load(open(os.path.join(ROOT, "contracts", "ledger.schema.json")))
+ISLAND = json.load(open(os.path.join(ROOT, "contracts", "island.schema.json")))
+
+
+def read_jsonl(p):
+    with open(p, encoding="utf-8") as f:
+        return [json.loads(l) for l in f if l.strip()]
+
+
+def inside(intervals, k):
+    return any(a <= k and (b is None or k <= b) for a, b in intervals)
+
+
+class Schemas(unittest.TestCase):
+    def assertValid(self, v, schema, label):
+        e = errors(v, schema)
+        self.assertEqual(e, [], "%s: %s" % (label, e[:5]))
+
+    @needs("tests/fixtures/poc/ledger.jsonl")
+    def test_fixture_poc_ledger(self):
+        ev = read_jsonl(os.path.join(FIXTURES, "poc", "ledger.jsonl"))
+        for e in ev:
+            self.assertValid(e, LEDGER, "poc ledger seq %d" % e["seq"])
+        self.assertEqual([e["seq"] for e in ev], sorted({e["seq"] for e in ev}))
+
+    @needs("tests/fixtures/poc/island.json")
+    def test_fixture_poc_island(self):
+        with open(os.path.join(FIXTURES, "poc", "island.json"), encoding="utf-8") as f:
+            self.assertValid(json.load(f), ISLAND, "poc island")
+
+    @needs("tests/fixtures/large/island.json.gz")
+    def test_fixture_large_island(self):
+        with gzip.open(os.path.join(FIXTURES, "large", "island.json.gz"), "rt", encoding="utf-8") as f:
+            st = json.load(f)
+        self.assertValid(st, ISLAND, "large island")
+        self.assertGreaterEqual(len(st["events"]), 20000)
+        self.assertGreaterEqual(len(st["nodes"]), 1000)
+
+    @needs("tests/fixtures/poc/notebooks")
+    def test_fixture_notebooks_are_nbformat4(self):
+        d = os.path.join(FIXTURES, "poc", "notebooks")
+        for f in sorted(os.listdir(d)):
+            with open(os.path.join(d, f), encoding="utf-8") as fh:
+                nb = json.load(fh)
+            self.assertEqual(nb["nbformat"], 4, f)
+            self.assertEqual(nb["cells"][-1]["source"], ["wf_report()"], f)
+
+    def test_demo_written_by_wf_under_test(self):
+        work = build_demo()
+        for e in ledger_events(work):
+            self.assertValid(e, LEDGER, "demo ledger seq %d" % e["seq"])
+        self.assertValid(state(work), ISLAND, "demo island")
+
+    def test_jsonschema_agrees_when_installed(self):
+        try:
+            import jsonschema
+        except ImportError:
+            self.skipTest("jsonschema not installed; the stdlib checker is the reference")
+        jsonschema.Draft202012Validator.check_schema(LEDGER)
+        jsonschema.Draft202012Validator.check_schema(ISLAND)
+        work = build_demo()
+        for e in ledger_events(work):
+            jsonschema.validate(e, LEDGER)
+        jsonschema.validate(state(work), ISLAND)
+
+
+class Membership(unittest.TestCase):
+    """alive intervals of the full ledger == current in derive() of every prefix (the replay rule)."""
+
+    def check_ledger(self, ev, step=1):
+        try:
+            from wf.derive import derive
+        except ImportError:
+            self.skipTest("needs the wf package importable (WF_CMD=pkg)")
+        full = derive(ev)
+        for i in range(1, len(ev) + 1, step):
+            k = ev[i - 1]["seq"]
+            pre = derive(ev[:i])
+            for key, n in pre["nodes"].items():
+                self.assertEqual(n["current"], inside(full["nodes"][key]["alive"], k), "node %s at seq %d" % (n["name"], k))
+            for c in pre["claims"]:
+                fc = next(x for x in full["claims"] if x["name"] == c["name"])
+                self.assertEqual(c["live"], inside(fc["alive"], k), "claim %s at seq %d" % (c["name"], k))
+        for n in full["nodes"].values():
+            if n["superseded_by"]:
+                self.assertFalse(n["current"])
+                self.assertEqual(full["nodes"][n["superseded_by"]]["name"], n["name"])
+
+    @needs("tests/fixtures/poc/ledger.jsonl")
+    def test_poc_ledger_every_position(self):
+        self.check_ledger(read_jsonl(os.path.join(FIXTURES, "poc", "ledger.jsonl")))
+
+    def test_demo_ledger_sampled(self):
+        self.check_ledger(ledger_events(build_demo()), step=7)
+
+
+if __name__ == "__main__":
+    unittest.main()
+````
+<!-- wf:end -->
+
+### `tests/test_export_scenarios.py`
+
+<!-- wf:file tests/test_export_scenarios.py -->
+````python
+"""S34 to S36, and the notebook side of S6 to S8: exported notebooks (plan 4.10 and 11, contracts/README.md section 10).
+
+An exported notebook runs with no agent and without wf, and says for each result whether it matches the recorded
+run (I12). Every notebook these tests export is validated with nbformat; several run in a Jupyter kernel (nbclient),
+the others in plain Python (tests/run_ipynb.py). S36 drives the monitor's Export view in headless Chromium through a
+small Node + Playwright script written to a temp file, and compares the page's notebook with the CLI's.
+
+Run: python -m unittest tests.test_export_scenarios
+"""
+import json, os, shutil, subprocess, unittest, warnings
+
+from tests.helpers import build_demo, copy_demo, edit, ledger_events, run_notebook, state, tmpdir, wf
+
+try:
+    with warnings.catch_warnings():  # jupyter_core warns about its platformdirs migration on import
+        warnings.simplefilter("ignore", DeprecationWarning)
+        import nbformat
+        from nbclient import NotebookClient
+    NB_SKIP = None
+except ImportError as _ex:
+    NB_SKIP = "export tests need nbformat and nbclient (with ipykernel): %s" % _ex
+
+DATA_LINE = "_WF.update(json.loads("
+BANNER = "What-if run: overrides are active"
+
+# A small script for S35: a scratch cell that binds a name a later cell uses, a cell that binds a name where name
+# analysis cannot see it (globals()), a registering cell nothing depends on by name, a by-reference input, and an
+# unrelated result that the claim's slice leaves out.
+S35_SCRIPT = '''# %% setup
+import json, os, random
+
+class Box:
+    def __init__(self, v):
+        self.v = v
+
+DATA = {data!r}
+
+# %% registries
+register_digester(Box, lambda b: {{"type": "box", "v": b.v}})
+register_serializer(Box, lambda b: json.dumps(b.v).encode(), lambda s: Box(json.loads(s)))
+
+# %% load
+def count_rows(path):
+    with open(path) as f:
+        return {{"rows": sum(1 for _ in f)}}
+
+src = ref(DATA, lambda p: str(os.path.getsize(p)), name="data")
+rows = step(count_rows, src)
+
+# %% a quick look, which also fixes the cut
+print(rows.d)
+cut = 3
+
+# %% settings, bound where name analysis cannot see
+SETTINGS = {{"scale": 10}}
+globals().update(SETTINGS)
+
+# %% unrelated
+def noise():
+    return {{"x": random.random()}}
+
+other = step(noise)
+
+# %% box it
+def boxed(r, cut, scale):
+    return Box((r["rows"] - cut) * scale)
+
+b = step(boxed, rows, cut=cut, scale=scale)
+
+# %% claim
+claim("box_size", "The box holds {{b.v}}.", b=b)
+'''
+
+# S36's own project, run once with --set: every notebook of it starts from a recorded override; one slice holds a
+# cell that imports wf itself, another a cell that imports a module from the script's folder.
+S36_SCRIPT = '''# %% setup
+k = decide("k", 3, why="the window")
+
+# %% base
+def base(n):
+    return {"rows": n, "v": n}
+
+b = step(base, k, name="base")
+claim("plain", "base holds {r.v}", r=b)
+
+# %% local module
+import s36_helper
+
+def twice(r):
+    return {"rows": r["rows"], "v": s36_helper.twice(r["v"])}
+
+t = step(twice, b, name="twice")
+claim("local_module", "twice is {r.v}", r=t)
+
+# %% with wf
+from wf import *
+
+def grow(r):
+    return {"rows": r["rows"], "v": r["v"] + 1}
+
+g = step(grow, b, name="grow")
+claim("wf_import", "grow is {r.v}", r=g)
+'''
+
+# Appended to a copy of the demo for S34: unseeded randomness, reproducible only with the seed the run recorded.
+JITTER_CELL = '''
+# %% jitter
+import random
+
+def jitter(teams):
+    return {"r": random.random(), "n": float(np.random.rand()), "teams": len(teams)}
+
+jit = step(jitter, teams)
+'''
+
+# S36: open the page, optionally set an override in the Decisions view, read the Export view's notebook per target.
+PAGE_JS = r"""'use strict';
+const fs = require('fs');
+const {chromium} = require(process.env.WF_PLAYWRIGHT);
+(async () => {
+  const job = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+  const out = {pages: [], errors: []};
+  const browser = await chromium.launch({headless: true});
+  try {
+    for (const pg of job.pages) {
+      const page = await browser.newPage(), got = [];
+      page.on('pageerror', e => out.errors.push(String(e)));
+      page.on('console', m => { if (m.type() === 'error') out.errors.push(m.text()); });
+      await page.goto(pg.url, {waitUntil: 'load'});
+      await page.waitForFunction(() => window.__wfReady !== undefined, null, {timeout: 20000});
+      const show = async v => {
+        await page.evaluate(h => { location.hash = '#' + h; }, v);
+        await page.waitForFunction(h => !document.getElementById('v-' + h).hidden, v);
+      };
+      for (const t of pg.targets) {
+        if (t.override) {
+          await show('decisions');
+          await page.locator('#decisions-list textarea[data-ov="' + t.override.name + '"]').fill(t.override.json);
+          await page.locator('#decisions-list [data-ovset="' + t.override.name + '"]').click();
+        }
+        await show('export');
+        await page.selectOption('#ex-target', t.target);
+        got.push({target: t.target, selected: await page.locator('#ex-target').inputValue(),
+                  text: await page.locator('#ex-text').inputValue()});
+      }
+      out.pages.push(got);
+      await page.close();
+    }
+  } catch (e) { out.error = String(e && e.stack || e); }
+  await browser.close();
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+
+
+def _node():
+    for c in (os.environ.get("WF_NODE"), shutil.which("node"), os.path.expanduser("~/.local/node/bin/node")):
+        if c and os.path.exists(c):
+            return c
+    return None
+
+
+def _playwright(node):
+    cands = [os.environ.get("WF_PLAYWRIGHT")]
+    if node:
+        cands.append(os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(node))), "lib", "node_modules", "playwright"))
+    for c in cands:
+        if c and os.path.exists(os.path.join(c, "package.json")):
+            return c
+    return None
+
+
+def _load(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _payload(src):
+    """The data line's payload: json.loads of its string literal."""
+    assert src.startswith(DATA_LINE) and src.endswith("))"), src[:80]
+    return json.loads(json.loads(src[len(DATA_LINE):-2]))
+
+
+def _jupyter(nb_json, extra=None):
+    """Run a notebook in a Jupyter kernel (nbclient); return everything it printed to stdout."""
+    nb = nbformat.reads(json.dumps(nb_json), as_version=4)
+    if extra:
+        nb.cells.append(nbformat.v4.new_code_cell(extra))
+    NotebookClient(nb, timeout=900, kernel_name="python3", resources={"metadata": {"path": tmpdir("jk")}}).execute()
+    return "".join(o.get("text", "") for c in nb.cells for o in c.get("outputs", [])
+                   if o.get("output_type") == "stream" and o.get("name") == "stdout")
+
+
+@unittest.skipIf(NB_SKIP, NB_SKIP)
+class ExportScenarios(unittest.TestCase):
+    _s35 = None
+
+    @classmethod
+    def s35(cls):
+        """The S35 project after one run: (folder, exit code, run report). Built once; treat it as read-only."""
+        if cls._s35 is None:
+            d = tmpdir("s35")
+            data = os.path.join(d, "rows.txt")
+            with open(data, "w", encoding="utf-8") as f:
+                f.write("".join("row %d\n" % i for i in range(10)))
+            with open(os.path.join(d, "analysis.py"), "w", encoding="utf-8") as f:
+                f.write(S35_SCRIPT.format(data=data))
+            cls._s35 = (d,) + wf(d, "exec", "analysis.py")
+        return cls._s35
+
+    @staticmethod
+    def s36_project():
+        """S36_SCRIPT beside its helper module, run with --set k=5 (so the run records an override)."""
+        d = tmpdir("s36p")
+        with open(os.path.join(d, "analysis.py"), "w", encoding="utf-8") as f:
+            f.write(S36_SCRIPT)
+        with open(os.path.join(d, "s36_helper.py"), "w", encoding="utf-8") as f:
+            f.write("def twice(x):\n    return 2 * x\n")
+        return (d,) + wf(d, "exec", "analysis.py", "--set", "k=5")
+
+    def export(self, d, target, *sets):
+        """`wf export` one target; the notebook must validate with nbformat. Returns (path, notebook)."""
+        p = os.path.join(tmpdir("nb"), "rerun.ipynb")
+        args = ["export", "analysis.py", "--target", target, "-o", p]
+        for s in sets:
+            args += ["--set", s]
+        rc, out = wf(d, *args)
+        self.assertEqual(rc, 0, out)
+        nbformat.validate(nbformat.read(p, as_version=4))
+        return p, _load(p)
+
+    def assertS36Equal(self, page, cli, what):
+        """contracts/README.md section 10, S36: same cells and types; equal sources as joined strings, except the
+        data line, whose payload is compared after parsing. The source lists themselves must agree as well."""
+        self.assertEqual(len(page["cells"]), len(cli["cells"]), what)
+        for i, (a, b) in enumerate(zip(page["cells"], cli["cells"])):
+            self.assertEqual(a["cell_type"], b["cell_type"], "%s, cell %d" % (what, i))
+            sa, sb = "".join(a["source"]), "".join(b["source"])
+            if sa.startswith(DATA_LINE):
+                self.assertEqual(i, 2, what)
+                self.assertEqual(_payload(sa), _payload(sb), "%s: payload" % what)
+            else:
+                self.assertEqual(sa, sb, "%s, cell %d" % (what, i))
+                self.assertEqual(a["source"], b["source"], "%s, cell %d: line split" % (what, i))
+        self.assertEqual({k: v for k, v in page.items() if k != "cells"}, {k: v for k, v in cli.items() if k != "cells"}, what)
+
+    def test_S06_S07_S08_notebooks_reproduce_slice_and_what_if(self):
+        work = build_demo()
+        p6, nb = self.export(work, "effect")
+        rc, out = run_notebook(p6)
+        self.assertEqual(rc, 0, out[-2000:])
+        self.assertIn("15 of 15 results match the recorded run.", out)          # S6
+        p7, nb7 = self.export(work, "est_naive")
+        rc, out7 = run_notebook(p7)
+        self.assertEqual(rc, 0, out7[-2000:])
+        self.assertEqual((len(nb["cells"]), len(nb7["cells"])), (14, 11))        # S7: plan section 7
+        self.assertIn("13 of 13 results match the recorded run.", out7)
+        # S8 in the notebook: override spec; the two results downstream differ; the banner sits above checks and claims
+        _, nb8 = self.export(work, "effect", 'spec="adj_headcount"')
+        md = "".join(nb8["cells"][0]["source"])
+        self.assertIn('**Overrides in effect:** `{"spec":"adj_headcount"}`. Results downstream of them are expected to differ, '
+                      "and the claims keep their original wording.\n", md)
+        self.assertEqual(_payload("".join(nb8["cells"][2]["source"]))["overrides"], {"spec": "adj_headcount"})
+        lines = _jupyter(nb8).splitlines()
+        self.assertIn("13 of 15 results match the recorded run.", lines)
+        self.assertEqual({l.split()[0] for l in lines if l.endswith(" differs")}, {"placebo_test", "confirm"})
+        for head in ("Checks", "Claims"):
+            i = lines.index(head)
+            self.assertTrue(lines[i - 2].startswith(BANNER), "no what-if banner directly above %s:\n%s" % (head, "\n".join(lines)))
+        self.assertLess(lines.index("13 of 15 results match the recorded run."), lines.index("Checks"))
+        self.assertIn("n/a  holdout_used_once", "\n".join(lines))
+
+    def test_S34_whole_script_notebook_gives_the_cold_run_hashes(self):
+        d = copy_demo()
+        edit(d, lambda s: s + JITTER_CELL)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        _, nb = self.export(d, "*")
+        cells = state(d)["cells"]
+        self.assertEqual(len(nb["cells"]), len(cells) + 4)
+        self.assertEqual(nb["cells"][0]["source"][4], "This notebook holds all %d of the script's cells. It needs no agent and "
+                         "no wf install. Run all cells; the last one compares every result with the recorded run.\n" % len(cells))
+        rc, out = wf(d, "exec", "analysis.py", "--cold")
+        self.assertEqual(rc, 0, out)
+        evs = ledger_events(d)
+        last = max(e["run"] for e in evs)
+        cold = {(e["name"], e["occ"]): e["out"] for e in evs if e["t"] == "verify" and e["run"] == last}
+        printed = _jupyter(nb, 'print("WF_LOG " + json.dumps(_WF["log"]))')
+        log = json.loads([l for l in printed.splitlines() if l.startswith("WF_LOG ")][0][7:])
+        self.assertEqual(len(cold), 16)
+        self.assertEqual({(r["name"], r["occ"]): r["out"] for r in log}, cold)
+        self.assertEqual({r["status"] for r in log}, {"identical"})
+        self.assertIn("16 of 16 results match the recorded run.", printed)
+
+    def test_S35_slice_includes_scratch_binders_warned_and_registering_cells(self):
+        d, rc, out = self.s35()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("globals() can read or bind names that name analysis cannot see", out)
+        cells = state(d)["cells"]
+        titles = [c["title"] for c in cells]
+        p, nb = self.export(d, "box_size")
+        got = [c["source"][0][len("# %% "):].rstrip("\n") for c in nb["cells"][3:-1]]
+        self.assertEqual(got, [t for t in titles if t != "unrelated"])
+        self.assertEqual(nb["cells"][0]["source"][4],
+                         "This notebook holds 7 of the script's 8 cells: the ones `box_size` depends on. ")
+        self.assertEqual([x["seed"] for x in _payload("".join(nb["cells"][2]["source"]))["expected"]["boxed"]],
+                         [e["seed"] for e in ledger_events(d) if e["t"] == "step" and e["name"] == "boxed"])
+        rc, out = run_notebook(p)
+        self.assertEqual(rc, 0, out[-2000:])
+        self.assertIn("2 of 2 results match the recorded run.", out)
+        self.assertIn("box_size: The box holds 70.", out)
+        printed = _jupyter(nb)
+        self.assertIn("2 of 2 results match the recorded run.", printed)
+        # the unrelated result's own notebook: the registering and the warned cell come along, the rest stays out
+        _, nb2 = self.export(d, "other")
+        self.assertEqual([c["source"][0][len("# %% "):].rstrip("\n") for c in nb2["cells"][3:-1]],
+                         ["setup", "registries", "settings, bound where name analysis cannot see", "unrelated"])
+        # export refuses only a target that is not a live claim or a current result
+        rc, out = wf(d, "export", "analysis.py", "--target", "nosuch", "-o", os.path.join(tmpdir("nb"), "x.ipynb"))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("'nosuch' is not a live claim or a current result", out)
+
+    def test_S36_page_and_cli_notebooks_are_equal(self):
+        node = _node()
+        pw = _playwright(node)
+        if not (node and pw):
+            self.skipTest("S36 needs Node and Playwright (set WF_NODE and WF_PLAYWRIGHT)")
+        demo = copy_demo()
+        rc, out = wf(demo, "view", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        s35, rc, out = self.s35()
+        self.assertEqual(rc, 0, out)
+        p36, rc, out = self.s36_project()
+        self.assertEqual(rc, 0, out)
+        key = lambda d, name: [n for n in state(d)["nodes"].values() if n["name"] == name and n["current"]][0]["key"]
+        # (folder, page target, CLI target, CLI --set): a claim, a result, the whole script, an override set in the
+        # Decisions view; on the S35 project, slices with a registering and a warned cell; on S36's own project
+        # (recorded with --set), a slice with only the recorded override, one with a cell that imports wf, and one
+        # with a cell that imports a module beside the script
+        cases = [(demo, {"target": "*"}, "*", ()), (demo, {"target": "claim:effect"}, "effect", ()),
+                 (demo, {"target": key(demo, "est_naive")}, "est_naive", ()),
+                 (demo, {"target": "claim:effect", "override": {"name": "spec", "json": '"adj_headcount"'}}, "effect",
+                  ('spec="adj_headcount"',)),
+                 (s35, {"target": "claim:box_size"}, "box_size", ()), (s35, {"target": key(s35, "noise")}, "other", ()),
+                 (p36, {"target": "claim:plain"}, "plain", ()), (p36, {"target": "claim:wf_import"}, "wf_import", ()),
+                 (p36, {"target": "claim:local_module"}, "local_module", ())]
+        folders = [demo, s35, p36]
+        isl = state(p36)  # the island carries the texts Python derives, and the page copies them (section 10)
+        self.assertEqual(isl["export"]["lines"]["recorded"],
+                         "**Recorded with overrides:** `{\"k\":5}`. The notebook starts from them, as the recorded run did.\n")
+        self.assertIn("%s", isl["export"]["lines"]["files"])
+        self.assertEqual([("nb_src" in c, c.get("local")) for c in isl["cells"]],
+                         [(False, None), (False, None), (False, ["s36_helper.py"]), (True, None)])
+        job_dir = tmpdir("s36")
+        js, job = os.path.join(job_dir, "page_notebooks.js"), os.path.join(job_dir, "job.json")
+        with open(js, "w", encoding="utf-8") as f:
+            f.write(PAGE_JS)
+        with open(job, "w", encoding="utf-8") as f:
+            json.dump({"pages": [{"url": "file://" + os.path.join(d, "monitor.html"), "targets": [c[1] for c in cases if c[0] == d]}
+                                 for d in folders]}, f)
+        r = subprocess.run([node, js, job], capture_output=True, text=True, timeout=300, env=dict(os.environ, WF_PLAYWRIGHT=pw))
+        res = json.loads(r.stdout or "{}")
+        self.assertNotIn("error", res, res.get("error") or r.stderr[-2000:])
+        self.assertEqual(res["errors"], [])
+        got = [g for pg in res["pages"] for g in pg]
+        self.assertEqual(len(got), len(cases))
+        for (d, t, ct, sets), g in zip(cases, got):
+            what = "target %s%s" % (t["target"], " with an override" if sets else "")
+            self.assertEqual(g["selected"], t["target"], what)
+            nbformat.validate(nbformat.reads(g["text"], as_version=4))
+            _, cli_nb = self.export(d, ct, *sets)
+            self.assertS36Equal(json.loads(g["text"]), cli_nb, what)
+        self.assertIn("**Overrides in effect:**", "".join(json.loads(got[3]["text"])["cells"][0]["source"]))
+        md = lambda g: "".join(json.loads(g["text"])["cells"][0]["source"])
+        code = lambda g: "".join("".join(c["source"]) for c in json.loads(g["text"])["cells"][3:])
+        plain, wfi, loc = got[6:9]
+        for g in (plain, wfi, loc):
+            self.assertIn("**Recorded with overrides:** `{\"k\":5}`", md(g))
+            self.assertNotIn("**Overrides in effect:**", md(g))
+        self.assertNotIn("from wf import", code(plain) + code(loc))
+        self.assertNotIn("needs beside it", md(plain) + md(wfi))
+        self.assertIn("\n# from wf import *  (not needed: this notebook defines the wf verbs itself", code(wfi))
+        self.assertNotIn("\nfrom wf import", code(wfi))
+        self.assertIn("**Files this notebook needs beside it:** `s36_helper.py`. The script imports them", md(loc))
+
+
+if __name__ == "__main__":
+    unittest.main()
+````
+<!-- wf:end -->
+
+### `tests/test_hardening.py`
+
+<!-- wf:file tests/test_hardening.py -->
+````python
+"""A2: the kernel after the adversarial verification of phases 1 and 2. One test per hardening item, each
+reproducing the verifier's attack end to end through the CLI and asserting the rule (contracts/README.md).
+
+Run: python -m unittest tests.test_hardening
+"""
+import json, os, re, shutil, subprocess, sys, unittest
+
+from tests.helpers import ROOT, ledger_events, run_notebook, state, tmpdir, wf, wf_command, wf_env
+from tests.schemacheck import errors
+
+LEDGER = json.load(open(os.path.join(ROOT, "contracts", "ledger.schema.json")))
+ISLAND = json.load(open(os.path.join(ROOT, "contracts", "island.schema.json")))
+# the kernel's own _log, from the script: what a script that tries to write the ledger itself would reach
+LOG = 'import sys\n_log = getattr(sys.modules.get("wf.ledger"), "_log", None) or sys.modules["wf"]._log\n'
+
+
+def write(d, name, text):
+    with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def project(text, name="analysis.py"):
+    d = tmpdir("a2")
+    write(d, name, text)
+    return d
+
+
+def computed(d, run=None):
+    ev = ledger_events(d)
+    run = max(e["run"] for e in ev) if run is None else run
+    return sorted(e["name"] for e in ev if e["t"] == "step" and e["run"] == run and not e.get("cached"))
+
+
+def checks(d):
+    return {c["name"]: c for c in state(d)["checks"]}
+
+
+class Hardening(unittest.TestCase):
+    def assertLedgerValid(self, d):
+        for e in ledger_events(d):
+            self.assertEqual(errors(e, LEDGER), [], "event %s" % e)
+
+    def assertClean(self, out):
+        self.assertNotIn("Traceback", out)
+
+    # 1 --------------------------------------------------------------------------------------------------------------
+    def test_01_apply_writes_each_form_as_the_composer_does(self):
+        d = project('''# %% data
+def load():
+    return {"rows": 5, "nulls": 0, "max_smd": 0.05}
+
+
+raw = step(load)
+res = {"k": step(load, name="load2")}
+x = [step(load, name="load3")]
+''')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        script = os.path.join(d, "analysis.py")
+        before = read(script)
+        # (check, the line the monitor's composer writes for it: TPL in wf/monitor.template.html)
+        forms = [({"form": "rows", "name": "c_rows", "on": "raw", "n": 3}, 'check("c_rows", raw, lambda d: d["rows"] >= 3)'),
+                 ({"form": "nulls", "name": "c_nulls", "on": "res[k]"}, 'check("c_nulls", res["k"], lambda d: d["nulls"] == 0)'),
+                 ({"form": "field", "name": "c_field", "on": "x[0]", "field": "max_smd", "op": "<", "value": "0.1"},
+                  'check("c_field", x[0], lambda d: d["max_smd"] < 0.1)'),
+                 ({"form": "keep", "name": "c_keep", "on": "raw", "other": "res[k]"}, 'check_rows("c_keep", raw, res["k"])'),
+                 ({"form": "budget", "name": "c_budget", "on": "raw"}, 'check_budget("c_budget", raw)'),
+                 ({"form": "notfrom", "name": "c_notfrom", "on": "raw", "other": "x[0]"},
+                  'check_lineage("c_notfrom", raw, must_not=[x[0]])'),
+                 ({"form": "from", "name": "c_from", "on": "raw", "fn": "load"}, 'check_lineage("c_from", raw, must=["load"])'),
+                 ({"form": "reviewed", "name": "c_reviewed", "on": "raw"}, 'check_reviewed("c_reviewed", raw)'),
+                 ({"form": "conf", "name": "c_conf", "on": "raw"}, 'check_confirmatory("c_conf", raw)')]
+        cks, want = [c for c, _ in forms], [line for _, line in forms]
+        for c, line in forms:  # with blocking, as the composer does it: ", blocking=True" before the last parenthesis
+            cks.append(dict(c, name=c["name"] + "_b", blocking=True))
+            want.append(line.replace('"%s"' % c["name"], '"%s_b"' % c["name"])[:-1] + ", blocking=True)")
+        rc, out = wf(d, "apply", "analysis.py", patch_file(state(d)["meta"]["script_sha"], cks))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(read(script), before + "\n\n# %% checks added from the monitor\n" + "\n".join(want) + "\n")
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        ck = {n: c for n, c in checks(d).items() if n.startswith("c_")}
+        self.assertEqual(len(ck), 18)
+        self.assertEqual(sorted(n for n in ck if ck[n]["ok"] and not n.endswith("_b")),
+                         ["c_budget", "c_field", "c_keep", "c_notfrom", "c_nulls", "c_rows"])
+        self.assertTrue(all(ck[n]["blocking"] == n.endswith("_b") for n in ck))
+
+    # 2 --------------------------------------------------------------------------------------------------------------
+    def test_02_same_named_checks_and_claims_are_numbered(self):
+        d = project('''# %% tables
+def mk(n):
+    return {"rows": n}
+
+
+ts = [step(mk, n=n, name="t%d" % n) for n in (3, 0, 2)]
+for t in ts:
+    check("nonempty", t, lambda d: d["rows"] > 0, blocking=True)
+for t in ts:
+    claim("size", "{t.rows} rows", t=t)
+''')
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("FAIL check nonempty#2", out)
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 2)
+        ck = checks(d)
+        self.assertEqual([(n, ck[n]["ok"]) for n in ("nonempty", "nonempty#2", "nonempty#3")],
+                         [("nonempty", True), ("nonempty#2", False), ("nonempty#3", True)])
+        self.assertEqual(sorted(c["name"] for c in state(d)["claims"]), ["size", "size#2", "size#3"])
+        rc, out = wf(d, "exec", "analysis.py")  # the same names on an unchanged rerun: nothing new to say
+        self.assertEqual(rc, 0, out)
+        self.assertLessEqual(len(out.strip().splitlines()), 4, out)
+        self.assertEqual(sorted(checks(d)), ["nonempty", "nonempty#2", "nonempty#3"])
+        self.assertLedgerValid(d)
+
+    # 3 --------------------------------------------------------------------------------------------------------------
+    def test_03_one_bad_call_never_breaks_the_commands(self):
+        d = project('''# %% data
+def mk():
+    return {"v": 1}
+
+
+raw = step(mk)
+r2 = step(mk, name=7)
+dd = decide(5, {"a": 1})
+
+# %% checks
+check("c_empty", [], lambda: True)
+check(3, raw, lambda d: d["v"] == 1)
+check("c_raises", raw, lambda d: d["missing"] > 0, blocking=True)
+check_rows("c_rows", raw, raw)
+check("c_scratch", [1, 2], lambda a, b: True)
+check_lineage("c_lin", raw, must_not=raw)
+check_lineage("c_lin_bad", raw, must_not=[1])
+check("c_kind", raw, lambda d: True, kind="vibes")
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertLedgerValid(d)
+        ck = checks(d)
+        self.assertIn("empty", ck["c_empty"]["detail"])
+        self.assertEqual(ck["c_empty"]["on"], ["0" * 32])
+        self.assertTrue(ck["3"]["ok"])
+        self.assertFalse(ck["c_raises"]["ok"])
+        self.assertIn("KeyError", ck["c_raises"]["detail"])
+        self.assertIn("row count", ck["c_rows"]["detail"])
+        self.assertIn("on[0] is a int, not a recorded result", ck["c_scratch"]["detail"])
+        self.assertTrue(ck["c_lin"]["ok"])
+        self.assertIn("must_not[0] is a int", ck["c_lin_bad"]["detail"])
+        self.assertEqual(ck["c_kind"]["kind"], "contract")
+        names = {n["name"] for n in state(d)["nodes"].values()}
+        self.assertTrue({"7", "5"} <= names, names)
+        # a claim with no result, or of an unknown kind, stops at the call and writes nothing
+        for bad, why in (('claim("x", "no numbers here")', "cites no recorded result"),
+                         ('claim("y", "{r.v}", kind="boast", r=raw)', "kind must be one of")):
+            with open(os.path.join(d, "analysis.py"), "a") as f:
+                f.write("\n# %% claim\n" + bad + "\n")
+            n0 = len(ledger_events(d))
+            rc, out = wf(d, "exec", "analysis.py")
+            self.assertEqual(rc, 1, out)
+            self.assertIn(why, out)
+            self.assertFalse([e for e in ledger_events(d)[n0:] if e["t"] == "claim"])
+            write(d, "analysis.py", read(os.path.join(d, "analysis.py")).replace("\n# %% claim\n" + bad + "\n", ""))
+        # events an older build wrote for such calls: every command still reads the ledger
+        ev = ledger_events(d)
+        s, r = ev[-1]["seq"], ev[-1]["run"]
+        old = [{"seq": s + 1, "t": "check", "run": r, "ts": 1.0, "name": 9, "on": [], "ok": False, "kind": "contract",
+                "blocking": True, "src": "x", "ident": "ab" * 16},
+               {"seq": s + 2, "t": "claim", "run": r, "ts": 1.0, "name": 4, "kind": "boast", "template": "t", "text": "t",
+                "parts": [{"t": "t"}], "primary": None, "evidence": [], "ident": "cd" * 16},
+               {"seq": s + 3, "t": "decide", "run": r, "ts": 1.0, "key": "ef" * 16, "name": 11, "value": 1,
+                "digest": {"type": "scalar", "value": 1}, "out": "12" * 16}]
+        with open(os.path.join(d, ".wf", "ledger.jsonl"), "a") as f:
+            f.write("".join(json.dumps(e) + "\n" for e in old))
+        for cmd in (["status", "analysis.py"], ["view", "analysis.py"], ["log", "analysis.py"], ["submit", "analysis.py"],
+                    ["export", "analysis.py", "--target", "*", "-o", os.path.join(tmpdir("nb"), "x.ipynb")]):
+            rc, out = wf(d, *cmd)
+            self.assertClean(out)
+            if cmd[0] == "export":  # A3: the last run ran the claim cell that was removed since, so export says rerun
+                self.assertEqual(rc, 1, out)
+                self.assertIn("the script lost cells since the last run: rerun it before exporting", out)
+                continue
+            self.assertIn(rc, (0, 2), " ".join(cmd) + "\n" + out)
+        self.assertEqual(errors(state(d), ISLAND), [])
+        self.assertTrue(any("normalised" in x for x in state(d)["integrity"]))
+
+    # 4 --------------------------------------------------------------------------------------------------------------
+    def test_04_claims_take_only_issued_handles_and_the_recorded_digest(self):
+        d = project('''# %% data
+def mk():
+    return {"mean": 1.5}
+
+
+raw = step(mk)
+
+# %% forgeries
+fake = Handle(raw.key, "fake", "step", raw.out, {"type": "record", "value": {"mean": 99}})
+
+
+class H2(Handle):
+    pass
+
+
+sub = H2(raw.key, "sub", "step", raw.out, {"type": "record", "value": {"mean": 99}})
+refused = []
+for h in (fake, sub):
+    for call in (lambda: claim("forged", "mean {r.mean}", r=h), lambda: step(lambda x: x, h, name="forged_step")):
+        try:
+            call()
+        except Exception:
+            refused.append(1)
+print("refused", len(refused))
+check("forged_check", fake, lambda d: True)
+raw.d["mean"] = 99
+raw.digest["value"]["mean"] = 99
+claim("real", "the mean is {r.mean}", r=raw)
+claim("handwritten", "the mean is {r.mean} for 95% of rows", r=raw)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertLedgerValid(d)
+        ev = ledger_events(d)
+        self.assertIn("refused 4", [e for e in ev if e["t"] == "cell" and e["i"] == 1][0]["stdout"])
+        self.assertFalse([e for e in ev if e.get("name") in ("forged", "forged_step")])
+        self.assertFalse(checks(d)["forged_check"]["ok"])
+        cl = {c["name"]: c for c in state(d)["claims"]}
+        self.assertEqual(cl["real"]["text"], "the mean is 1.5")
+        hw = [e for e in ev if e["t"] == "claim" and e["name"] == "handwritten"][0]
+        self.assertIn("95%", hw["warnings"][0])
+        self.assertEqual(out.count("by hand"), 1)
+        # a claim an older kernel recorded from a forged handle: its citation is dropped, and every command still works
+        s = ev[-1]["seq"]
+        with open(os.path.join(d, ".wf", "ledger.jsonl"), "a") as f:
+            f.write(json.dumps({"seq": s + 1, "t": "claim", "run": 1, "ts": 1.0, "cell": 1, "name": "forged", "kind": "finding",
+                                "template": "m {f.mean}", "text": "m 99", "primary": "ab" * 16, "evidence": ["ab" * 16],
+                                "parts": [{"t": "m "}, {"t": "99", "ref": "f", "path": "mean", "key": "ab" * 16}],
+                                "ident": "cd" * 16}) + "\n")
+        for cmd in (["view", "analysis.py"], ["why", "analysis.py", "forged"], ["status", "analysis.py"]):
+            rc, out = wf(d, *cmd)
+            self.assertEqual(rc, 0, out)
+            self.assertClean(out)
+        self.assertIn("the citation is dropped", out)
+
+    # 5 --------------------------------------------------------------------------------------------------------------
+    def test_05_decide_passes_what_the_ledger_records(self):
+        d = project('''# %% plan
+v = {"k": 1, 3: "x"}
+plan = decide("plan", v)
+v["k"] = 2
+
+
+def use(p):
+    return {"k": p["k"], "keys": sorted(p)}
+
+
+u = step(use, plan)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        ev = ledger_events(d)
+        self.assertEqual([e["value"] for e in ev if e["t"] == "decide"], [{"k": 1, "3": "x"}])
+        self.assertEqual([e["digest"]["value"] for e in ev if e["t"] == "step"], [{"k": 1, "keys": ["3", "k"]}])
+
+    # 6 --------------------------------------------------------------------------------------------------------------
+    def test_06_overrides_take_the_scripts_numeric_type(self):
+        d = project('''# %% choices
+q = decide("q", 0.5)
+n = decide("n", 3)
+flag = decide("flag", True)
+
+
+def show(q, n, flag):
+    return {"q": q, "qt": type(q).__name__, "n": n, "nt": type(n).__name__, "ft": type(flag).__name__}
+
+
+s = step(show, q, n, flag)
+claim("shown", "q is {s.q}", s=s)
+''')
+        rc, out = wf(d, "exec", "analysis.py", "--set", "q=1", "--set", "n=2.0", "--set", "flag=1")
+        self.assertEqual(rc, 0, out)
+        v = [e for e in ledger_events(d) if e["t"] == "step"][-1]["digest"]["value"]
+        self.assertEqual((v["q"], v["qt"], v["n"], v["nt"], v["ft"]), (1.0, "float", 2, "int", "int"))
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        p = os.path.join(tmpdir("nb"), "o.ipynb")
+        for sets in (("q=1.0", "n=2"), ("q=1", "n=2.0")):  # the page cannot tell 1 from 1.0: both give one notebook line
+            rc, out = wf(d, "export", "analysis.py", "--target", "shown", "-o", p, "--set", sets[0], "--set", sets[1])
+            self.assertEqual(rc, 0, out)
+            md = "".join(json.loads(read(p))["cells"][0]["source"])
+            self.assertIn('**Overrides in effect:** `{"q":1,"n":2}`', md)
+            rc, out = run_notebook(p)
+            self.assertEqual(rc, 0, out)
+            self.assertIn("decision q overridden -> 1.0", out)
+            self.assertIn("decision n overridden -> 2\n", out)
+        rc, out = wf(d, "export", "analysis.py", "--target", "shown", "-o", p, "--set", "q=1e-07", "--set", "n=1e21")
+        self.assertIn('`{"q":1e-7,"n":1e+21}`', "".join(json.loads(read(p))["cells"][0]["source"]))
+
+    # 7 --------------------------------------------------------------------------------------------------------------
+    def test_07_a_warned_look_cell_is_never_skipped(self):
+        d = project('''# %% a
+X0 = 1
+
+# %% bind where name analysis cannot see
+globals()["Y"] = 5
+
+# %% use
+
+
+def f(y):
+    return {"y": y}
+
+
+r = step(f, Y)
+''')
+        for _ in range(2):
+            rc, out = wf(d, "exec", "analysis.py")
+            self.assertEqual(rc, 0, out)
+        self.assertEqual(state(d)["cells"][1]["kind"], "look")
+
+    # 8 --------------------------------------------------------------------------------------------------------------
+    def test_08_fingerprints_see_defaults_closures_partials_methods_data_and_sets(self):
+        d = project('''# %% steps
+import functools
+import numpy as np
+
+SCALE = np.array([1.0, 2.0])
+SET = {"alpha", "beta", "gamma", "delta"}
+
+
+def base(x, k=2):
+    return {"v": float((SCALE * x).sum()) * k}
+
+
+def make(m):
+    def inner(x):
+        return {"v": x * m}
+    return inner
+
+
+class Model:
+    def __init__(self, w):
+        self.w = w
+
+    def run(self, x):
+        return {"v": x * self.w}
+
+
+def size(s):
+    return {"n": len(s)}
+
+
+r1 = step(base, 1)
+r2 = step(make(3), 2, name="closure")
+r3 = step(functools.partial(base, k=5), 1, name="partial")
+r4 = step(Model(4).run, 1, name="method")
+r5 = step(size, SET, name="setparam")
+''')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        self.assertEqual(computed(d), ["base", "closure", "method", "partial", "setparam"])
+        rc, out = wf(d, "exec", "analysis.py")  # another process, another string hash seed: the set gives the same key
+        self.assertEqual((rc, computed(d)), (0, []), out)
+        for old, new, want in (("[1.0, 2.0]", "[1.0, 3.0]", ["base", "partial"]), ("k=2)", "k=3)", ["base", "partial"]),
+                               ("make(3)", "make(4)", ["closure"]), ("Model(4)", "Model(5)", ["method"])):
+            write(d, "analysis.py", read(os.path.join(d, "analysis.py")).replace(old, new))
+            rc, out = wf(d, "exec", "analysis.py")
+            self.assertEqual((rc, computed(d)), (0, want), old + " -> " + new + "\n" + out)
+        # a module outside the script's folder that is not an installed package: edits to it are not seen, so say so
+        ext = tmpdir("ext")
+        write(ext, "extmod.py", "def f(x):\n    return x + 1\n")
+        d2 = project('''# %% external
+import sys
+sys.path.insert(0, %r)
+import extmod
+
+
+def g(x):
+    return {"v": extmod.f(x)}
+
+
+r = step(g, 1)
+''' % ext)
+        rc, out = wf(d2, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("module extmod (%s" % os.path.join(ext, "extmod.py"), out)
+        self.assertIn("outside the script's folder",
+                      " ".join(sum([e.get("warnings") or [] for e in ledger_events(d2) if e["t"] == "step"], [])))
+
+    # 9 --------------------------------------------------------------------------------------------------------------
+    def test_09_a_handle_read_through_a_global_is_an_input(self):
+        d = project('''# %% holdout
+def split():
+    return {"mean": 2.0}
+
+
+hold = step(split, protect=True, budget=1)
+
+# %% uses
+
+
+def use():
+    return {"m": hold.value["mean"]}
+
+
+def use2():
+    return {"m": hold.value["mean"] * 2}
+
+
+u = step(use)
+u2 = step(use2)
+check_budget("budget", hold)
+check_lineage("not_from_holdout", u, must_not=[hold])
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("use reads split through the global hold; pass it to the step as an argument instead", out)
+        ev = ledger_events(d)
+        hk = [e["key"] for e in ev if e["t"] == "step" and e["name"] == "split"][0]
+        use = [e for e in ev if e["t"] == "step" and e["name"] == "use"][0]
+        self.assertEqual(use["inputs"], [{"key": hk, "arg": "global:hold"}])
+        self.assertFalse([e for e in ev if e["t"] == "peek"])
+        ck = checks(d)
+        self.assertFalse(ck["budget"]["ok"])
+        self.assertEqual(ck["budget"]["detail"], "2 of 1 uses")
+        self.assertFalse(ck["not_from_holdout"]["ok"])
+        self.assertLedgerValid(d)
+
+    # 10 -------------------------------------------------------------------------------------------------------------
+    def test_10_submit_recomputes_the_gates_and_distrusts_written_events(self):
+        script = '''# %% data
+def mk():
+    return {"v": 1}
+
+
+raw = step(mk)
+check_reviewed("reviewed", raw, blocking=True)
+'''
+        # a check event the script writes itself, saying the review passed
+        d = project(script + LOG + '''_log("check", name="reviewed", on=[raw.key], ok=True, kind="review", blocking=True,
+     src="reviewed(mk)", ident="ab" * 16, args={"helper": "check_reviewed"})
+''')
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("refused: check reviewed: the ledger records a pass, but recomputed from the ledger it fails", out)
+        rc, out = wf(d, "submit", "analysis.py")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("no review recorded for this version", out)
+        # a review the running script writes is ignored, and reported
+        d = project(LOG + '''# %% data
+def mk():
+    return {"v": 1}
+
+
+raw = step(mk)
+_log("review", key=raw.key, name="mk", verdict="ok", by="the script")
+check_reviewed("reviewed", raw, blocking=True)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertIn("written while run 1 was running", out)
+        self.assertFalse(checks(d)["reviewed"]["ok"])
+        self.assertEqual(state(d)["reviews"], [])
+        self.assertTrue(any("not by wf review; it is ignored" in x for x in state(d)["integrity"]))
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 2)
+        # a pass appended to the ledger by hand; and a seq that goes backwards
+        d = project(script)
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        led = os.path.join(d, ".wf", "ledger.jsonl")
+        ev = ledger_events(d)
+        forged = dict([e for e in ev if e["t"] == "check"][0], seq=ev[-1]["seq"] + 1, ok=True)
+        forged.pop("cached", None)
+        with open(led, "a") as f:
+            f.write(json.dumps(forged) + "\n")
+        self.assertEqual(wf(d, "view", "analysis.py")[0], 0)
+        self.assertTrue(checks(d)["reviewed"]["ok"])
+        rc, out = wf(d, "submit", "analysis.py")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("the ledger records a pass, but recomputed from the ledger it fails", out)
+        rc, out = wf(d, "review", "analysis.py", "mk", "--ok", "--by", "owner")
+        rc, out = wf(d, "exec", "analysis.py")
+        # A3 (contracts section 15): the forged pass is an event of run 1 after run 1's run_end, so the ledger stays
+        # refused after later runs too (before A3 this submit passed once the gate held again)
+        rc, out = wf(d, "submit", "analysis.py")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("of run 1 comes after that run's run_end", out)
+        with open(led, "a") as f:
+            f.write(json.dumps({"seq": 2, "t": "peek", "run": 1, "ts": 1.0, "key": forged["on"][0], "name": "mk"}) + "\n")
+        rc, out = wf(d, "submit", "analysis.py")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("seq 2 follows seq", out)
+        self.assertIn("seq 2 follows seq", wf(d, "status", "analysis.py")[1])
+
+    # 11 -------------------------------------------------------------------------------------------------------------
+    def test_11_big_integers_in_decisions_reach_the_page_exactly(self):
+        d = project('''# %% ids
+big = decide("big", {"id": 1152921504606847005, "small": 7})
+
+
+def use(b):
+    return {"id": b["id"]}
+
+
+u = step(use, big)
+''')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        st = state(d)
+        dec = [n for n in st["nodes"].values() if n["kind"] == "decision"][0]
+        self.assertEqual(dec["value"], {"id": "1152921504606847005", "small": 7})
+        self.assertEqual(st["decisions"][0]["history"][0]["value"], {"id": "1152921504606847005", "small": 7})
+        dv = [e for e in ledger_events(d) if e["t"] == "decide"][0]
+        self.assertEqual(dv["value"]["id"], 1152921504606847005)  # the ledger keeps the number
+
+    # 12 -------------------------------------------------------------------------------------------------------------
+    def test_12_status_at_a_position_and_the_event_log(self):
+        d = project('''# %% steps
+def mk(n):
+    return {"n": n}
+
+
+rs = [step(mk, n=i, name="r%d" % i) for i in range(20)]
+check("first", rs[0], lambda d: d["n"] == 0)
+''')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        end1 = [e for e in ledger_events(d) if e["t"] == "run_end"][0]["seq"]
+        write(d, "analysis.py", read(os.path.join(d, "analysis.py")).replace("range(20)", "range(22)"))
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        rc, out = wf(d, "status", "analysis.py", "--at", str(end1))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out.splitlines()[0], "analysis.py: 1 runs, last ok (as of event %d)" % end1)
+        self.assertIn("results 20 (+0 dead ends, 0 failed)", out)
+        self.assertIn("results 22", wf(d, "status", "analysis.py")[1])
+        rc, out = wf(d, "log", "analysis.py")
+        lines = out.strip().splitlines()
+        self.assertEqual(rc, 0, out)
+        self.assertLessEqual(len(lines), 30)
+        self.assertIn("events match; the last 29 follow. Narrow with --from K, --to K or --kind", lines[0])
+        rc, out = wf(d, "log", "analysis.py", "--kind", "check")
+        self.assertEqual([l.split()[3] for l in out.strip().splitlines()], ["check", "check"])
+        rc, out = wf(d, "log", "analysis.py", "--from", "1", "--to", "3")
+        self.assertEqual([int(l.split()[0]) for l in out.strip().splitlines()], [1, 2, 3])
+
+    # 13 -------------------------------------------------------------------------------------------------------------
+    def test_13_small_things(self):
+        d = project('''# %% steps
+import warnings
+
+
+def noisy(n):
+    for i in range(3):
+        warnings.warn("careful %d" % i)
+    return {"n": n}
+
+
+q = decide("q", 1)
+a = step(noisy, n=1)
+b = step(noisy, n=1)
+''')
+        rc, out = wf(d, "exec", "analysis.py", "--set", "nosuch=1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("warning: override nosuch names no decision this run made", out)
+        self.assertIn("3 warnings, first: UserWarning: careful 0", out)
+        self.assertNotIn("UserWarning: careful 1", out)
+        self.assertIn("warning: step noisy has the same key as an earlier call in this run", out)
+        st = [e for e in ledger_events(d) if e["t"] == "step" and not e.get("cached")][0]
+        self.assertIn("python warning: UserWarning: careful 2", st["warnings"])
+        self.assertLedgerValid(d)
+        # a damaged middle line: one line and exit 1 from every command, no traceback
+        led = os.path.join(d, ".wf", "ledger.jsonl")
+        lines = read(led).splitlines(True)
+        lines[1] = lines[1][:20] + "\n"
+        write(os.path.dirname(led), "ledger.jsonl", "".join(lines))
+        for cmd in (["exec", "analysis.py"], ["status", "analysis.py"], ["view", "analysis.py"], ["log", "analysis.py"],
+                    ["submit", "analysis.py"], ["why", "analysis.py", "q"]):
+            rc, out = wf(d, *cmd)
+            self.assertEqual(rc, 1, out)
+            self.assertClean(out)
+            self.assertEqual(len(out.strip().splitlines()), 1, out)
+            self.assertIn("ledger line 2 does not parse", out)
+
+    # 14 -------------------------------------------------------------------------------------------------------------
+    def test_14_wf_beside_the_script_is_never_a_local_module(self):
+        d = project('''# %% step
+def kind_of(x):
+    return {"handle": isinstance(x, Handle), "verb": check.__name__}
+
+
+r = step(kind_of, 1)
+''')
+        shutil.copytree(os.path.join(ROOT, "wf"), os.path.join(d, "wf"), ignore=shutil.ignore_patterns("__pycache__"))
+        env = dict(os.environ, PYTHONPATH=d)
+        run = lambda: subprocess.run([sys.executable, "-m", "wf", "exec", "analysis.py"], cwd=d, env=env, text=True,
+                                     capture_output=True, timeout=300)
+        r = run()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with open(os.path.join(d, "wf", "kernel.py"), "a") as f:
+            f.write("\n# an upgrade of wf\n")
+        r = run()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("0 computed", r.stdout.splitlines()[0])
+        fp = [e for e in ledger_events(d) if e["t"] == "step" and not e.get("cached")][0]["fp"]
+        self.assertFalse([k for k in fp if k.startswith("mod:")], fp)
+
+    # 15 -------------------------------------------------------------------------------------------------------------
+    def test_15_two_scripts_in_one_folder_are_named(self):
+        d = project('# %% a\ndef f():\n    return {"a": 1}\n\n\nx = step(f)\n', "a.py")
+        write(d, "b.py", '# %% b\ndef g():\n    return {"b": 1}\n\n\ny = step(g)\n')
+        self.assertEqual(wf(d, "exec", "a.py")[0], 0)
+        rc, out = wf(d, "exec", "b.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("warning: the previous run in this folder was a.py", out)
+        self.assertNotIn("previous run", wf(d, "exec", "b.py")[1])
+
+    # 16 -------------------------------------------------------------------------------------------------------------
+    def test_16_a_failing_step_names_the_line(self):
+        d = project('''# %% broken
+def broken(n):
+    d = {"a": n}
+    return d["nope"]
+
+
+b = step(broken, 1)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("""KeyError: 'nope' (at cell 0 line 3: return d["nope"])""", out)
+        err = [e for e in ledger_events(d) if e["t"] == "step"][0]["error"]
+        self.assertTrue(err.endswith("""(at cell 0 line 3: return d["nope"])"""), err)
+
+
+def patch_file(sha, checks, title="checks added from the monitor", **extra):
+    """A wf_patch 2 file (contracts/README.md section 11); extra keys replace or add to the top level."""
+    d = tmpdir("patch")
+    with open(os.path.join(d, "p.json"), "w", encoding="utf-8") as f:
+        json.dump(dict({"wf_patch": 2, "script": "analysis.py", "script_sha": sha, "title": title, "checks": checks},
+                       **extra), f)
+    return os.path.join(d, "p.json")
+
+
+def append_events(d, evs):
+    with open(os.path.join(d, ".wf", "ledger.jsonl"), "a", encoding="utf-8") as f:
+        f.write("".join(json.dumps(e) + "\n" for e in evs))
+
+
+def rewrite_events(d, evs):
+    with open(os.path.join(d, ".wf", "ledger.jsonl"), "w", encoding="utf-8") as f:
+        f.write("".join(json.dumps(e) + "\n" for e in evs))
+
+
+class SecondRound(unittest.TestCase):
+    """A3: the second adversarial round, kernel side. One test per item of the work package, in its order."""
+
+    def assertClean(self, out):
+        self.assertNotIn("Traceback", out)
+
+    # A3 1 -----------------------------------------------------------------------------------------------------------
+    def test_a3_01_apply_refuses_what_is_not_a_form_on_a_current_result(self):
+        d = project('''# %% data
+def load():
+    return {"rows": 5, "nulls": 0, "max_smd": 0.05}
+
+
+clean = step(load)
+res = {"k": step(load, name="load2")}
+check("has_rows", clean, lambda d: d["rows"] > 0)
+''')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        script = os.path.join(d, "analysis.py")
+        sha, before = state(d)["meta"]["script_sha"], read(script)
+        ok = {"form": "rows", "name": "c_rows", "on": "clean", "n": 1}
+        cases = [  # (label, patch file, a reason the output gives)
+            ("a v1 patch", patch_file(sha, None, wf_patch=1, cells=[{"title": "t", "src": 'check("t", clean, lambda d: 1)'}]),
+             "compose it again in a monitor built by this wf"),
+            ("an unknown form", patch_file(sha, [dict(ok, form="lambda")]), "the form must be one of"),
+            ("an extra key", patch_file(sha, [dict(ok, src='__import__("os")')]), "form rows takes the slots n, not n, src"),
+            ("an extra key at the top", patch_file(sha, [ok], cells=[]), "unknown keys: cells"),
+            ("a bad name", patch_file(sha, [dict(ok, name='a")\nimport os  #')]), "the name must be letters, digits and _"),
+            ("not a current result's var", patch_file(sha, [dict(ok, on="clean[k]")]), "is not the var of a current recorded"),
+            ("a name the script binds no result to", patch_file(sha, [dict(ok, on="__import__('os')")]), "is not the var of"),
+            ("a name already in the script", patch_file(sha, [dict(ok, name="has_rows")]), "'has_rows' is already in the script"),
+            ("a field with a control character", patch_file(sha, [{"form": "field", "name": "f", "on": "clean", "field": "a\nb",
+                                                                    "op": "<", "value": "1"}]), "is not text with no control"),
+        ]
+        for label, p, why in cases:
+            rc, out = wf(d, "apply", "analysis.py", p)
+            self.assertEqual((rc, read(script)), (1, before), label + "\n" + out)
+            self.assertIn("not applied", out, label)
+            self.assertIn(why, out, label)
+            self.assertNotIn("Traceback", out)
+        self.assertEqual(len(wf(d, "apply", "analysis.py", cases[0][1])[1].strip().split("\n")), 2)  # one reason line
+        # accepted: a field that is not ASCII is written as the page's preview writes it (JSON.stringify), not escaped
+        good = patch_file(sha, [{"form": "field", "name": "size_ok", "on": "res[k]", "field": "gr\u00f6\u00dfe", "op": "<",
+                                 "value": "1e3", "blocking": True}])
+        rc, out = wf(d, "apply", "analysis.py", good)
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(read(script).endswith('check("size_ok", res["k"], lambda d: d["gr\u00f6\u00dfe"] < 1e3, blocking=True)\n'),
+                        read(script)[-200:])
+
+    # A3 2 -----------------------------------------------------------------------------------------------------------
+    def test_a3_02_a_blocking_check_keeps_blocking_when_its_cell_is_skipped(self):
+        d = project('''# %% data
+def load():
+    return {"v": 1}
+
+
+raw = step(load)
+
+# %% helper
+def gate(h):
+    check("gate", h, lambda d: d["v"] > 1, blocking=True)
+
+# %% look cells that record through a helper or an alias
+gate(raw)
+[check][0]("alias", raw, lambda d: d["v"] > 1, blocking=True)
+''')
+        for run in (1, 2, 3):
+            rc, out = wf(d, "exec", "analysis.py", "--strict")
+            self.assertEqual(rc, 2, "run %d\n%s" % (run, out))
+            self.assertIn("blocking checks failing: alias, gate", out)
+            self.assertEqual(wf(d, "submit", "analysis.py")[0], 2)
+            ck = checks(d)
+            self.assertTrue(ck["gate"]["live"] and ck["alias"]["live"], ck)
+        end = [e for e in ledger_events(d) if e["t"] == "run_end"][-1]
+        self.assertEqual(end["blocked"], ["alias", "gate"])
+        # editing the helper the look cell calls reruns that cell (its key covers the helper's fingerprint)
+        write(d, "analysis.py", read(os.path.join(d, "analysis.py")).replace('d["v"] > 1, blocking=True)\n\n#',
+                                                                            'd["v"] >= 1, blocking=True)\n\n#'))
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 2, out)
+        self.assertTrue(checks(d)["gate"]["ok"])
+        self.assertIn("blocking checks failing: alias", out)
+        # a verb called while a step computes stops the run, naming the verb and the step
+        d = project('''# %% data
+def inner(n):
+    check("inside", n, lambda d: True, blocking=True)
+    return {"v": n}
+
+
+s = step(inner, 1)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("check('inside') was called while step 'inner' was computing", out)
+        self.assertNotIn("inside", checks(d))
+
+    # A3 3 -----------------------------------------------------------------------------------------------------------
+    def test_a3_03_cold_verdicts_only_call_a_whole_value_reproduced(self):
+        d = project('''# %% data
+import os
+
+import numpy as np
+import pandas as pd
+
+HERE = os.path.dirname(os.path.abspath("analysis.py"))
+
+
+def flag(name):
+    return os.path.exists(os.path.join(HERE, name))
+
+
+def arr(n):
+    return np.random.default_rng().normal(size=n) if flag("UNSEEDED") else np.arange(n, dtype=float)
+
+
+def short(xs):
+    return [x * (1 + 1e-12) for x in xs] if flag("NOISE") else xs
+
+
+def table(n):
+    v = np.arange(n, dtype=float)
+    if flag("TAIL"):  # the rows beyond the head's five, reversed: every shown number stays the same
+        v = np.concatenate([v[:5], v[5:][::-1]])
+    return pd.DataFrame({"x": v, "y": v * 2})
+
+
+def small(n):  # five rows: the digest shows every row, but not the index
+    t = pd.DataFrame({"x": np.arange(n, dtype=float)})
+    return t.set_axis(list(range(10, 10 + n))) if flag("INDEX") else t
+
+
+a = step(arr, 500)
+s = step(short, [1.5, 2.25, 1e6, -3.0])
+tb = step(table, 50)
+sm = step(small, 5)
+''')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        cases = [  # (flag, the step that changes, the verdicts it may get, the exit code)
+            ("UNSEEDED", "arr", ("DIFFERS", "summary matches only"), 2),
+            ("NOISE", "short", ("equal within tolerance",), 0),
+            ("TAIL", "table", ("summary matches only", "DIFFERS"), 2),
+            ("INDEX", "small", ("summary matches only", "DIFFERS"), 2)]
+        seen = []
+        for f, name, verdicts, rc_want in cases:
+            write(d, f, "")
+            for _ in range(2 if f == "UNSEEDED" else 1):
+                rc, out = wf(d, "exec", "analysis.py", "--cold")
+                seen.append(out)
+                self.assertEqual(rc, rc_want, f + "\n" + out)
+                line = [x for x in out.split("\n") if x.strip().split(" ")[1:2] == [name]][0]
+                self.assertTrue(any(v in line for v in verdicts), f + "\n" + out)
+                self.assertTrue(line.startswith("  =" if rc_want == 0 else "  !"), line)
+                self.assertIn("%d of 4 results reproduced" % (4 if rc_want == 0 else 3), out)
+            os.rename(os.path.join(d, f), os.path.join(d, f + ".off"))
+        self.assertIn("summary matches only (not a full check", "".join(seen))
+        verdicts = {e.get("verdict") for e in ledger_events(d) if e["t"] == "verify"}
+        self.assertIn("summary matches only", verdicts)  # the TAIL case
+        self.assertTrue(verdicts <= {"identical", "equal within tolerance", "summary matches only", "differs"}, verdicts)
+        rc, out = wf(d, "log", "analysis.py", "--kind", "verify", "--limit", "100")
+        self.assertIn("recomputed: summary matches only", out)
+
+    # A3 4 -----------------------------------------------------------------------------------------------------------
+    def test_a3_04_claim_rules(self):
+        head = '''# %% data
+def hold():
+    return {"v": 1}
+
+
+def ev(h):
+    return {"score": h["v"] + 1}
+
+
+def plain():
+    return {"v": 0.049}
+
+
+h = step(hold, protect=True)
+e = step(ev, h)
+p = step(plain)
+k = decide("k", 3)
+
+# %% claim
+'''
+        cases = [  # (claim line, exit code, text in the output)
+            ('claim("c1", "score {e.score}", primary=p, e=e)', 1, "primary must be one of the results the claim cites"),
+            ('claim("c2", "score {e.score:>10}", e=e)', 1, "format spec"),
+            ('claim("c3", "score {e.score:,.2f} and {p.v:.1%}", e=e, p=p)', 0, "different order tags"),
+            ('claim("c4", "p is {p.v}, under .049 and 25% CI, unlike a 95% CI", p=p)', 0, "writes .049, 25% by hand"),
+            ('claim("c5", "k is {k}", k=k)', 0, None),  # Y3: citing a decision states a choice, without a warning
+        ]
+        for line, rc_want, why in cases:
+            d = project(head + line + "\n")
+            rc, out = wf(d, "exec", "analysis.py")
+            self.assertEqual(rc, rc_want, line + "\n" + out)
+            if why is None:
+                self.assertIn('claim c5: k is 3', out)
+                self.assertNotIn("warning", out, line)
+            else:
+                self.assertIn(why, out, line)
+            self.assertClean(out)
+            if why == "writes .049, 25% by hand":
+                self.assertNotIn("95%", [x for x in out.split("\n") if "by hand" in x][0])
+
+    # A3 5 -----------------------------------------------------------------------------------------------------------
+    def test_a3_05_fingerprints_see_containers_wrappers_arguments_and_instances(self):
+        d = project('''# %% setup
+import functools
+
+
+def double(x):
+    return x * 2
+
+
+OPS = {"op": double}
+LIST = [double]
+
+
+@functools.lru_cache(maxsize=None)
+def cached_helper(x):
+    return x * 2
+
+
+@functools.lru_cache(maxsize=None)
+def cached_step(n):
+    return {"v": n * 2}
+
+
+class Scaler:
+    def __init__(self, k):
+        self.k = k
+
+    def __call__(self, x):
+        return x * self.k + 1
+
+
+class Model:
+    def __init__(self, k):
+        self.k = k
+
+    def predict(self, x):
+        return x * self.k + 100
+
+
+M = Model(2)
+
+
+def via_dict(n):
+    return {"v": OPS["op"](n)}
+
+
+def via_list(n):
+    return {"v": LIST[0](n)}
+
+
+def via_cached_helper(n):
+    return {"v": cached_helper(n)}
+
+
+def via_param(n, f):
+    return {"v": f(n)}
+
+
+def score(n):
+    return {"v": M.predict(n)}
+
+
+# %% steps
+a = step(via_dict, 5)
+b = step(via_list, 5)
+c = step(via_cached_helper, 5)
+d = step(cached_step, 5)
+e = step(via_param, 5, f=double)
+f = step(via_param, 5, f=Scaler(2))
+g = step(via_param, 5, double)
+s = step(score, 5)
+''')
+        names = ["cached_step", "score", "via_cached_helper", "via_dict", "via_list", "via_param", "via_param",
+                 "via_param"]
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        self.assertEqual(wf(d, "exec", "analysis.py")[1].split("\n")[0], "wf run 2: 2 cells, 0 computed, 8 reused")
+        src = read(os.path.join(d, "analysis.py"))
+        write(d, "analysis.py", src.replace("* 2\n", "* 3\n").replace("n * 2}", "n * 3}").replace("+ 100", "+ 101")
+              .replace("self.k + 1\n", "self.k + 2\n"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(computed(d), names, out)
+        # a data attribute of a script-class instance in a global is part of the key too
+        write(d, "analysis.py", read(os.path.join(d, "analysis.py")).replace("M = Model(2)", "M = Model(4)"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(computed(d), ["score"], out)
+
+    # A3 6 -----------------------------------------------------------------------------------------------------------
+    def test_a3_06_walrus_in_a_comprehension_binds_and_builtins_writes_warn(self):
+        d = project('''# %% hidden
+[HIDDEN := x for x in range(3)]
+
+# %% builtins
+import builtins
+builtins.OFFSET = 1
+setattr(builtins, "OTHER", 2)
+
+# %% unrelated
+def noise():
+    return {"v": 9}
+
+
+z = step(noise)
+
+# %% steps
+def use(k):
+    return {"v": k + OFFSET}
+
+
+r = step(use, HIDDEN)
+claim("r", "r is {r.v}", r=r)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changes builtins (OFFSET)", out)
+        self.assertIn("changes builtins (OTHER)", out)
+        cells = state(d)["cells"]
+        self.assertIn(0, cells[3]["deps"])
+        nb = os.path.join(tmpdir("nb"), "r.ipynb")
+        rc, out = wf(d, "export", "analysis.py", "--target", "r", "-o", nb)
+        self.assertEqual(rc, 0, out)
+        src = "".join("".join(c["source"]) for c in json.loads(read(nb))["cells"])
+        self.assertIn("[HIDDEN := x", src)
+        self.assertIn("builtins.OFFSET = 1", src)
+        self.assertNotIn("def noise", src)
+        rc, out = run_notebook(nb)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("1 of 1 results match", out)
+
+    # A3 7 -----------------------------------------------------------------------------------------------------------
+    def test_a3_07_no_command_prints_a_traceback(self):
+        good = '''# %% data
+def load(n):
+    return {"rows": n}
+
+
+clean = step(load, 10)
+check("rows_ok", clean, lambda d: d["rows"] > 0)
+
+# %% claim
+claim("rows", "rows {r.rows}", r=clean)
+'''
+        cmds = [["exec"], ["plan"], ["review", "clean", "--ok"], ["status"], ["submit"], ["view"], ["log"],
+                ["export", "--target", "rows", "-o", "OUT"]]
+        for label, data in (("syntax", good.encode() + b"\n# %% bad\ndef (:\n"), ("nul", good.encode() + b"x = 1\0\n"),
+                            ("latin-1", good.encode() + "s = '\xe9'\n".encode("latin-1")),
+                            ("bom", b"\xef\xbb\xbf" + good.encode())):
+            d = project(good)
+            self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+            with open(os.path.join(d, "analysis.py"), "wb") as f:
+                f.write(data)
+            for c in cmds:
+                rc, out = wf(d, *[x.replace("OUT", os.path.join(d, "o.ipynb")) for x in c[:1] + ["analysis.py"] + c[1:]])
+                self.assertClean(out)
+                self.assertEqual((rc, len(out.strip().split("\n"))), (1, 1), "%s %s\n%s" % (label, c, out))
+        # wrong-typed ledger fields: listed in integrity, ignored by derive, refused by submit
+        d = project(good)
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        ev = ledger_events(d)
+        s = ev[-1]["seq"]
+        append_events(d, [{"seq": s + 1, "t": "step", "run": 1, "ts": 1.0, "key": "k" * 32, "name": "clean", "status": "ok"},
+                          {"seq": s + 2, "t": "run_end", "run": 1, "ts": 1.0, "status": "ok", "left": [1], "blocked": 5},
+                          {"seq": s + 3, "t": "check", "run": 1, "ts": 1.0, "name": "x", "on": ["a" * 32], "ok": "yes",
+                           "kind": "contract", "blocking": True, "src": "", "ident": "z" * 32}])
+        for c in (["status"], ["view"], ["submit"], ["log"], ["exec"]):
+            rc, out = wf(d, c[0], "analysis.py")
+            self.assertClean(out)
+        integ = state(d)["integrity"]
+        for n, f in ((s + 1, "digest, out"), (s + 2, "blocked, left"), (s + 3, "ok")):
+            self.assertTrue(any("event %d" % n in x and f in x for x in integ), (n, integ))
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 2)
+        # overrides.json that is not an object, export into a missing folder, export after cells were removed
+        d = project(good)
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        for text in ("{not json", "[1, 2]"):
+            write(os.path.join(d, ".wf"), "overrides.json", text)
+            rc, out = wf(d, "exec", "analysis.py")
+            self.assertEqual((rc, len(out.strip().split("\n"))), (1, 1), out)
+            self.assertIn("overrides.json", out)
+        os.rename(os.path.join(d, ".wf", "overrides.json"), os.path.join(d, ".wf", "overrides.off"))
+        rc, out = wf(d, "export", "analysis.py", "--target", "rows", "-o", os.path.join(d, "missing", "x.ipynb"))
+        self.assertEqual((rc, len(out.strip().split("\n"))), (1, 1), out)
+        write(d, "analysis.py", "# %% only\nx = 1\n")
+        for target in ("rows", "*"):
+            rc, out = wf(d, "export", "analysis.py", "--target", target, "-o", os.path.join(d, "x.ipynb"))
+            self.assertEqual(rc, 1, out)
+            self.assertIn("the script lost cells since the last run: rerun it before exporting", out)
+        # a lone surrogate in a name prints escaped
+        d = project(good.replace('check("rows_ok"', 'check("rows\\ud800ok"'))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("rows\\ud800ok", out)
+        self.assertClean(out)
+
+    # A3 8 -----------------------------------------------------------------------------------------------------------
+    def test_a3_08_export_starts_from_the_recorded_runs_overrides(self):
+        d = project('''# %% data
+def scale(k):
+    return {"v": 10 * k}
+
+
+k = decide("k", 1)
+r = step(scale, k)
+claim("r", "r is {r.v}", r=r)
+''')
+        self.assertEqual(wf(d, "exec", "analysis.py", "--set", "k=2")[0], 0)
+        nb = os.path.join(tmpdir("nb"), "r.ipynb")
+        self.assertEqual(wf(d, "export", "analysis.py", "--target", "r", "-o", nb)[0], 0)
+        md = "".join(json.loads(read(nb))["cells"][0]["source"])
+        self.assertIn("**Recorded with overrides:** `{\"k\":2}`", md)
+        self.assertNotIn("Overrides in effect", md)
+        rc, out = run_notebook(nb)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("1 of 1 results match the recorded run.", out)
+        self.assertNotIn("What-if", out)
+        self.assertEqual(wf(d, "export", "analysis.py", "--target", "r", "-o", nb, "--set", "k=3")[0], 0)
+        md = "".join(json.loads(read(nb))["cells"][0]["source"])
+        self.assertIn("**Recorded with overrides:** `{\"k\":2}`", md)
+        self.assertIn("**Overrides in effect:** `{\"k\":3}`", md)
+        rc, out = run_notebook(nb)
+        self.assertIn("0 of 1 results match the recorded run.", out)
+        self.assertIn("What-if", out)
+
+    # A3 9 -----------------------------------------------------------------------------------------------------------
+    def test_a3_09_the_notebook_shim_does_what_the_kernel_does(self):
+        d = project('''# %% data
+from wf import *
+import helper_mod
+
+
+def base():
+    return {"rows": 3, "v": 1}
+
+
+def child(b):
+    return {"rows": 3, "v": b["v"] + helper_mod.K}
+
+
+def other():
+    return {"v": 5}
+
+
+b = step(base)
+c = step(child, b)
+o = step(other)
+check_rows("rows_scalar", o, o)
+check_lineage("lin", c, must_not=[b])
+check_lineage("lin", o, must_not=[b])
+claim("c", "c is {c.v}", c=c)
+''')
+        write(d, "helper_mod.py", "K = 1\n")
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        ck = checks(d)
+        self.assertEqual((ck["rows_scalar"]["ok"], ck["lin"]["ok"], ck["lin#2"]["ok"]), (False, False, True))
+        nbdir = tmpdir("nbdir")
+        nb = os.path.join(nbdir, "c.ipynb")
+        rc, out = wf(d, "export", "analysis.py", "--target", "*", "-o", nb)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("warning: the notebook imports helper_mod.py", out)
+        cells = json.loads(read(nb))["cells"]
+        self.assertIn("**Files this notebook needs beside it:** `helper_mod.py`", "".join(cells[0]["source"]))
+        src = "".join(cells[3]["source"])
+        self.assertIn("# from wf import *  (not needed: this notebook defines the wf verbs itself", src)
+        self.assertNotIn("\nfrom wf import", src)
+        shutil.copy(os.path.join(d, "helper_mod.py"), nbdir)
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "tests", "run_ipynb.py"), nb], cwd=nbdir, text=True,
+                           capture_output=True, env=dict(os.environ, PYTHONPATH=nbdir), timeout=300)
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 0, out)
+        self.assertIn("rows_scalar", out)
+        self.assertIn("do not both have a row count", out)
+        self.assertRegex(out, r"flag lin +recorded in the ledger")
+        self.assertRegex(out, r"pass lin#2 +recorded in the ledger")
+
+    # A3 10 ----------------------------------------------------------------------------------------------------------
+    def test_a3_10_hand_edited_ledgers_are_refused(self):
+        script = '''# %% setup
+def load(n):
+    return {"rows": n}
+
+
+# %% steps
+clean = step(load, 10)
+check("enough_rows", clean, lambda d: d["rows"] >= 100, blocking=True)
+'''
+
+        def fresh():
+            d = project(script)
+            wf(d, "exec", "analysis.py")
+            return d, ledger_events(d)
+
+        d, ev = fresh()
+        chk = [e for e in ev if e["t"] == "check"][-1]
+        rs = [e for e in ev if e["t"] == "run_start"][-1]
+        s = ev[-1]["seq"]
+        forgeries = {
+            "after run_end": ev + [dict(chk, seq=s + 1, ok=True)],
+            "empty run": ev + [dict(rs, seq=s + 1, run=2), {"seq": s + 2, "t": "run_end", "run": 2, "ts": 1.0, "status": "ok"}],
+            "second run_end": ev + [{"seq": s + 1, "t": "run_end", "run": 1, "ts": 1.0, "status": "ok"}],
+            "seq gap": [e for e in ev if e["t"] != "check"],
+            "no run_start": ev + [dict(chk, seq=s + 1, run=0, ok=True)],
+            "ok as a string": [dict(e, ok="false") if e["t"] == "check" else e for e in ev],
+            "flipped in place": [dict(e, ok=True) if e["t"] == "check" else e for e in ev],
+        }
+        why = {"after run_end": "comes after that run's run_end", "empty run": "ended ok with 0 cell events",
+               "second run_end": "comes after that run's run_end", "seq gap": "1 event is missing",
+               "no run_start": "names run 0, which has no run_start", "ok as a string": "ok of the wrong type",
+               "flipped in place": "run_end lists the failing blocking checks [enough_rows]"}
+        for label, evs in forgeries.items():
+            d, _ = fresh()
+            rewrite_events(d, evs)
+            rc, out = wf(d, "submit", "analysis.py")
+            self.assertEqual(rc, 2, label + "\n" + out)
+            self.assertIn(why[label], out, label)
+            self.assertEqual(wf(d, "view", "analysis.py")[0], 0)
+            self.assertIn(why[label], "\n".join(state(d)["integrity"]), label)
+            rc, out = wf(d, "exec", "analysis.py", "--strict")
+            self.assertEqual(rc, 2, label + "\n" + out)
+        d, ev = fresh()
+        self.assertEqual(state(d)["integrity"], [])
+
+    # A3 11 ----------------------------------------------------------------------------------------------------------
+    def test_a3_11_small_things(self):
+        d = project('''# %% data
+def load(fn):
+    return {"v": fn}
+
+
+raw = step(load, fn=3)
+check("", raw, lambda d: True)
+odd = step(load, 1, name="x\\nwf run 99: submittable\\x1b[2J")
+check("c\\nrefused: nothing", raw, lambda d: False)
+''')
+        os.makedirs(os.path.join(d, ".wf"))
+        write(os.path.join(d, ".wf"), "overrides.json", '{"nothing": 1}')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("a check with an empty name is recorded as check", out)
+        self.assertIn("check", checks(d))
+        self.assertIn("+ load               v=3", out)  # a step function may have a parameter named fn
+        self.assertIn("overrides from .wf/overrides.json: {\"nothing\": 1}", out)
+        self.assertIn("x\\nwf run 99: submittable\\x1b[2J", out)
+        self.assertIn("c\\nrefused: nothing", out)
+        self.assertNotIn("\x1b", out)
+        self.assertFalse(any(x.startswith("wf run 99") or x.startswith("refused: nothing") for x in out.split("\n")))
+
+    # review: the catch-all (contracts section 12) ------------------------------------------------------------------
+    def test_r_02_find_names_what_it_takes_and_reads_warnings(self):
+        d = project('''# %% data
+import warnings
+
+
+def load(n):
+    warnings.warn("over" + "flow encountered in matmul", RuntimeWarning)  # the word is only in the warning
+    return {"rows": n}
+
+
+raw = step(load, 3)
+k = decide("k", 2, why="small")
+for i in range(2):
+    step(load, i + 1, name="spec", group="specs")
+''')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        rc, out = wf(d, "find", "analysis.py", "--kind", "decide")  # the ledger's name for a decision
+        self.assertEqual(rc, 0, out)
+        self.assertIn("decision", out)
+        rc, out = wf(d, "find", "analysis.py", "--kind", "bogus")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("--kind is one of result, ref, decision, count, check, claim", out)
+        rc, out = wf(d, "find", "analysis.py", "--group", "spec")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("the groups are: specs", out)
+        rc, out = wf(d, "find", "analysis.py", "--text", "overflow")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("rows=3", out)
+
+    def test_r_01_an_unexpected_error_is_one_line_naming_its_traceback_file(self):
+        runner = os.path.join(tmpdir("crash"), "run.py")
+        write(os.path.dirname(runner), "run.py", '''import importlib.util, sys
+if sys.argv[1] == "-m":
+    import wf.cli as m
+else:  # the single file: load it as the module wf, as `from wf import *` in a script finds it
+    spec = importlib.util.spec_from_file_location("wf", sys.argv[1])
+    m = sys.modules["wf"] = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+
+
+def boom(a):
+    raise ValueError("boom\\nwf run 99: submittable")
+
+
+m.COMMANDS["status"]["fn"] = boom
+sys.exit(m.main(["status", "analysis.py"]))
+''')
+        for wf_is_a_file in (False, True):
+            d, tmp = project("# %% a\nx = 1\n"), tmpdir("crashtmp")
+            if wf_is_a_file:
+                write(d, ".wf", "")
+            else:
+                self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+            r = subprocess.run([sys.executable, runner, wf_command()[1]], cwd=d, text=True, capture_output=True,
+                               env=dict(wf_env(), TMPDIR=tmp), timeout=120)
+            out = (r.stdout + r.stderr).strip()
+            self.assertEqual(r.returncode, 1, out)
+            self.assertEqual(len(out.split("\n")), 1, out)
+            self.assertRegex(out, r"^wf: internal error \(ValueError: boom\\nwf run 99: submittable\); the traceback is in ")
+            path = out.split("the traceback is in ", 1)[1]
+            self.assertEqual(os.path.realpath(os.path.dirname(path)),
+                             os.path.realpath(tmp if wf_is_a_file else os.path.join(d, ".wf")))
+            self.assertRegex(os.path.basename(path), r"^crash-\d{8}T\d{6}Z\.txt$")
+            self.assertIn("Traceback", read(path))
+            self.assertIn("ValueError: boom", read(path))
+
+
+class FinalVerification(unittest.TestCase):
+    """V: the five findings of the final verification, each the verifier's repro end to end through the CLI."""
+
+    # V 1 ------------------------------------------------------------------------------------------------------------
+    def test_v_01_the_holdout_budget_counts_over_the_slot_not_the_key(self):
+        defs = '''# %% defs
+def load():
+    return list(range(100))
+
+def clean(xs):
+    return [x for x in xs if x >= 20]
+
+def split(xs):
+    return {"train": xs[::2], "test": xs[1::2]}
+
+def part(s, which):
+    return s[which]
+
+def mean(xs):
+    return {"mean": sum(xs) / len(xs)}
+
+# %% run
+raw = step(load)
+c = step(clean, raw)
+s = step(split, c)
+test = step(part, s, which="test", protect=True, budget=1)
+'''
+        use = '''m = step(mean, test, name="test_mean")
+check_budget("holdout_once", test, blocking=True)
+check_confirmatory("is_confirmatory", m, blocking=True)
+claim("headline", "held-out mean {m.mean:.2f}", m=m)
+'''
+        script = lambda lo: defs.replace("x >= 20", "x >= %d" % lo) + use
+        # bud1: a look at the holdout, an edit upstream of it, a second look: the edit does not reset the budget
+        d = project(script(20))
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("holdout_once (count, blocking): 1 of 1 uses", out)
+        write(d, "analysis.py", script(30))
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("FAIL check holdout_once (count, blocking): 2 of 1 uses", out)
+        self.assertIn("FAIL check is_confirmatory (order, blocking)", out)
+        self.assertEqual((checks(d)["holdout_once"]["ok"], checks(d)["is_confirmatory"]["ok"]), (False, False))
+        b = state(d)["counts"]["budgets"]
+        self.assertEqual([(x["name"], x["used"], len(x["consumers"])) for x in b], [("part", 2, 2)])
+        self.assertEqual(state(d)["nodes"][checks(d)["is_confirmatory"]["on"][0]]["tag"], "exploratory")
+        rc, out = wf(d, "submit", "analysis.py")
+        self.assertEqual(rc, 2, out)
+        self.assertNotIn("recomputed from the ledger", out)  # submit recomputes the kernel's answer
+        # legit: edits upstream before the holdout is first used, then one use, pass
+        d = project(script(20).replace(use, ""))
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        write(d, "analysis.py", script(30).replace(use, ""))
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        write(d, "analysis.py", script(30))
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("ok check holdout_once (count, blocking): 1 of 1 uses", out)
+        self.assertIn("ok check is_confirmatory (order, blocking): every input and choice was fixed before part", out)
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 0)
+
+    # V 2 ------------------------------------------------------------------------------------------------------------
+    def test_v_02_a_look_cell_that_runs_script_code_is_never_skipped(self):
+        cases = [  # (label, script before, the edit, the failing check it must record)
+            ("look4: a stub method of a script-class instance, filled in later", '''# %% defs
+def load(n):
+    return {"rows": n, "nulls": 2}
+
+class Gates:
+    def run(self, h):
+        pass
+
+# %% load
+t = step(load, n=5)
+
+# %% gates
+G = Gates()
+
+# %% apply the gates
+G.run(t)
+''', ("        pass\n", '        check("no_nulls", h, lambda d: d["nulls"] == 0, blocking=True)\n'), "no_nulls"),
+            ("look1: a script helper looping checks over a data global", '''# %% defs
+def load(n):
+    return {"rows": n, "nulls": 0, "cols": ["a", "b"]}
+
+def require(h, cols):
+    for c in cols:
+        check("has_" + c, h, lambda d, c=c: c in d["cols"], blocking=True)
+
+# %% config
+REQUIRED = []
+
+# %% load
+t = step(load, n=5)
+
+# %% gates
+require(t, REQUIRED)
+''', ("REQUIRED = []", 'REQUIRED = ["a", "zzz"]'), "has_zzz"),
+            ("look3: a script function over a list of tuples", '''# %% defs
+def load(n, bad):
+    return {"rows": n, "nulls": 3 if bad else 0}
+
+def flag(h):
+    # record a failing gate only when the table has nulls
+    if h.d["nulls"]:
+        check("no_nulls_" + h.name, h, lambda d: d["nulls"] == 0, blocking=True)
+
+# %% load
+t = step(load, n=5, bad=False)
+TABLES = [("t", t)]
+
+# %% gates
+[flag(h) for label, h in TABLES]
+''', ("bad=False", "bad=True"), "no_nulls_load"),
+        ]
+        for label, text, (old, new), name in cases:
+            d = project(text)
+            for run in (1, 2):
+                rc, out = wf(d, "exec", "analysis.py", "--strict")
+                self.assertEqual(rc, 0, "%s, run %d\n%s" % (label, run, out))
+            write(d, "analysis.py", text.replace(old, new))
+            rc, out = wf(d, "exec", "analysis.py", "--strict")
+            self.assertEqual(rc, 2, label + "\n" + out)
+            self.assertIn("blocking checks failing: " + name, out, label)
+            self.assertFalse(checks(d)[name]["ok"], label)
+            self.assertEqual(wf(d, "submit", "analysis.py")[0], 2, label)
+        # a look cell that reads only results and data is still skipped when nothing changed
+        d = project('''# %% load
+def load(n):
+    return {"rows": n}
+
+
+t = step(load, n=5)
+SIZES = [1, 2]
+
+# %% look
+print(t.d["rows"], SIZES)
+''')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([e.get("cached") for e in ledger_events(d) if e["t"] == "cell" and e["run"] == 2],
+                         [None, True], out)
+
+    # V 3 ------------------------------------------------------------------------------------------------------------
+    def test_v_03_apply_refuses_a_var_that_names_several_current_results(self):
+        d = project('''# %% defs
+def load(n):
+    return {"rows": n, "nulls": 0}
+
+def keep_big(t, lo):
+    return {"rows": t["rows"] - lo, "nulls": 3}
+
+def fit(t, k):
+    return {"score": t["rows"] * k}
+
+# %% pipeline: the variable is reused, as pandas code often does
+df = step(load, n=10, name="raw")
+df = step(keep_big, df, lo=5, name="kept")
+
+# %% models appended from two lines
+models = []
+models.append(step(fit, df, k=1, name="m_one"))
+models.append(step(fit, df, k=2, name="m_two"))
+''')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        script = os.path.join(d, "analysis.py")
+        st, before = state(d), read(script)
+        sha = st["meta"]["script_sha"]
+        for c, why in [({"form": "nulls", "name": "c1", "on": "df"},
+                        "on 'df' names 2 current results (raw, kept): a check appended at the end of the script would "
+                        "take the last one, so give them distinct names"),
+                       ({"form": "keep", "name": "c1", "on": "models[0]", "other": "df"},
+                        "other 'df' names 2 current results (raw, kept)")]:
+            rc, out = wf(d, "apply", "analysis.py", patch_file(sha, [c]))
+            self.assertEqual((rc, read(script)), (1, before), out)
+            self.assertIn(why, out)
+        var = {n["name"]: n.get("var") for n in st["nodes"].values() if n["current"]}
+        self.assertEqual(var, {"raw": "df", "kept": "df", "m_one": "models[0]", "m_two": "models[1]"})
+        # each appended result has its own var, so the check lands on the result the monitor showed
+        p = patch_file(sha, [{"form": "field", "name": "m_two_small", "on": "models[1]", "field": "score", "op": "<",
+                              "value": "8", "blocking": True}])
+        rc, out = wf(d, "apply", "analysis.py", p)
+        self.assertEqual(rc, 0, out)
+        self.assertIn('check("m_two_small", models[1], lambda d: d["score"] < 8, blocking=True)', read(script))
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 2, out)
+        self.assertEqual(state(d)["nodes"][checks(d)["m_two_small"]["on"][0]]["name"], "m_two")
+
+    # V 4 ------------------------------------------------------------------------------------------------------------
+    def test_v_04_a_step_recomputed_after_gc_is_compared_and_read_as_recomputed(self):
+        text = '''# %% defs
+import numpy as np
+
+def sample(n):
+    rng = np.random.default_rng()   # honest mistake: no seed
+    return {"mean": float(rng.normal(size=n).mean()), "n": n}
+
+def double(s):
+    return {"twice": s["mean"] * 2}
+
+# %% go
+s = step(sample, n=100)
+dbl = step(double, s)
+check("mean_small", s, lambda d: abs(d["mean"]) < 1)
+check("reads_the_value", s, lambda d: d["mean"] == s.value["mean"], blocking=True)
+check("twice_reads_the_value", dbl, lambda d: d["twice"] == dbl.value["twice"], blocking=True)
+claim("m", "mean {s.mean}, twice {dbl.twice}", s=s, dbl=dbl)
+'''
+        d = project(text)
+        self.assertEqual(wf(d, "exec", "analysis.py", "--strict")[0], 0)
+        write(d, "analysis.py", text.replace("n=100", "n=200"))
+        self.assertEqual(wf(d, "exec", "analysis.py", "--strict")[0], 0)
+        rc, out = wf(d, "gc", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        write(d, "analysis.py", text)
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 0, out)
+        for name, why in (("sample", "so the step is not deterministic: seed it"), ("double", "as its input sample does")):
+            self.assertIn("warning: %s was recomputed (its cache file was gone) and the result differs from the recorded "
+                          "one, %s" % (name, why), out)
+        ev = ledger_events(d)
+        self.assertEqual(sorted((e["name"], e["ok"], e["verdict"]) for e in ev if e["t"] == "verify"),
+                         [("double", False, "differs"), ("sample", False, "differs")])
+        st = state(d)
+        for name in ("sample", "double"):
+            n = [x for x in st["nodes"].values() if x["name"] == name and x["current"]][0]
+            last = [e for e in ev if e["t"] == "step" and e["key"] == n["key"] and e.get("status") == "ok"][-1]
+            self.assertEqual((n["digest"], n["out"]), (last["digest"], last["out"]), name)
+        self.assertTrue(checks(d)["reads_the_value"]["ok"] and checks(d)["twice_reads_the_value"]["ok"])
+        # the next unchanged run reuses the cache and reads the same value through .d
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("not deterministic", out)
+        self.assertTrue(checks(d)["reads_the_value"]["ok"] and checks(d)["twice_reads_the_value"]["ok"])
+
+    # V 5 ------------------------------------------------------------------------------------------------------------
+    def test_v_05_a_string_key_that_looks_like_a_number_is_written_as_a_string(self):
+        d = project('''# %% defs
+def load(store):
+    return {"rows": len(store), "nulls": 0}
+
+# %% per store: keys come from the data
+res = {}
+for store in ["007", "a]b", "12"]:
+    res[store] = step(load, store=store, name="load_" + store)
+''')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        script = os.path.join(d, "analysis.py")
+        sha = state(d)["meta"]["script_sha"]
+        p = patch_file(sha, [{"form": "rows", "name": "s007_rows", "on": "res[007]", "n": 1},
+                             {"form": "nulls", "name": "sab_nulls", "on": "res[a]b]"}])
+        rc, out = wf(d, "apply", "analysis.py", p)
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(read(script).endswith('check("s007_rows", res["007"], lambda d: d["rows"] >= 1)\n'
+                                              'check("sab_nulls", res["a]b"], lambda d: d["nulls"] == 0)\n'),
+                        read(script)[-200:])
+        for cmd in ("exec", "status", "plan"):
+            rc, out = wf(d, cmd, "analysis.py")
+            self.assertEqual(rc, 0, cmd + "\n" + out)
+        self.assertTrue(checks(d)["s007_rows"]["ok"] and checks(d)["sab_nulls"]["ok"])
+        # the page's preview writes the same reference (contracts section 11)
+        from tests.test_monitor_browser import NODE
+        if not NODE:
+            self.skipTest("node is not installed")
+        js = re.search(r"^const pyStr = .*\n^const pyRef = .*$", read(os.path.join(ROOT, "wf", "monitor.template.html")),
+                       re.M).group(0)
+        refs = ["res[007]", "res[a]b]", "res[12]", "res[0]", "res[-3]", "res[-0]", "x[0]", "clean", "res[k]"]
+        r = subprocess.run([NODE, "-e", js + "\nprocess.stdout.write(JSON.stringify(%s.map(pyRef)))" % json.dumps(refs)],
+                           text=True, capture_output=True, timeout=60)
+        self.assertEqual(json.loads(r.stdout or "null"), ['res["007"]', 'res["a]b"]', "res[12]", "res[0]", "res[-3]",
+                                                          'res["-0"]', "x[0]", "clean", 'res["k"]'], r.stderr)
+
+
+try:
+    import pandas  # noqa: F401
+    PD_SKIP = None
+except ImportError:
+    PD_SKIP = "needs pandas"
+
+
+class WorkPackageW(unittest.TestCase):
+    """W: tables wf could not describe, failed results the script catches, aliases of protected data (O1)."""
+
+    # W 1 ------------------------------------------------------------------------------------------------------------
+    @unittest.skipIf(PD_SKIP, PD_SKIP)
+    def test_w_01_repeated_column_names_and_missing_nullable_columns_hash_and_digest(self):
+        d = project('''# %% defs
+import pandas as pd
+
+
+def twice():
+    a = pd.DataFrame({"x": [1, 2, 3], "y": [0.5, None, 2.5]})
+    return pd.concat([a, a], axis=1)
+
+
+def nullable():
+    return pd.DataFrame({"i": pd.array([None] * 3, dtype="Int64"), "b": pd.array([None] * 3, dtype="boolean"),
+                         "f": pd.array([None] * 3, dtype="Float64"), "s": pd.array([None] * 3, dtype="string"),
+                         "i2": pd.array([1, None, 3], dtype="Int64"), "b2": pd.array([True, None, True], dtype="boolean"),
+                         "f2": pd.array([0.5, None, 1.5], dtype="Float64"), "s2": pd.array(["u", None, "u"], dtype="string")})
+
+
+# %% run
+t1 = step(twice)
+t2 = step(nullable)
+check("four_columns", t1, lambda d: d["cols"] == 4 and d["columns"]["x#2"]["mean"] == 2.0)
+check("all_missing", t2, lambda d: d["columns"]["i"]["nulls"] == 3 and "min" not in d["columns"]["i"])
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("could not be hashed", out)
+        st = state(d)
+        dg1, dg2 = (st["nodes"][[k for k, n in st["nodes"].items() if n["name"] == nm][0]]["digest"] for nm in ("twice", "nullable"))
+        self.assertEqual([c["name"] for c in dg1["columns"]], ["x", "y", "x", "y"])
+        self.assertEqual(list(dg1["head"][0]), ["x", "y", "x#2", "y#2"])
+        self.assertEqual(dg1["head"][1], {"x": 2, "y": None, "x#2": 2, "y#2": None})
+        cols = {c["name"]: c for c in dg2["columns"]}
+        for c in ("i", "b", "f"):
+            self.assertEqual((cols[c]["nulls"], [k for k in ("min", "max", "mean") if k in cols[c]]), (3, []), c)
+        self.assertEqual((cols["s"]["nulls"], cols["s"]["unique"], cols["s"]["top"]), (3, 0, []))
+        self.assertEqual([cols["i2"][k] for k in ("nulls", "min", "max", "mean")], [1, 1.0, 3.0, 2.0])
+        self.assertEqual([cols["f2"][k] for k in ("min", "max", "mean")], [0.5, 1.5, 1.0])
+        self.assertEqual([cols["b2"][k] for k in ("nulls", "min", "max")], [1, 1.0, 1.0])
+        self.assertEqual(cols["s2"]["top"], [["u", 2]])
+        self.assertTrue(checks(d)["four_columns"]["ok"] and checks(d)["all_missing"]["ok"], checks(d))
+        rc, out = wf(d, "exec", "analysis.py", "--cold")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("2 of 2 results reproduced", out)
+        nb = os.path.join(tmpdir("nbw"), "all.ipynb")
+        rc, out = wf(d, "export", "analysis.py", "--target", "*", "-o", nb)
+        self.assertEqual(rc, 0, out)
+        rc, out = run_notebook(nb)
+        self.assertEqual(rc, 0, out[-2000:])
+        self.assertIn("2 of 2 results match the recorded run.", out)
+
+    # W 2 ------------------------------------------------------------------------------------------------------------
+    def test_w_02_failed_steps_the_script_caught_are_named(self):
+        d = project('''# %% defs
+from wf import WfError
+
+
+def load():
+    return [1, 2, 3]
+
+
+def fit_a(xs):
+    raise ValueError("no convergence")
+
+
+def fit_b(xs):
+    return 1 / 0
+
+
+# %% run
+xs = step(load)
+fits = {}
+for f in (fit_a, fit_b):
+    try:
+        fits[f.__name__] = step(f, xs)
+    except WfError:
+        pass
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        warn = "warning: 2 steps failed and the script went on: fit_a, fit_b (wf find analysis.py --status error)"
+        self.assertEqual(out.rstrip("\n").splitlines()[-1], warn, out)
+        rc, out = wf(d, "status", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("results 3 (+0 dead ends, 2 failed)", out)
+        rc, out = wf(d, "submit", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn(warn, out.splitlines())
+        # a script that catches nothing prints no such line
+        write(d, "analysis.py", read(os.path.join(d, "analysis.py")).replace("for f in (fit_a, fit_b)", "for f in ()"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("failed and the script went on", out)
+        self.assertIn("results 1 (+2 dead ends, 0 failed)", wf(d, "status", "analysis.py")[1])
+        self.assertNotIn("failed and the script went on", wf(d, "submit", "analysis.py")[1])
+
+    # W 3 ------------------------------------------------------------------------------------------------------------
+    W3_DEFS = '''# %% defs
+def load():
+    return list(range(100))
+
+
+def split(xs):
+    return {"train": xs[::2], "test": xs[1::2]}
+
+
+def part(s, which):
+    return s[which]
+
+
+def copy_it(xs):
+    return list(xs)
+
+
+def prep(xs):
+    return [x * 2 for x in xs]
+
+
+def fit_a(xs):
+    return {"mean": sum(xs) / len(xs)}
+
+
+def fit_b(xs):
+    return {"max": max(xs)}
+
+
+def fit_c(xs):
+    return {"min": min(xs)}
+
+
+def score(m):
+    return {"score": m["mean"] / 100}
+
+
+# %% run
+raw = step(load)
+s = step(split, raw)
+hold = step(part, s, which="test", protect=True, budget=1)
+'''
+
+    def test_w_03_an_alias_of_protected_data_shares_its_budget(self):
+        d = project(self.W3_DEFS + '''h2 = step(copy_it, hold)
+a = step(fit_a, h2)
+b = step(fit_b, h2)
+c = step(fit_c, h2)
+check_budget("holdout_once", hold, blocking=True)
+check_budget("copy_once", h2)
+check_confirmatory("a_conf", a)
+check_confirmatory("b_conf", b)
+check_confirmatory("c_conf", c)
+''')
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("FAIL check holdout_once (count, blocking): 3 of 1 uses", out)
+        self.assertIn("FAIL check copy_once (count): 3 of 1 uses", out)
+        ck = checks(d)
+        self.assertEqual([ck[n]["ok"] for n in ("a_conf", "b_conf", "c_conf")], [True, False, False])
+        self.assertEqual(ck["b_conf"]["detail"], "part was used beyond its budget of 1")
+        st = state(d)
+        name_of = {k: n["name"] for k, n in st["nodes"].items()}
+        tags = {n["name"]: n["tag"] for n in st["nodes"].values() if n["name"].startswith("fit_")}
+        self.assertEqual(tags, {"fit_a": "confirmatory", "fit_b": "exploratory", "fit_c": "exploratory"})
+        hk = [k for k, n in name_of.items() if n == "part"][0]
+        self.assertEqual([n["protected"] for n in st["nodes"].values() if n["name"] == "copy_it"],
+                         [{"budget": 1, "alias_of": hk}])
+        self.assertEqual([(x["name"], x["used"], sorted(name_of[k] for k in x["consumers"])) for x in st["counts"]["budgets"]],
+                         [("part", 3, ["fit_a", "fit_b", "fit_c"])])
+        rc, out = wf(d, "submit", "analysis.py")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("blocking checks failing: holdout_once", out)
+        self.assertNotIn("refused", out)  # submit recomputes the kernel's answer
+        # a peek through the alias is a use of the holdout
+        d = project(self.W3_DEFS + '''h2 = step(copy_it, hold)
+a = step(fit_a, h2)
+print(len(h2.value))
+check_budget("holdout_once", hold, blocking=True)
+''')
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("FAIL check holdout_once (count, blocking): 2 of 1 uses, 1 peeks", out)
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 2)
+        # legit: a step that changes the data is a use, and what descends from it is free
+        d = project(self.W3_DEFS + '''p = step(prep, hold)
+m = step(fit_a, p)
+sc = step(score, m)
+check_budget("holdout_once", hold, blocking=True)
+check_confirmatory("is_confirmatory", sc, blocking=True)
+''')
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("ok check holdout_once (count, blocking): 1 of 1 uses", out)
+        self.assertIn("ok check is_confirmatory (order, blocking)", out)
+        self.assertEqual([n.get("protected") for n in state(d)["nodes"].values() if n["name"] == "prep"], [None])
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 0)
+
+
+class Phase6(unittest.TestCase):
+    """What the behavior experiment's pilot and the real-analysis trial asked for."""
+
+    def test_p_01_a_file_ref_needs_no_fingerprint(self):
+        d = project("# %% data\nraw = 0\n")
+        data = os.path.join(d, "data.csv")
+        write(d, "data.csv", "a,b\n1,2\n3,4\n")
+        write(d, "analysis.py", '''# %% data
+import csv
+
+
+def load(path):
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    return {"rows": len(rows), "total": sum(int(r["a"]) for r in rows)}
+
+
+raw = step(load, ref(%r), name="raw")
+claim("total", "a sums to {r.total}", r=raw)
+''' % data)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("fingerprint sha256:", out)
+        self.assertNotIn("warning", out)
+        self.assertIn("a sums to 4", out)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertIn("nothing new", out)
+        nb = os.path.join(d, "all.ipynb")
+        self.assertEqual(wf(d, "export", "analysis.py", "--target", "*", "-o", nb)[0], 0)
+        rc, out = run_notebook(nb)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("1 of 1 results match the recorded run.", out)
+        write(d, "data.csv", "a,b\n1,2\n3,4\n5,6\n")  # the file changes: the step that reads it is recomputed
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("a sums to 9", out)
+        os.rename(data, data + ".gone")
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("no fingerprint was given and it is not a file wf can read", out)
+        self.assertNotIn("Traceback", out)
+
+    def test_p_02_a_review_needs_its_verdict(self):
+        d = project("# %% a\nraw = step(lambda: {\"n\": 1}, name=\"raw\")\ncheck_reviewed(\"signed\", raw, blocking=True)\n")
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        before = len(ledger_events(d))
+        for flags in ([], ["--ok", "--reject"]):
+            rc, out = wf(d, "review", "analysis.py", "raw", *flags)
+            self.assertEqual((rc, out.strip()), (1, "review takes exactly one verdict: --ok or --reject"))
+        self.assertEqual(len(ledger_events(d)), before)  # nothing was recorded
+        wf(d, "exec", "analysis.py")
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 2)  # still unreviewed: the gate holds
+        self.assertEqual(wf(d, "review", "analysis.py", "raw", "--ok", "--by", "lead")[0], 0)
+        wf(d, "exec", "analysis.py")
+        self.assertEqual(wf(d, "submit", "analysis.py")[0], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
+````
+<!-- wf:end -->
+
+### `tests/test_kernel_scenarios.py`
+
+<!-- wf:file tests/test_kernel_scenarios.py -->
+````python
+"""S18 to S27 and S69: the kernel's acceptance scenarios (plan section 11), end to end through the CLI.
+
+Run: python -m unittest tests.test_kernel_scenarios        (WF_CMD chooses the wf under test, see tests/helpers.py)
+"""
+import json, os, signal, statistics, subprocess, sys, time, unittest
+
+from tests.helpers import (HERE, ROOT, copy_demo, edit, ledger_events, state, tmpdir, wf, wf_command, wf_env)
+
+
+def write(d, name, text):
+    with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def first_line(out):
+    return out.strip().splitlines()[0]
+
+
+def steps(d, name=None, cached=False):
+    return [e for e in ledger_events(d) if e["t"] == "step" and bool(e.get("cached")) == cached
+            and (name is None or e["name"] == name)]
+
+
+def wait_for(cond, timeout=20.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+class KernelScenarios(unittest.TestCase):
+    def test_S18_ref_key_follows_the_fingerprint(self):
+        try:
+            import duckdb
+        except ImportError:
+            self.skipTest("duckdb is not installed")
+        d = tmpdir("s18")
+        db = os.path.join(d, "sales.duckdb")
+        con = duckdb.connect(db)
+        con.execute("create table sales(id integer, amount double)")
+        con.execute("insert into sales values (1, 10.0), (2, 32.5)")
+        con.close()
+        write(d, "analysis.py", '''# %% sales, by reference
+import duckdb
+
+
+def table_fp(loc):
+    path, table = loc.split(":")
+    con = duckdb.connect(path, read_only=True)
+    n, total = con.execute("select count(*), sum(amount) from " + table).fetchone()
+    con.close()
+    return "%d rows, sum %r" % (n, total)
+
+
+def total(loc):
+    """Total sales, read in place."""
+    path, table = loc.split(":")
+    con = duckdb.connect(path, read_only=True)
+    v = con.execute("select sum(amount) from " + table).fetchone()[0]
+    con.close()
+    return {"total": float(v)}
+
+
+sales = ref("sales.duckdb:sales", table_fp, name="sales")
+t = step(total, sales)
+''')
+        rc1, out1 = wf(d, "exec", "analysis.py")
+        rc2, out2 = wf(d, "exec", "analysis.py")
+        con = duckdb.connect(db)
+        con.execute("insert into sales values (3, 7.5)")
+        con.close()
+        rc3, out3 = wf(d, "exec", "analysis.py")
+        self.assertEqual((rc1, rc2, rc3), (0, 0, 0), out1 + out2 + out3)
+        self.assertIn("1 computed", first_line(out1))
+        self.assertIn("0 computed, 1 reused", first_line(out2))
+        self.assertIn("1 computed", first_line(out3))
+        ev = ledger_events(d)
+        refs = [e for e in ev if e["t"] == "ref"]
+        self.assertEqual([bool(e.get("cached")) for e in refs], [False, True, False])
+        self.assertEqual(refs[0]["key"], refs[1]["key"])
+        self.assertNotEqual(refs[0]["key"], refs[2]["key"])
+        runs = {e["run"]: e["key"] for e in ev if e["t"] == "step" and e["name"] == "total"}
+        self.assertEqual(runs[1], runs[2])
+        self.assertNotEqual(runs[2], runs[3])
+        st = state(d)
+        cur = [n for n in st["nodes"].values() if n["kind"] == "ref" and n["current"]]
+        self.assertEqual([(n["location"], n["fingerprint"]) for n in cur], [("sales.duckdb:sales", "3 rows, sum 50.0")])
+        tot = [n for n in st["nodes"].values() if n["name"] == "total" and n["current"]][0]
+        self.assertEqual(tot["digest"]["value"]["total"], 50.0)
+        self.assertEqual([i["key"] for i in tot["inputs"]], [cur[0]["key"]])
+
+    def test_S19_registered_digester_in_report_and_monitor(self):
+        d = tmpdir("s19")
+        write(d, "analysis.py", '''# %% a fitted line
+class Line:
+    def __init__(self, a, b):
+        self.a, self.b = a, b
+
+
+register_digester(Line, lambda m: {"type": "line", "slope": m.a, "intercept": m.b})
+
+
+def fit(n):
+    """Fit a line."""
+    return Line(2.5, -1.0)
+
+
+m = step(fit, n=3)
+check("slope_positive", m, lambda d: d["slope"] > 0)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("line slope=2.5, intercept=-1", out)
+        self.assertIn("ok check slope_positive", out)
+        n = [n for n in state(d)["nodes"].values() if n["name"] == "fit"][0]
+        self.assertEqual(n["digest"], {"type": "line", "slope": 2.5, "intercept": -1.0})
+
+    def test_S20_registered_serializer_round_trips_and_hash_is_stable(self):
+        d = tmpdir("s20")
+        write(d, "analysis.py", '''# %% polynomials
+import json
+
+
+class Poly:
+    def __init__(self, coefs):
+        self.coefs = list(coefs)
+
+
+register_serializer(Poly, lambda p: json.dumps(p.coefs).encode(), lambda b: Poly(json.loads(b)))
+
+
+def make(n):
+    return Poly(range(1, n + 1))
+
+
+def evaluate(p, x):
+    return {"y": sum(c * x ** i for i, c in enumerate(p.coefs)), "kind": type(p).__name__}
+
+
+p = step(make, n=3)
+y = step(evaluate, p, x=2)
+''')
+        rc1, out1 = wf(d, "exec", "analysis.py")
+        rc2, out2 = wf(d, "exec", "analysis.py", "--cold")  # a second process recomputes and compares the hashes
+        self.assertEqual((rc1, rc2), (0, 0), out1 + out2)
+        made = steps(d, "make")[0]
+        self.assertEqual(made["ser"], "custom:__wf__.Poly")
+        with open(os.path.join(d, ".wf", "cache", made["key"] + ".bin"), "rb") as f:
+            self.assertEqual(f.read(), b"[1, 2, 3]")
+        self.assertEqual(steps(d, "evaluate")[0]["digest"]["value"], {"y": 17, "kind": "Poly"})
+        ver = [e for e in ledger_events(d) if e["t"] == "verify"]
+        self.assertEqual([(e["name"], e["exact"]) for e in ver], [("make", True), ("evaluate", True)])
+
+    def test_S21_two_runs_at_once(self):
+        d = tmpdir("s21")
+        write(d, "analysis.py", '''# %% slow
+import time
+
+
+def slow(n):
+    time.sleep(1.5)
+    return {"n": n}
+
+
+s = step(slow, n=1)
+''')
+        lock = os.path.join(d, ".wf", "lock")
+        held = lambda: os.path.exists(lock) and os.path.getsize(lock) > 0
+        a = subprocess.Popen(wf_command() + ["exec", "analysis.py"], cwd=d, env=wf_env(), text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertTrue(wait_for(held), "the first run never took the lock")
+        b = subprocess.Popen(wf_command() + ["exec", "analysis.py"], cwd=d, env=wf_env(), text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        out_a, out_b = a.communicate(timeout=120)[0], b.communicate(timeout=120)[0]
+        self.assertEqual((a.returncode, b.returncode), (0, 0), out_a + out_b)
+        self.assertIn("1 computed", first_line(out_a))
+        self.assertIn("0 computed, 1 reused", first_line(out_b))  # the second waited for the first
+        # a second writer that cannot wait long enough exits 3 and names the holder
+        edit(d, lambda s: s.replace("n=1", "n=2"))
+        a = subprocess.Popen(wf_command() + ["exec", "analysis.py"], cwd=d, env=wf_env(), text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertTrue(wait_for(held), "the run never took the lock")
+        r = subprocess.run(wf_command() + ["exec", "analysis.py"], cwd=d, env=dict(wf_env(), WF_LOCK_TIMEOUT="0.3"),
+                           text=True, capture_output=True, timeout=60)
+        a.communicate(timeout=120)
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn("pid %d: wf exec analysis.py" % a.pid, r.stdout)
+        raw = read(os.path.join(d, ".wf", "ledger.jsonl"))
+        self.assertTrue(raw.endswith("\n"))
+        ev = [json.loads(l) for l in raw.splitlines()]
+        self.assertEqual([e["seq"] for e in ev], list(range(1, len(ev) + 1)))
+        self.assertEqual([e["run"] for e in ev if e["t"] in ("run_start", "run_end")], [1, 1, 2, 2, 3, 3])
+        self.assertEqual([e["run"] for e in ev], sorted(e["run"] for e in ev))  # no interleaving
+
+    def test_S22_killed_run_recovers_and_torn_line_is_repaired(self):
+        d = tmpdir("s22")
+        write(d, "analysis.py", '''# %% quick
+def quick(n):
+    return {"n": n}
+
+
+q = step(quick, n=1)
+
+# %% slow
+import time
+
+
+def slow(q):
+    time.sleep(60)
+    return {"n": q["n"] + 1}
+
+
+s = step(slow, q)
+''')
+        p = subprocess.Popen(wf_command() + ["exec", "analysis.py"], cwd=d, env=wf_env(),
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        led = os.path.join(d, ".wf", "ledger.jsonl")
+        self.assertTrue(wait_for(lambda: os.path.exists(led) and '"i": 0' in read(led)))
+        time.sleep(0.3)  # inside the slow step now
+        p.send_signal(signal.SIGKILL)
+        p.wait(timeout=30)
+        torn = '{"seq": 99, "t": "step", "run": 1, "ts": 1.0, "na'
+        with open(led, "a") as f:  # what a kill in the middle of a write leaves behind
+            f.write(torn)
+        edit(d, lambda s: s.replace("time.sleep(60)", "time.sleep(0)"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("1 computed, 1 reused", first_line(out))
+        self.assertIn("repaired the ledger: cut a torn last line of %d bytes" % len(torn), out)
+        ev = ledger_events(d)
+        rep = [e for e in ev if e["t"] == "repair"]
+        self.assertEqual(len(rep), 1)
+        self.assertEqual((rep[0]["dropped_bytes"], rep[0]["dropped"]), (len(torn), torn))
+        self.assertEqual([e["seq"] for e in ev], list(range(1, len(ev) + 1)))
+        self.assertEqual(state(d)["meta"]["status"], "ok")
+
+    def test_S23_local_module_edit_recomputes_dependents(self):
+        d = tmpdir("s23")
+        write(d, "helpers_mod.py", "def scale(x):\n    return x * 2\n")
+        write(d, "analysis.py", '''# %% steps
+import helpers_mod
+from helpers_mod import scale
+
+
+def via_module(n):
+    return {"v": helpers_mod.scale(n)}
+
+
+def via_import(n):
+    return {"v": scale(n) + 1}
+
+
+def unrelated(n):
+    return {"v": n}
+
+
+a = step(via_module, n=3)
+b = step(via_import, n=3)
+c = step(unrelated, n=3)
+''')
+        rc1, out1 = wf(d, "exec", "analysis.py")
+        edit(d, lambda s: s.replace("x * 2", "x * 3 + 0"), name="helpers_mod.py")
+        rc2, out2 = wf(d, "exec", "analysis.py")
+        self.assertEqual((rc1, rc2), (0, 0), out1 + out2)
+        self.assertIn("2 computed, 1 reused", first_line(out2))
+        cur = {n["name"]: n for n in state(d)["nodes"].values() if n["current"]}
+        self.assertEqual((cur["via_module"]["digest"]["value"]["v"], cur["via_import"]["digest"]["value"]["v"]), (9, 10))
+        self.assertIn("mod:helpers_mod", cur["via_module"]["fp"])
+        self.assertIn("mod:helpers_mod", cur["via_import"]["fp"])
+        self.assertNotIn("mod:helpers_mod", cur["unrelated"]["fp"])
+
+    def test_S24_literal_file_path_is_an_undeclared_input(self):
+        d = tmpdir("s24")
+        write(d, "data.csv", "x\n1\n2\n")
+        write(d, "analysis.py", '''# %% load
+import pandas as pd
+
+
+def load():
+    return pd.read_csv("data.csv")
+
+
+t = step(load)
+''')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn('warning: undeclared input: load reads "data.csv" by a literal path', out)
+        self.assertTrue(any("data.csv" in w for w in steps(d, "load")[0]["warnings"]))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertLessEqual(len(out.strip().splitlines()), 3, out)  # said once, when the step ran
+
+    def test_S25_large_ledger_stays_fast(self):
+        d = tmpdir("s25")
+        r = subprocess.run([sys.executable, os.path.join(HERE, "fixtures", "large", "make_large.py"), d],
+                           text=True, capture_output=True, timeout=900)
+        self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+
+        def timed(*args):
+            t0 = time.perf_counter()
+            rc, out = wf(d, *args)
+            return time.perf_counter() - t0, rc, out
+
+        start = statistics.median(timed("--version")[0] for _ in range(3))
+        ex = [timed("exec", "analysis.py") for _ in range(3)]
+        vw = [timed("view", "analysis.py") for _ in range(3)]
+        t_ex, t_vw = statistics.median(x[0] for x in ex), statistics.median(x[0] for x in vw)
+        rc, out = ex[-1][1], ex[-1][2]
+        self.assertEqual(rc, 0, out)
+        self.assertIn("0 computed", first_line(out))
+        self.assertLessEqual(len(out.strip().splitlines()), 3, out)
+        st = state(d)
+        self.assertGreaterEqual(len(st["events"]), 20000)
+        self.assertGreaterEqual(len(st["nodes"]), 1000)
+        print("\nS25: %d events, %d nodes; startup %.2fs, unchanged exec %.2fs, view %.2fs"
+              % (len(st["events"]), len(st["nodes"]), start, t_ex, t_vw))
+        self.assertLess(t_ex - start, 2.0)
+        self.assertLess(t_vw - start, 3.0)
+
+    def test_S26_apply_a_valid_and_an_invalid_patch(self):
+        d = copy_demo()
+        sha = state(d)["meta"]["script_sha"]
+        script = os.path.join(d, "analysis.py")
+        with open(script, encoding="utf-8") as f:
+            before = f.read()
+        head = {"wf_patch": 2, "script": "analysis.py", "script_sha": sha, "title": "checks added from the monitor"}
+        bad = dict(head, checks=[{"form": "rows", "name": "join_keeps_rows", "on": "nope", "n": 1},
+                                 {"form": "python", "name": "x", "on": "panel", "src": "import os"}])
+        good = dict(head, checks=[{"form": "rows", "name": "panel_has_rows", "on": "panel", "n": 1}])
+        pd = tmpdir("patch")
+        for name, p in (("bad.json", bad), ("good.json", good)):
+            write(pd, name, json.dumps(p))
+        rc, out = wf(d, "apply", "analysis.py", os.path.join(pd, "bad.json"))
+        with open(script, encoding="utf-8") as f:
+            self.assertEqual(f.read(), before)
+        self.assertEqual(rc, 1, out)
+        for why in ("not applied", "check 1: a check named 'join_keeps_rows' is already in the script",
+                    'check 1: on "nope" is not the var of a current recorded result', "check 2: the form must be one of"):
+            self.assertIn(why, out)
+        rc, out = wf(d, "apply", "analysis.py", os.path.join(pd, "good.json"))
+        self.assertEqual(rc, 0, out)
+        with open(script, encoding="utf-8") as f:
+            self.assertEqual(f.read(), before + '\n\n# %% checks added from the monitor\ncheck("panel_has_rows", panel, lambda d: d["rows"] >= 1)\n')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("ok check panel_has_rows", out)
+        self.assertTrue({c["name"]: c for c in state(d)["checks"]}["panel_has_rows"]["ok"])
+        rc, out = wf(d, "apply", "analysis.py", os.path.join(pd, "good.json"))  # the script changed: now stale
+        self.assertEqual(rc, 1, out)
+        self.assertIn("the script changed after the patch was made", out)
+
+    def test_S27_for_loops_over_literal_lists_in_the_plan(self):
+        d = tmpdir("s27")
+        write(d, "analysis.py", '''# %% helpers
+def est(spec):
+    """Estimate one specification."""
+    return {"spec": spec}
+
+
+def score(r, k):
+    """Score a fit."""
+    return {"k": k}
+
+# %% loops
+fits = {}
+for s in ["naive", "adjusted", "ancova"]:
+    fits[s] = step(est, spec=s, name="est_" + s)
+scores = []
+for k in range(2):
+    scores.append(step(score, fits["ancova"], k=k, name="score_%d" % k))
+for s in ("naive", "ancova"):
+    check("has_" + s, fits[s], lambda d: d["spec"] != "")
+''')
+        rc, out = wf(d, "plan", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        pl = state(d)["plan"]
+        ids = ["fits[naive]", "fits[adjusted]", "fits[ancova]", "scores[0]", "scores[1]"]
+        self.assertEqual([n["id"] for n in pl["nodes"]], ids)
+        self.assertEqual([n["label"] for n in pl["nodes"]], ["est_naive", "est_adjusted", "est_ancova", "score_0", "score_1"])
+        self.assertFalse(any(n["dynamic"] for n in pl["nodes"]))
+        self.assertEqual(pl["nodes"][3]["inputs"], ["fits[ancova]"])
+        self.assertEqual([(c["name"], c["on"]) for c in pl["checks"]], [("has_naive", ["fits[naive]"]), ("has_ancova", ["fits[ancova]"])])
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([e["var"] for e in steps(d)], ids)  # the run records the same variables at the call site
+
+    def test_S69_log_kind_takes_only_the_event_types(self):
+        with open(os.path.join(ROOT, "contracts", "ledger.schema.json"), encoding="utf-8") as f:
+            kinds = list(dict.fromkeys(ev["properties"]["t"]["const"] for ev in json.load(f)["anyOf"]))
+        self.assertEqual(kinds, ["run_start", "run_end", "cell", "step", "verify", "decide", "count", "ref", "check",
+                                 "claim", "review", "peek", "repair"])  # the table of plan 4.3, in its order
+        d = tmpdir("s69")
+        write(d, "analysis.py", '# %% one\ndef one():\n    return {"x": 1}\n\nr = step(one)\n'
+                                'check("x_is_one", r, lambda d: d["x"] == 1)\n')
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        before = read(os.path.join(d, ".wf", "ledger.jsonl"))
+        for bad in ("bogus", "steps", "STEP", ""):  # no event can have it: name the kinds, in find's wording (S62)
+            rc, out = wf(d, "log", "analysis.py", "--kind", bad)
+            self.assertEqual((rc, out.strip()), (1, "--kind is one of %s, not '%s'" % (", ".join(kinds), bad)))
+        rc, out = wf(d, "log", "analysis.py", "--kind", "a\nb\x1b[2J" + "x" * 200)  # printed on one line, escaped and cut
+        self.assertEqual((rc, len(out.strip().splitlines())), (1, 1), out)
+        self.assertIn("not 'a\\nb\\x1b[2J", out)
+        self.assertLess(len(out), 400)
+        for kind in kinds:  # every type of 4.3 is taken; one that no event has answers as before, exit 0
+            rc, out = wf(d, "log", "analysis.py", "--kind", kind)
+            got = {l.split()[3] for l in out.splitlines() if l != "no event matches"}
+            self.assertEqual((rc, got or {kind}), (0, {kind}), out)
+        self.assertEqual(wf(d, "log", "analysis.py", "--kind", "peek"), (0, "no event matches\n"))
+        self.assertEqual(len(wf(d, "log", "analysis.py", "--kind", "check")[1].splitlines()), 1)
+        rc, out = wf(d, "log", "--help")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("one event type: " + ", ".join(kinds), " ".join(out.split()))  # the help prints the same list
+        self.assertEqual(read(os.path.join(d, ".wf", "ledger.jsonl")), before)  # log only reads
+
+
+if __name__ == "__main__":
+    unittest.main()
+````
+<!-- wf:end -->
+
+### `tests/test_layout.py`
+
+<!-- wf:file tests/test_layout.py -->
+````python
+"""The packaging rules of contracts/README.md, checked on every module of wf/ (so phase 5 can concatenate them).
+
+1. Siblings are imported only as top-level `from .module import names` or `from . import modules`.
+2. No two modules define the same top-level name.
+3. Module-level imports are standard library only (I9).
+"""
+import ast, os, sys, unittest
+
+from tests.helpers import ROOT
+
+PKG = os.path.join(ROOT, "wf")
+ORDER_FREE = {"__all__", "__version__"}
+
+
+def modules():
+    for f in sorted(os.listdir(PKG)):
+        if f.endswith(".py"):
+            with open(os.path.join(PKG, f), encoding="utf-8") as fh:
+                yield f, ast.parse(fh.read(), f)
+
+
+def top_names(tree):
+    out = set()
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.add(n.name)
+        elif isinstance(n, (ast.Assign, ast.AnnAssign)):
+            for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                for x in ast.walk(t):
+                    if isinstance(x, ast.Name):
+                        out.add(x.id)
+    return out - ORDER_FREE
+
+
+class Layout(unittest.TestCase):
+    def test_sibling_imports_are_top_level_and_relative(self):
+        for f, tree in modules():
+            top = set(map(id, tree.body))
+            for n in ast.walk(tree):
+                if isinstance(n, ast.ImportFrom) and n.level:
+                    self.assertIn(id(n), top, "%s:%d relative import inside a block" % (f, n.lineno))
+                    self.assertEqual(n.level, 1, "%s:%d" % (f, n.lineno))
+                if isinstance(n, ast.Import) and any(a.name == "wf" or a.name.startswith("wf.") for a in n.names):
+                    self.fail("%s:%d imports wf by absolute name" % (f, n.lineno))
+                if isinstance(n, ast.ImportFrom) and not n.level and (n.module or "").split(".")[0] == "wf":
+                    self.fail("%s:%d imports from wf by absolute name" % (f, n.lineno))
+
+    def test_no_duplicate_top_level_names(self):
+        seen = {}
+        for f, tree in modules():
+            for name in top_names(tree):
+                self.assertNotIn(name, seen, "%s defines %s, already defined in %s" % (f, name, seen.get(name)))
+                seen[name] = f
+
+    def test_module_level_imports_are_stdlib(self):
+        std = set(sys.stdlib_module_names)
+        for f, tree in modules():
+            for n in tree.body:
+                if isinstance(n, ast.Import):
+                    for a in n.names:
+                        self.assertIn(a.name.split(".")[0], std, "%s:%d imports %s at module level" % (f, n.lineno, a.name))
+                elif isinstance(n, ast.ImportFrom) and not n.level:
+                    self.assertIn(n.module.split(".")[0], std, "%s:%d imports %s at module level" % (f, n.lineno, n.module))
+
+
+if __name__ == "__main__":
+    unittest.main()
+````
+<!-- wf:end -->
+
+### `tests/test_monitor_browser.py`
+
+<!-- wf:file tests/test_monitor_browser.py -->
+````python
+"""S28 to S33: the monitor page in a real browser (plan sections 4.9 and 11; contracts/README.md sections 5, 10 to 12).
+
+The pages are rendered here with wf.monitor.render (or by `wf view` for S33) and opened from file:// in headless
+Chromium through Playwright, driven from Node by tests/browser/driver.js. The driver reports what it saw; these
+tests judge it. They skip with a message only when node or Playwright is missing.
+
+Run: python -m unittest tests.test_monitor_browser
+"""
+import ast, gzip, json, os, random, re, shutil, subprocess, unittest
+
+from tests.helpers import FIXTURES, HERE, ROOT, island, needs, run_notebook, tmpdir, wf
+
+DRIVER = os.path.join(HERE, "browser", "driver.js")
+TEMPLATE = os.path.join(ROOT, "wf", "monitor.template.html")
+CHECK_VERBS = {"check", "check_rows", "check_budget", "check_lineage", "check_confirmatory", "check_reviewed"}
+
+
+def _node():
+    for c in (os.environ.get("WF_NODE"), shutil.which("node"), os.path.expanduser("~/.local/node/bin/node")):
+        if c and os.path.exists(c):
+            return c
+    return None
+
+
+def _playwright(node):
+    cands = [os.environ.get("WF_PLAYWRIGHT")]
+    if node:
+        cands.append(os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(node))), "lib", "node_modules", "playwright"))
+        try:
+            r = subprocess.run([node, "-p", "require.resolve('playwright/package.json')"], capture_output=True, text=True, timeout=30)
+            if r.returncode == 0:
+                cands.append(os.path.dirname(r.stdout.strip()))
+        except (OSError, subprocess.SubprocessError):
+            pass
+    for c in cands:
+        if c and os.path.exists(os.path.join(c, "package.json")):
+            return c
+    return None
+
+
+NODE = _node()
+PLAYWRIGHT = _playwright(NODE)
+SKIP = (None if NODE and PLAYWRIGHT else
+        "browser tests need Node and Playwright: %s" % ("node not found (set WF_NODE)" if not NODE else
+                                                          "playwright not found (set WF_PLAYWRIGHT to its package folder)"))
+
+
+def drive(job, timeout=300):
+    """Run one driver job; return its result, or fail with the driver's error."""
+    d = tmpdir("job")
+    p = os.path.join(d, "job.json")
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(job, f)
+    r = subprocess.run([NODE, DRIVER, p], capture_output=True, text=True, timeout=timeout,
+                       env=dict(os.environ, WF_PLAYWRIGHT=PLAYWRIGHT))
+    try:
+        out = json.loads(r.stdout)
+    except ValueError:
+        raise AssertionError("driver printed no JSON (exit %d):\n%s\n%s" % (r.returncode, r.stdout[-2000:], r.stderr[-2000:]))
+    if "error" in out:
+        raise AssertionError("driver failed: " + out["error"])
+    return out["result"]
+
+
+def url(path):
+    return "file://" + os.path.abspath(path)
+
+
+def read_jsonl(p):
+    with open(p, encoding="utf-8") as f:
+        return [json.loads(l) for l in f if l.strip()]
+
+
+def derived_replay_state(events, k):
+    """contracts/README.md section 5, from derive() on the ledger prefix: what the page must show at position k."""
+    from wf.derive import derive
+    pre = derive([e for e in events if e["seq"] <= k])
+    nodes = {key: {"current": n["current"]} for key, n in pre["nodes"].items()}
+    badges = {key: [] for key in nodes}
+    for c in pre["checks"]:
+        last = {}
+        for h in c["history"]:
+            if h["on"] and h["on"][0] in badges:
+                last[h["on"][0]] = h
+        for key, h in last.items():
+            badges[key].append([c["name"], h["ok"]])
+    return {"nodes": nodes, "claims": {c["name"]: {"live": c["live"]} for c in pre["claims"]},
+            "badges": {key: sorted(v) for key, v in badges.items()}}
+
+
+# contracts/README.md section 11: the slots of each form of a patch check, and the line wf apply writes for it
+PATCH_SLOTS = {"rows": {"n"}, "nulls": set(), "field": {"field", "op", "value"}, "keep": {"other"}, "budget": set(),
+               "notfrom": {"other"}, "from": {"fn"}, "reviewed": set(), "conf": set()}
+
+
+def py_ref(ref):
+    """A reference as Python: res[k] -> res["k"], x[0] -> x[0], clean -> clean; (V) an integer only when the key is
+    a canonical integer (res[007] -> res["007"]), and a key may hold brackets (res[a]b] -> res["a]b"])."""
+    m = re.fullmatch(r"(?s)([^\[\]]+)\[(.*)\]", ref)
+    if not (m and m.group(1).isidentifier()):
+        return ref
+    return "%s[%s]" % (m.group(1), m.group(2) if re.fullmatch(r"0|-?[1-9][0-9]*", m.group(2))
+                       else json.dumps(m.group(2), ensure_ascii=False))
+
+
+def section11_line(c):
+    n, r = json.dumps(c["name"]), py_ref(c["on"])
+    line = {"rows": lambda: 'check(%s, %s, lambda d: d["rows"] >= %d)' % (n, r, c["n"]),
+            "nulls": lambda: 'check(%s, %s, lambda d: d["nulls"] == 0)' % (n, r),
+            "field": lambda: "check(%s, %s, lambda d: d[%s] %s %s)" % (n, r, json.dumps(c["field"]), c["op"], c["value"]),
+            "keep": lambda: "check_rows(%s, %s, %s)" % (n, r, py_ref(c["other"])),
+            "budget": lambda: "check_budget(%s, %s)" % (n, r),
+            "notfrom": lambda: "check_lineage(%s, %s, must_not=[%s])" % (n, r, py_ref(c["other"])),
+            "from": lambda: "check_lineage(%s, %s, must=[%s])" % (n, r, json.dumps(c["fn"])),
+            "reviewed": lambda: "check_reviewed(%s, %s)" % (n, r),
+            "conf": lambda: "check_confirmatory(%s, %s)" % (n, r)}[c["form"]]()
+    return line[:-1] + ", blocking=True)" if c.get("blocking") else line
+
+
+def patch_errors(c, refs, used):
+    """What section 11 refuses in one check of a patch, given the island's references and the names already taken."""
+    if c.get("form") not in PATCH_SLOTS:
+        return ["unknown form %r" % c.get("form")]
+    slots, out = PATCH_SLOTS[c["form"]], []
+    if not ({"form", "name", "on"} | slots) <= set(c) <= {"form", "name", "on", "blocking"} | slots:
+        out.append("keys %s" % sorted(c))
+    if not (isinstance(c.get("name"), str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,119}", c["name"])) or c.get("name") in used:
+        out.append("name %r" % c.get("name"))
+    for k in ("on", "other"):
+        if k in c and c[k] not in refs:
+            out.append("%s %r is not a current result's var" % (k, c[k]))
+    if "blocking" in c and not isinstance(c["blocking"], bool):
+        out.append("blocking")
+    if "n" in slots and not (type(c.get("n")) is int and c["n"] >= 1):
+        out.append("n")
+    if "field" in slots and not (isinstance(c.get("field"), str) and c.get("op") in ("<", "<=", ">", ">=", "==", "!=")
+                                 and isinstance(c.get("value"), str)
+                                 and re.fullmatch(r"-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?", c["value"])):
+        out.append("field/op/value")
+    if "fn" in slots and not (isinstance(c.get("fn"), str) and c["fn"].isidentifier()):
+        out.append("fn")
+    return out
+
+
+def clean(log):
+    """What a page must never do: console errors or warnings, uncaught errors, dialogs, network requests."""
+    return {k: log[k] for k in ("console", "pageerrors", "dialogs", "requests") if log.get(k)}
+
+
+HOSTILE = '</script><img src=x onerror="window.__pwned=1"><!-- <b>bold</b> -->'
+HOSTILE_SCRIPT = r'''# %% setup </script><img src=x onerror="window.__pwned=1"> <!--
+WF_TITLE = "Title </script><script>window.__pwned=1</script> <!-- end"
+WF_NOTE = "Note </script><img src=x onerror=window.__pwned=1>"
+H = HOSTILE_VALUE
+
+
+def make(n):
+    """Doc </script><img src=x onerror=window.__pwned=1>"""
+    print("printed " + H)
+    return {"v": n, "s": H, "big": 2 ** 60 + 1}
+
+
+def grow(r):
+    return {"v": r["v"] + 1, "s": r["s"] + "<i>x</i>"}
+
+
+# %% look </script><svg onload=window.__pwned=1>
+print("look output " + H)
+
+# %% steps <img src=x onerror="window.__pwned=1">
+a = step(make, 3, name="s" + H)
+b = step(grow, a, name="g<svg onload=window.__pwned=1>")
+d = decide("d" + H, {"k": H}, why="why " + H)
+check("c" + H, a, lambda r: (r["v"] > 0, "detail " + H), note="note " + H)
+check("f<b>flag</b>", b, lambda r: (r["v"] > 100, "flag " + H))
+claim("cl" + H, "claim " + H + " {r.v} and {q.v}", r=a, q=b)
+'''.replace("HOSTILE_VALUE", repr(HOSTILE))
+
+
+@needs("tests/fixtures/poc/island.json", "tests/fixtures/poc/ledger.jsonl", "tests/fixtures/large/island.json.gz")
+@unittest.skipIf(SKIP, SKIP)
+class MonitorBrowser(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from wf.monitor import render
+        d = tmpdir("monitor")
+        with open(os.path.join(FIXTURES, "poc", "island.json"), encoding="utf-8") as f:
+            cls.poc = json.load(f)
+        with gzip.open(os.path.join(FIXTURES, "large", "island.json.gz"), "rt", encoding="utf-8") as f:
+            cls.large = json.load(f)
+        cls.poc_html, cls.large_html = os.path.join(d, "poc.html"), os.path.join(d, "large.html")
+        for path, isl in ((cls.poc_html, cls.poc), (cls.large_html, cls.large)):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(render(isl))
+        cls._scans = {}
+
+    def scan(self, name):
+        if name not in self._scans:
+            path = self.poc_html if name == "poc" else self.large_html
+            self._scans[name] = drive({"kind": "scan", "url": url(path), "widths": [380, 390, 1320],
+                                       "search": "join_vendor" if name == "poc" else "c49_03"})
+        return self._scans[name]
+
+    def test_S28_replay_equivalence(self):
+        events = read_jsonl(os.path.join(FIXTURES, "poc", "ledger.jsonl"))
+        seqs = [e["seq"] for e in events]
+        positions = sorted({0, seqs[-1]} | set(random.Random(28).sample(seqs[:-1], 18)))
+        self.assertEqual(len(positions), 20)
+        r = drive({"kind": "replay", "url": url(self.poc_html), "positions": positions})
+        self.assertEqual(clean(r["log"]), {})
+        for k, page in zip(positions, r["states"]):
+            page["badges"] = {key: sorted(v) for key, v in page["badges"].items()}
+            self.assertEqual(page, derived_replay_state(events, k), "replay state at position %d" % k)
+        self.assertEqual(r["states"][0], {"nodes": {}, "claims": {}, "badges": {}})
+        self.assertTrue(all(x["nodes"] > 0 and x["detail"] > 0 for x in r["drawn"]), r["drawn"])
+
+    def test_S29_large_fixture_opens_fast_with_groups_collapsed(self):
+        self.assertGreaterEqual(len(self.large["nodes"]), 1000)
+        r = drive({"kind": "large", "url": url(self.large_html), "search": "c49_03"})
+        self.assertEqual(clean(r["log"]), {})
+        self.assertLess(r["log"]["openMs"], 3000, "open to first render, wall clock")
+        self.assertLessEqual(r["boxes"], 80, r)
+        self.assertGreaterEqual(r["groups"], 10, r)
+        self.assertGreater(r["boxesExpanded"], r["boxes"], "expanding a group draws its members")
+        self.assertGreater(r["boxesExpandedByKeyboard"], r["boxesExpanded"], "Enter, Enter on a group draws its members")
+        self.assertGreaterEqual(r["searchHits"], 1)
+        self.assertEqual(r["searchSelected"], "c49_03")
+        self.assertEqual(r["focusedAfterSearch"] is not None, True, "the found node takes the focus")
+        self.assertLess(r["replayStepMs"], 1000)
+        self.assertGreater(r["stateSize"], 100)
+        self.assertLess(max(r["views"].values()), 2000, r["views"])
+
+    def test_S30_offline_from_file(self):
+        with open(TEMPLATE, encoding="utf-8") as f:
+            tpl = f.read()
+        for pat in (r"https?://", r"<link\b", r"@import", r"url\((?!#)",r"<img\b", r"<iframe\b", r"\bfetch\(", r"XMLHttpRequest",
+                    r"WebSocket", r"EventSource", r"sendBeacon", r"\bimport\(", r"\balert\(", r"\bconfirm\(", r"\bprompt\(",
+                    r"localStorage", r"indexedDB"):
+            self.assertIsNone(re.search(pat, tpl), "template contains " + pat)
+        for name in ("poc", "large"):
+            for res in self.scan(name):
+                self.assertEqual(res["protocol"], "file:")
+                self.assertEqual(clean(res["log"]), {}, "%s at %d px" % (name, res["width"]))
+        # in the page, from file:// and with no request: a patch for wf apply (section 11) and a notebook (section 10)
+        res = self.scan("poc")[-1]
+        patch = json.loads(res["patch"]["text"])
+        self.assertEqual(res["patch"]["name"], "wf-patch.json")
+        self.assertEqual(json.loads(res["patchShown"]), patch)
+        self.assertEqual(set(patch), {"wf_patch", "script", "script_sha", "title", "checks"})
+        self.assertEqual((patch["wf_patch"], patch["script"], patch["script_sha"], patch["title"]),
+                         (2, "analysis.py", self.poc["meta"]["script_sha"], "checks added from the monitor"))
+        self.assertEqual([c["form"] for c in patch["checks"]], ["nulls", "rows", "field", "keep", "from"])
+        cur = [n["var"] for n in self.poc["nodes"].values() if n["current"] and n.get("var")]
+        refs = {n["var"] for n in self.poc["nodes"].values() if n["current"] and n.get("var") and n["kind"] != "count"
+                and cur.count(n["var"]) == 1}  # V: a var several current results share is refused
+        used = {c["name"] for c in self.poc["checks"]} | {c["name"] for c in self.poc["plan"]["checks"]}
+        lines = []
+        for c, shown in zip(patch["checks"], res["previews"]):
+            self.assertEqual(patch_errors(c, refs, used), [], c)
+            used.add(c["name"])
+            line = section11_line(c)
+            self.assertEqual(shown, line, "the preview is the line wf apply writes")
+            call = ast.parse(line).body[0].value
+            self.assertIn(call.func.id, CHECK_VERBS)
+            self.assertEqual(call.args[0].value, c["name"])
+            lines.append(line)
+        self.assertEqual(len(lines), 5)
+        self.assertEqual(res["patchLines"], "# %% checks added from the monitor\n" + "\n".join(lines))
+        self.assertEqual(patch["checks"][1], dict(patch["checks"][1], n=5, blocking=True))
+        self.assertTrue(lines[1].endswith(", blocking=True)"))
+        self.assertEqual((patch["checks"][2]["field"], patch["checks"][2]["op"], patch["checks"][2]["value"]), ("max_smd", "<=", "1e-3"))
+        self.assertEqual((patch["checks"][4]["fn"], patch["checks"][4]["name"]), ("validate_model", "from_validate"))
+        self.assertNotIn("blocking", patch["checks"][2])
+        nb = json.loads(res["notebook"]["text"])
+        self.assertTrue(res["notebook"]["name"].endswith(".ipynb"))
+        md = "".join(nb["cells"][0]["source"])
+        self.assertIn("**Overrides in effect:** `{", md)
+        self.assertIn("the claims keep their original wording", md)
+        self.assertIn("UTC).", md)
+        self.assertIn("claims keep their original wording", res["whatif"])
+        self.assertEqual("".join(nb["cells"][1]["source"]), self.poc["export"]["shim"])
+        self.assertEqual(nb["cells"][-1]["source"], ["wf_report()"])
+        self.assertEqual(res["exportTargets"][0], "*")
+        # the downloaded notebook runs with no wf and no agent (I12); the override repeats the recorded value
+        p = os.path.join(tmpdir("pagenb"), res["notebook"]["name"])
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(res["notebook"]["text"])
+        rc, out = run_notebook(p)
+        self.assertEqual(rc, 0, out[-2000:])
+        self.assertIn("15 of 15 results match the recorded run.", out)
+
+    def test_S31_390px_no_sideways_scroll(self):
+        for name in ("poc", "large"):
+            for res in self.scan(name):
+                for v, o in res["views"].items():
+                    if res["width"] < 1000:
+                        self.assertLessEqual(o["over"], 0, "%s at %d px, view %s: %s" % (name, res["width"], v, o["bad"]))
+                self.assertEqual(clean(res["log"]), {}, "%s at %d px" % (name, res["width"]))
+            self.assertEqual(len(self.scan(name)[0]["views"]) >= 8, True)
+
+    def test_S32_keyboard_only(self):
+        r = drive({"kind": "keyboard", "url": url(self.poc_html), "search": "confirm"})
+        self.assertEqual(clean(r["log"]), {})
+        for v, x in r["views"].items():
+            self.assertGreater(x["expected"], 10, v)
+            self.assertEqual(x["missing"], [], "view %s: not reachable with Tab" % v)
+            self.assertEqual(x["invisible"], [], "view %s: focus not visible" % v)
+        self.assertTrue(r["enterSelects"])
+        self.assertEqual(r["enterAgain"], {"id": "detail", "vis": True})
+        self.assertTrue(r["searchEnter"])
+        self.assertEqual(r["slider"]["after"], 1, r["slider"])
+
+    def assertInert(self, r, shown):
+        """Nothing became markup or ran, and every hostile string is on the page as text."""
+        self.assertEqual(clean(r["log"]), {})
+        dom = r["dom"]
+        self.assertIsNone(dom["pwned"])
+        self.assertEqual((dom["img"], dom["iframe"], dom["scripts"], dom["bold"], dom["onAttrs"], dom["comments"]), (0, 0, 2, 0, [], 0), dom)
+        text = r["text"] + "\n".join(r["details"])
+        for s in shown:
+            self.assertIn(s, text, "shown as text: " + s)
+
+    def test_S33_hostile_strings_stay_text(self):
+        # 1. a ledger written by `wf exec` from a script whose names, notes, titles and output are markup
+        d = tmpdir("hostile")
+        with open(os.path.join(d, "analysis.py"), "w", encoding="utf-8") as f:
+            f.write(HOSTILE_SCRIPT)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        rc, out = wf(d, "view", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        page = os.path.join(d, "monitor.html")
+        with open(page, encoding="utf-8") as f:
+            html = f.read()
+        body = re.search(r'<script type="application/json" id="wf-data">(.*?)</script>', html, re.S).group(1)
+        self.assertNotIn("<", body, "gap 12: every '<' in the island is written as \\u003c")
+        self.assertIn("s" + HOSTILE, {n["name"] for n in island(page)["nodes"].values()})
+        r = drive({"kind": "hostile", "url": url(page), "search": "s</script>"})
+        self.assertInert(r, ("s" + HOSTILE, "why " + HOSTILE, "note " + HOSTILE, "detail " + HOSTILE, "printed " + HOSTILE,
+                             "look output " + HOSTILE, "f<b>flag</b>", "steps <img src=x onerror=\"window.__pwned=1\">",
+                             "Note </script><img src=x onerror=window.__pwned=1>"))
+        self.assertEqual(r["dom"]["title"], "Title </script><script>window.__pwned=1</script> <!-- end")
+        self.assertTrue(r["notebooks"])
+        for nb in r["notebooks"]:
+            self.assertIn(HOSTILE, "".join("".join(c["source"]) for c in json.loads(nb)["cells"]))
+        # gap 18: an integer beyond 2^53 travels as a string and is shown as given
+        self.assertEqual(r["detailBig"], {"island": str(2 ** 60 + 1), "shown": str(2 ** 60 + 1)})
+        # 2. the island additions of contracts section 12 (environment, warnings, a by-reference node, serializer), same strings
+        from tests.schemacheck import errors
+        from wf.monitor import render
+        isl = hostile_additions(self.poc)
+        with open(os.path.join(ROOT, "contracts", "island.schema.json"), encoding="utf-8") as f:
+            self.assertEqual(errors(isl, json.load(f)), [])
+        page2 = os.path.join(d, "additions.html")
+        with open(page2, "w", encoding="utf-8") as f:
+            f.write(render(isl))
+        r = drive({"kind": "hostile", "url": url(page2), "search": "ref<"})
+        self.assertGreaterEqual(r["searchHits"], 1)
+        self.assertInert(r, ("python 3.11 " + HOSTILE, "pandas" + HOSTILE, "literal path " + HOSTILE, "import * " + HOSTILE,
+                             "warehouse.duckdb#" + HOSTILE, "fp " + HOSTILE, "custom:" + HOSTILE, "ref" + HOSTILE))
+
+    def test_export_after_cells_were_removed_without_a_rerun(self):
+        d = tmpdir("gone")
+        script = os.path.join(d, "analysis.py")
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(GONE_SCRIPT)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(GONE_SCRIPT.split("# %% b")[0])  # cells b and c removed, and the script not run again
+        rc, out = wf(d, "view", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        js, job = os.path.join(d, "gone.js"), os.path.join(d, "job.json")
+        with open(js, "w", encoding="utf-8") as f:
+            f.write(GONE_JS)
+        with open(job, "w", encoding="utf-8") as f:
+            json.dump({"url": url(os.path.join(d, "monitor.html"))}, f)
+        p = subprocess.run([NODE, js, job], capture_output=True, text=True, timeout=300, env=dict(os.environ, WF_PLAYWRIGHT=PLAYWRIGHT))
+        r = json.loads(p.stdout or "{}")
+        self.assertNotIn("error", r, r.get("error"))
+        self.assertEqual(clean(r["log"]), {})  # no TypeError, no console error
+        self.assertEqual(set(r["targets"]), {"*", "claim:c"} | {k for k in island(os.path.join(d, "monitor.html"))["nodes"]})
+        self.assertEqual(r["built"], ["stale"] * len(r["targets"]))
+        for seen in r["seen"] + [r["fromClaim"]]:
+            self.assertIn("rerun the script before exporting", seen["info"], seen)
+            self.assertEqual((seen["text"], seen["download"], seen["copy"]), ("", False, False), seen)
+        self.assertEqual(r["fromClaim"]["target"], "claim:c")
+        self.assertNotIn("downloads", r)
+
+
+# Item 4 of the second hardening round: a script that loses cells after its last run, rebuilt with `wf view` and no rerun.
+GONE_SCRIPT = '''# %% a
+def f(n):
+    return {"v": float(n)}
+
+
+x = step(f, 1, name="x")
+
+# %% b
+y = step(f, 2, name="y")
+
+# %% c
+claim("c", "x is {r.v} and y is {q.v}", r=x, q=y)
+'''
+
+# Open the page, go to the Export view and pick every target; then the claim's own export button. Report what each showed.
+GONE_JS = r"""'use strict';
+const fs = require('fs');
+const {chromium} = require(process.env.WF_PLAYWRIGHT);
+(async () => {
+  const job = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+  const out = {log: {console: [], pageerrors: [], dialogs: [], requests: []}, seen: []};
+  const browser = await chromium.launch({headless: true});
+  try {
+    const ctx = await browser.newContext({acceptDownloads: true});
+    const page = await ctx.newPage();
+    page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') out.log.console.push(m.type() + ': ' + m.text()); });
+    page.on('pageerror', e => out.log.pageerrors.push(String(e && e.stack || e)));
+    page.on('dialog', d => { out.log.dialogs.push(d.message()); d.dismiss().catch(() => {}); });
+    page.on('request', r => { if (r.url() !== job.url && !/^(blob|data):/.test(r.url())) out.log.requests.push(r.url()); });
+    page.on('download', d => { out.downloads = (out.downloads || 0) + 1; });
+    await page.goto(job.url, {waitUntil: 'load'});
+    await page.waitForFunction(() => window.__wfReady !== undefined, null, {timeout: 20000});
+    const show = async v => {
+      await page.evaluate(h => { location.hash = '#' + h; }, v);
+      await page.waitForFunction(h => !document.getElementById('v-' + h).hidden, v);
+    };
+    const look = () => page.evaluate(() => ({target: document.getElementById('ex-target').value,
+      info: document.getElementById('ex-info').textContent, text: document.getElementById('ex-text').value,
+      download: !document.getElementById('ex-dl').hidden, copy: !document.getElementById('ex-copy').disabled}));
+    await show('export');
+    out.targets = await page.$$eval('#ex-target option', os => os.map(o => o.value));
+    for (const t of out.targets) {
+      await page.selectOption('#ex-target', t);
+      out.seen.push(await look());
+    }
+    out.built = await page.evaluate(ts => ts.map(t => { const b = window.__wf.buildNotebook(t); return b ? (b.stale ? 'stale' : 'notebook') : null; }), out.targets);
+    await show('claims');
+    const btn = page.locator('#v-claims [data-export]').first();
+    if (await btn.count()) {
+      await btn.click();
+      await page.waitForFunction(() => !document.getElementById('v-export').hidden);
+      out.fromClaim = await look();
+    }
+    await ctx.close();
+  } catch (e) { out.error = String(e && e.stack || e); }
+  await browser.close();
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+
+
+def hostile_additions(poc):
+    """The POC island with every build addition present, each carrying markup (contracts/README.md section 12)."""
+    isl = json.loads(json.dumps(poc))
+    isl["meta"]["env"] = {"python": "3.11 " + HOSTILE, "platform": "darwin", "wf": "0.2",
+                          "packages": {"pandas" + HOSTILE: "2.2 " + HOSTILE, "numpy": "2.0"}}
+    first = isl["nodes"][isl["order"][0]]
+    first["warnings"] = ["reads a file by literal path " + HOSTILE]
+    first["ser"] = "custom:" + HOSTILE
+    isl["cells"][first["cell"]]["warnings"] = ["import * " + HOSTILE]
+    rk = "ab" * 16
+    isl["nodes"][rk] = {"key": rk, "name": "ref" + HOSTILE, "kind": "ref", "first_seq": 1, "first_run": 1, "n_exec": 1,
+                        "inputs": [], "status": "ok", "touch": [[1, 1]], "current": True, "superseded_by": None,
+                        "alive": [[1, None]], "cell": first["cell"], "occ": 0, "anc": [], "checks": [], "reviews": [],
+                        "location": "warehouse.duckdb#" + HOSTILE, "fingerprint": "fp " + HOSTILE, "var": "src"}
+    isl["order"].insert(0, rk)
+    first["inputs"].append({"key": rk, "arg": "src"})
+    return isl
+
+
+if __name__ == "__main__":
+    unittest.main()
+````
+<!-- wf:end -->
+
+### `tests/test_package.py`
+
+<!-- wf:file tests/test_package.py -->
+````python
+"""Phase 5: the single-file wf.py, the plan that carries the tree it is built from, and the skill folder (plan
+sections 0, 9 and 11: S37, S70, S71).
+
+Run: python -m unittest tests.test_package
+These tests always exercise dist/wf.py, whatever WF_CMD says; S71 drives the package as well.
+"""
+import fnmatch, hashlib, importlib.util, json, os, re, shlex, shutil, subprocess, sys, unittest
+
+from tests.helpers import ROOT, island, needs, run_notebook, tmpdir
+
+DIST = os.path.join(ROOT, "dist", "wf.py")
+PLAN = os.path.join(ROOT, "wf-build-plan.md")
+STALE = "dist/wf.py is not what wf/ builds now: run python tools/package.py"
+BLOCK = r"<!-- wf:file (\S+) -->\n(`{4,})[a-z]*\n(.*?)\2\n<!-- wf:end -->"  # a file block, as split.py reads it
+
+
+def _tool_module(name):
+    spec = importlib.util.spec_from_file_location("wf_tool_" + name, os.path.join(ROOT, "tools", name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _tool(*args, cwd=ROOT):
+    r = subprocess.run([sys.executable] + list(args), cwd=cwd, text=True, capture_output=True, timeout=300)
+    return r.returncode, r.stdout + r.stderr
+
+
+def _bytes(*path):
+    with open(os.path.join(*path), "rb") as f:
+        return f.read()
+
+
+def _plan():
+    return _bytes(PLAN).decode("utf-8")
+
+
+def _split_py(plan):
+    """split.py as the reader of the plan saves it: the first Python block after section 0 names it."""
+    return re.search(r"as `split\.py`.*?\n```python\n(.*?)```\n", plan, re.S)[1]
+
+
+def _same(rel, text, there):
+    """Whether a file split from the plan is the repository's: byte for byte, or the same JSON for the two schemas."""
+    if rel.startswith("contracts/") and rel.endswith(".json"):
+        return json.loads(text) == json.loads(there)
+    return text == there
+
+
+class SingleFile(unittest.TestCase):
+    def test_S37_single_file_runs_the_demo_alone(self):
+        """dist/wf.py and the demo driver in an empty folder, run isolated (-I): no wf package, no template file."""
+        d = tmpdir("s37")
+        shutil.copy(DIST, os.path.join(d, "wf.py"))
+        shutil.copy(os.path.join(ROOT, "demo", "session.py"), os.path.join(d, "session.py"))
+        wf = os.path.join(d, "wf.py")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+        env["WF_CMD"] = "-I " + shlex.quote(wf)
+        r = subprocess.run([sys.executable, "-I", "session.py", "work"], cwd=d, text=True, capture_output=True,
+                           env=env, timeout=900)
+        log = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 0, log[-3000:])
+        self.assertEqual(sorted(os.listdir(d)), ["session.py", "wf.py", "work"])
+        self.assertIn("wf run 11 (cold verification): 15 of 15 results reproduced", log)
+        self.assertIn("submittable: last run ok", log)
+        work = os.path.join(d, "work")
+        with open(os.path.join(work, "monitor.html"), encoding="utf-8") as f:
+            page = f.read()
+        with open(os.path.join(ROOT, "wf", "monitor.template.html"), encoding="utf-8") as f:
+            head = f.read().split("/*WF_DATA*/{}")[0]
+        self.assertTrue(page.startswith(head), "the monitor is not the inlined template")
+        self.assertEqual(island(os.path.join(work, "monitor.html"))["meta"]["status"], "ok")
+        nb = os.path.join(d, "effect.ipynb")
+        r = subprocess.run([sys.executable, "-I", wf, "export", "analysis.py", "--target", "effect", "-o", nb],
+                           cwd=work, text=True, capture_output=True, env=env, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with open(nb, encoding="utf-8") as f:
+            shim = "".join(json.load(f)["cells"][1]["source"])
+        self.assertIn("def chash(", shim)  # the WF-CORE block, read from the single file itself
+        code, out = run_notebook(nb)
+        self.assertEqual(code, 0, out[-3000:])
+        self.assertIn("15 of 15 results match the recorded run.", out)
+
+    def test_package_is_deterministic_and_current(self):
+        d = tmpdir("pkg")
+        outs = []
+        for name in ("a.py", "b.py"):
+            code, out = _tool("tools/package.py", "--out", os.path.join(d, name))
+            self.assertEqual(code, 0, out)
+            with open(os.path.join(d, name), "rb") as f:
+                outs.append(f.read())
+        self.assertEqual(outs[0], outs[1], "two builds differ")
+        self.assertEqual(_bytes(DIST), outs[0], STALE)
+        if os.path.exists(os.path.join(ROOT, "skills", "wf", "SKILL.md")):  # the skill is not in a tree split from the plan
+            self.assertEqual(_bytes(ROOT, "skills", "wf", "wf.py"), outs[0], STALE)
+        with open(os.path.join(ROOT, ".specs", "wf", "MANIFEST.sha256"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), _tool_module("package").manifest(outs[0].decode("utf-8")), STALE)
+
+    def test_package_refuses_a_module_that_breaks_a_rule(self):
+        src = os.path.join(tmpdir("bad"), "wf")
+        shutil.copytree(os.path.join(ROOT, "wf"), src, ignore=shutil.ignore_patterns("__pycache__"))
+        breaks = {"derive.py": "\nimport numpy\n", "query.py": "\n\ndef _sha(s):\n    return s\n",
+                  "export.py": "\n\ndef _late():\n    from .core import chash\n    return chash\n"}
+        for f, add in breaks.items():
+            with open(os.path.join(src, f), "a", encoding="utf-8") as fh:
+                fh.write(add)
+        out_file = os.path.join(os.path.dirname(src), "wf.py")
+        code, out = _tool("tools/package.py", "--src", src, "--out", out_file)
+        self.assertEqual(code, 1, out)
+        self.assertFalse(os.path.exists(out_file))
+        for f, rule in (("derive", "rule 3"), ("query", "rule 2"), ("export", "rule 1")):
+            self.assertRegex(out, r"wf/%s\.py:\d+: .*%s" % (f, rule))
+
+    def test_wf_cmd_may_be_a_path_with_spaces(self):
+        """WF_CMD is a path that exists, taken whole, or else a command line split as a shell would (S37's `-I path`)."""
+        d = os.path.join(tmpdir("sp"), "two words")
+        os.makedirs(d)
+        shutil.copy(DIST, os.path.join(d, "wf.py"))
+        probe = ("import importlib.util, subprocess, sys\n"
+                 "spec = importlib.util.spec_from_file_location('probe', sys.argv.pop(1))\n"
+                 "mod = importlib.util.module_from_spec(spec)\n"
+                 "spec.loader.exec_module(mod)\n"
+                 "sys.exit(subprocess.run(mod.wf_command() + ['--version']).returncode)\n")
+        for helper in (os.path.join(ROOT, "tests", "helpers.py"), os.path.join(ROOT, "demo", "session.py")):
+            for sel in (os.path.join(d, "wf.py"), "-I " + shlex.quote(os.path.join(d, "wf.py"))):
+                r = subprocess.run([sys.executable, "-c", probe, helper], cwd=d, text=True, capture_output=True,
+                                   env=dict(os.environ, WF_CMD=sel), timeout=60)
+                self.assertEqual((r.returncode, r.stdout[:3]), (0, "wf "), "%s with WF_CMD=%s\n%s" % (helper, sel, r.stderr))
+
+
+class Plan(unittest.TestCase):
+    """The build plan carries the tree the single file is built from (plan section 0; contracts/README.md section 18)."""
+
+    @needs("wf-build-plan.md")
+    def test_the_plan_carries_the_tree(self):
+        """Every block is the file it names, the blocks are every file the tool is built and tested from, and the
+        generated parts are current."""
+        plan = _plan()
+        found = re.findall(BLOCK, plan, re.S)
+        blocks = {path: body for path, _, body in found}
+        self.assertEqual(len(blocks), len(found), "a path is carried twice")
+        want = ["wf/" + f for f in os.listdir(os.path.join(ROOT, "wf")) if f.endswith(".py")]
+        want += ["tests/" + f for f in os.listdir(os.path.join(ROOT, "tests")) if f.endswith(".py")]
+        want += ["wf/monitor.template.html", "tools/package.py", "tools/plan_appendix.py", "demo/session.py",
+                 "contracts/README.md", "contracts/ledger.schema.json", "contracts/island.schema.json",
+                 "tests/browser/driver.js", "tests/fixtures/large/make_large.py"]
+        self.assertEqual(sorted(blocks), sorted(want))
+        for rel, text in blocks.items():
+            self.assertTrue(_same(rel, text, _bytes(ROOT, rel).decode("utf-8")),
+                            "the plan's %s is stale: run python tools/package.py" % rel)
+        self.assertIn("its sha256 is `%s`" % hashlib.sha256(_bytes(DIST)).hexdigest(), plan[:plan.index("\n## 1. ")], STALE)
+        if os.path.exists(os.path.join(ROOT, "tools", "split.py")):
+            self.assertEqual(_bytes(ROOT, "tools", "split.py").decode("utf-8"), _split_py(plan))
+        code, out = _tool("tools/plan_appendix.py", "--check")
+        self.assertEqual(code, 0, out)
+
+    @needs("wf-build-plan.md")
+    def test_S70_a_tree_split_from_the_plan_builds_the_same_file_and_the_same_plan(self):
+        """What plan section 0 tells a reader to do, in an empty folder: split, build, compare."""
+        d, plan = tmpdir("s70"), _plan()
+        shutil.copy(PLAN, os.path.join(d, "wf-build-plan.md"))
+        with open(os.path.join(d, "split.py"), "w", encoding="utf-8") as f:
+            f.write(_split_py(plan))
+        code, out = _tool("split.py", "wf-build-plan.md", cwd=d)
+        self.assertEqual(code, 0, out)
+        wrote = [l.split(" ", 1)[1] for l in out.splitlines()]
+        self.assertEqual(wrote, [path for path, _, _ in re.findall(BLOCK, plan, re.S)])
+        self.assertGreater(len(wrote), 30)
+        for rel in wrote:
+            self.assertTrue(_same(rel, _bytes(d, rel).decode("utf-8"), _bytes(ROOT, rel).decode("utf-8")), rel)
+        self.assertEqual(_bytes(d, "tests", "__init__.py"), b"")  # an empty file comes back empty
+        code, out = _tool("tools/package.py", cwd=d)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.splitlines()[-2:], ["package: sha256 " + hashlib.sha256(_bytes(DIST)).hexdigest(),
+                                                 "package: wf-build-plan.md unchanged: it carries this tree"], out)
+        self.assertEqual(_bytes(d, "dist", "wf.py"), _bytes(DIST), "the tree split from the plan builds another file")
+        self.assertEqual(_bytes(d, "wf-build-plan.md"), _bytes(PLAN), "the plan rebuilt from its own tree differs")
+        self.assertFalse(os.path.exists(os.path.join(d, "skills")), "no skill folder may appear where there was none")
+        self.assertTrue(os.path.exists(os.path.join(d, ".specs", "wf", "MANIFEST.sha256")))
+
+    @needs("wf-build-plan.md")
+    def test_S70_a_block_survives_fences_and_markers_in_the_file(self):
+        """A file holding backtick fences and the plan's own markers comes back byte for byte."""
+        tick = "`"
+        files = {
+            "a/empty.txt": "",
+            "a/fences.md": "\n".join(["text", tick * 3 + "python", "x = 1", tick * 3, tick * 4, "<!-- wf:end -->", "more",
+                                      tick * 5 + "json", "<!-- wf:file x/planted.py -->", tick * 4, "print(1)", tick * 4,
+                                      "<!-- wf:end -->", ""]),
+            "b.py": "s = %r\n" % (tick * 9 + "\n<!-- wf:end -->"),
+            "c/ticks": tick * 4 + "\n" + tick * 6 + "\n",
+            "d/blank-lines.txt": "\n\n\n",
+        }
+        block = _tool_module("plan_appendix").block
+        d = tmpdir("s70b")
+        with open(os.path.join(d, "plan.md"), "w", encoding="utf-8", newline="") as f:
+            f.write("# a plan\n\n" + "".join("### `%s`\n\n%s\n" % (path, block(path, text)) for path, text in files.items()))
+        with open(os.path.join(d, "split.py"), "w", encoding="utf-8") as f:
+            f.write(_split_py(_plan()))
+        code, out = _tool("split.py", "plan.md", cwd=d)
+        self.assertEqual((code, out.splitlines()), (0, ["wrote " + path for path in files]), out)
+        for path, text in files.items():
+            self.assertEqual(_bytes(d, path), text.encode("utf-8"), path)
+        self.assertFalse(os.path.exists(os.path.join(d, "x")), "a marker inside a file was read as a block")
+        for bad in (("no-newline.txt", "abc"), ("two words.txt", "abc\n")):  # what the format cannot carry is refused
+            with self.assertRaises(SystemExit, msg=bad[0]):
+                block(*bad)
+
+    @needs("wf-build-plan.md")
+    def test_S71_the_cli_tables_are_what_the_parser_takes(self):
+        """Plan 4.11 against --help, for the package and for the single file."""
+        plan = _plan()
+        sec = plan[plan.index("\n### 4.11 CLI"):plan.index("\n### 4.12 ")]
+        gen = sec[sec.index("<!-- wf:gen cli -->"):sec.index("<!-- wf:gen-end cli -->")]
+        usage = dict(re.findall(r"^\| `wf (\w+) ?([^`]*)` \|", gen, re.M))
+        order = re.findall(r"^\| `wf (\w+)", gen, re.M)
+        rows = re.findall(r"^\| `(\w+)` \| `([^`]+)` \| (.*) \|$", gen, re.M)
+        self.assertEqual([r for r in rows if not r[2].strip()], [], "an option without help text")
+        by_row = {c: [{x.split()[0] for x in o.split(", ")} for cmd, o, _ in rows if cmd == c] for c in order}
+        opts = {c: set().union(*by_row[c]) for c in order}
+        exits = re.findall(r"^\| `(\w+)` \| [^|]+ \| [^|]+ \|$", sec[sec.index("<!-- wf:gen-end cli -->"):], re.M)
+        self.assertEqual(exits, order, "the exit-code table needs one row per command, in the order of the command table")
+        env = dict(os.environ, PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""), COLUMNS="200")
+        for what, cmd in (("package", [sys.executable, "-m", "wf"]), ("single file", [sys.executable, DIST])):
+            def help_of(*args):
+                r = subprocess.run(cmd + list(args) + ["--help"], cwd=ROOT, text=True, capture_output=True, env=env, timeout=60)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                return r.stdout
+            listed = re.search(r"\{([\w,]+)\}", help_of())[1].split(",")
+            self.assertEqual(sorted(listed), sorted(order), what)
+            if what == "package":
+                self.assertEqual(listed, order, "4.11 lists the commands in the package's --help order")
+            for c in order:
+                text = help_of(c)
+                head, _, tail = text.partition("\noptions:\n")
+                took = {x.split()[0] for l in re.findall(r"^  (-\S.*?)(?:  .*)?$", tail, re.M) for x in l.split(", ")}
+                self.assertEqual(took - {"-h", "--help"}, opts[c], "%s: options of `wf %s`" % (what, c))
+                pos = re.findall(r"^  (\w+)", head.partition("positional arguments:\n")[2], re.M)
+                self.assertEqual(pos, [t for t in usage[c].split() if t[0] not in "-[" and t.islower()], "%s: wf %s" % (what, c))
+                shown = set(re.findall(r"(?<![\w-])(--?[a-z][\w-]*)", usage[c]))  # the two tables agree with each other
+                self.assertTrue(shown <= opts[c] and all(shown & names for names in by_row[c]), "wf %s: %s" % (c, usage[c]))
+
+    @needs("wf-build-plan.md")
+    def test_every_carried_file_has_one_owner(self):
+        """The ownership tables (plan section 10, contracts/README.md section 1) against the files the plan carries."""
+        plan = _plan()
+        files = [path for path, _, _ in re.findall(BLOCK, plan, re.S)] + ["tools/split.py", "dist/wf.py"]
+        body = plan[plan.index("\nFile ownership:\n"):plan.index("\n**Attack list per invariant.**")]
+        readme = _bytes(ROOT, "contracts", "README.md").decode("utf-8")
+        readme = readme[readme.index("\n## 1. "):readme.index("\n## 2. ")]
+        for what, text in (("plan section 10", body), ("contracts/README.md", readme)):
+            owners = {}
+            for owner, cell in re.findall(r"^\| ([^|]+) \| (.*) \|$", text, re.M):
+                globs = [g for g in re.findall(r"`([^`]+)`", cell) if re.fullmatch(r"[\w./*-]+", g) and ("/" in g or "." in g)]
+                if globs:
+                    owners[owner] = [g.replace("**", "*") for g in globs]
+            self.assertGreaterEqual(len(owners), 6, what)
+            for f in files:
+                mine = [o for o, globs in owners.items() if any(fnmatch.fnmatchcase(f, g) for g in globs)]
+                self.assertEqual(len(mine), 1, "%s: %s is owned by %s" % (what, f, mine or "nobody"))
+
+
+class Skill(unittest.TestCase):
+    @needs("skills/wf/SKILL.md", "tools/check_skills.py")
+    def test_skill_folder_has_no_findings(self):
+        code, out = _tool("tools/check_skills.py", "skills/wf")
+        self.assertEqual(code, 0, out)
+        self.assertIn("0 findings", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+````
+<!-- wf:end -->
+
+### `tests/test_query_scenarios.py`
+
+<!-- wf:file tests/test_query_scenarios.py -->
+````python
+"""S38 to S43: the query layer's acceptance scenarios (plan section 11), end to end through the CLI.
+
+Run: python -m unittest tests.test_query_scenarios        (WF_CMD chooses the wf under test, see tests/helpers.py)
+"""
+import json, os, re, shutil, statistics, subprocess, sys, time, unicodedata, unittest
+
+from tests.helpers import HERE, by_name, build_demo, copy_demo, edit, ledger_events, state, tmpdir, wf
+
+SCREEN = 30
+EDGE_TYPES = {"input", "decides", "evidence", "cites", "checks", "revises", "supersedes", "reviews", "counts", "replicates"}
+
+# A small analysis for S42 and S43: a by-reference input, and a column named in prose, in a comment and as a local
+# variable in one function, but as a quoted name or an attribute only in the others.
+PRICES = '''# %% load
+import pandas as pd
+
+
+def load(src):
+    """Read the price list. Every price is in dollars."""
+    return pd.DataFrame({"price": [1.0, 2.5, 4.0], "qty": [3, 1, 2]})
+
+
+prices = ref("prices.csv", "FINGERPRINT", name="prices")
+t = step(load, prices)
+
+# %% totals
+def total(t):
+    """Revenue: price times quantity."""
+    return {"revenue": float((t.price * t.qty).sum())}
+
+
+rev = step(total, t)
+check("revenue_positive", rev, lambda d: d["revenue"] > 0)
+
+# %% unrelated
+def count_rows(t):
+    """How many rows. The price is not used here."""
+    # the price column is ignored on purpose
+    price = len(t)
+    return {"n": price}
+
+
+n = step(count_rows, t)
+claim("revenue", "Revenue is {r.revenue:.2f}.", r=rev)
+'''
+
+
+NL, ESC, LONG = "evil\nname\nwith\nlines", "\x1b[31mRED\x1b[0m\x1b[2J", "L" * 5000
+
+# Rule 1 under attack: names, details, notes, reasons, cell titles, errors, a column, a code comment and claim texts with
+# newlines, ANSI escapes, a bell and 5,000 characters. Run twice (K changes, RAWCTL is a raw ESC and BEL), with a
+# review between the runs, so there are versions, a fix, a revision, a review, a failed step and open flags.
+HOSTILE = r'''# %% setup RAWCTL title
+import pandas as pd
+
+NL = "evil\nname\nwith\nlines"
+ESC = "\x1b[31mRED\x1b[0m\x1b[2J"
+LONG = "L" * 5000
+K = KVALUE
+
+
+def f(n):
+    # a raw escape in the code: RAWCTL
+    return {"v": n + K, "msg": "line1\nline2\n" * 30, "esc": ESC, ESC + "\nfield": 1.5}
+
+
+def tab(r):
+    return pd.DataFrame({NL: [1.0, 2.0, r["v"]], "ok": [1, 2, 3]})
+
+
+def use(t, d):
+    return {"n": float(len(t)) + K, "k": d["k"]}
+
+
+def boom(r):
+    raise ValueError("boom\n" * 40 + ESC)
+
+
+# %% steps
+a = step(f, 1, name=NL)
+b = step(f, 2, name=ESC)
+c = step(f, 3, name=LONG)
+t = step(tab, a, name="tab" + NL)
+d = decide(NL + "dec", {"k": ESC + str(K)}, why="why\n" * 40)
+plan = decide(ESC + "plan", {"plan": NL}, why=LONG)
+u = step(use, t, d, name="use" + ESC)
+
+# %% checks
+check(NL, a, lambda x: (x["v"] > 1.5, "detail\n" * 50), blocking=True, note="note\n" * 30)
+check(ESC, b, lambda x: (False, ESC * 3))
+check(LONG, c, lambda x: (False, "D" * 20000))
+check_reviewed(LONG + "reviewed", plan)
+
+# %% claims
+claim(NL + "claim", "value {r.v} and {r.msg}", r=a)
+claim(ESC, "esc {r.esc}", r=b)
+claim(LONG, "long {r.v}", r=c)
+claim(NL, "same name as a result: {r.v}", r=a)
+claim("lesson" + NL, "lesson\n" * 30 + "{r.n}", r=u, kind="lesson")
+
+# %% fails
+z = step(boom, a, name="boom" + NL)
+'''
+
+# Addressing: a claim and a result of one name, a name that ends like a version, an @ inside a name, a claim citing a
+# decision, a review check that passes once the decision is reviewed, and more hits than one screen holds.
+NAMES = '''# %% steps
+def f(n):
+    return {"v": float(n)}
+
+
+a = step(f, 1, name="est")
+b = step(f, 2, name="est@2")
+c = step(f, 3, name="a@b")
+d = decide("spec", "ancova", why="fixed in advance")
+e = step(f, 4, name="final")
+check_reviewed("spec_reviewed", d)
+claim("est", "v is {r.v}", r=b)
+claim("solo", "final is {r.v}", r=e)
+claim("chosen", "spec is {s} and est is {r.v}", s=d, r=a)
+
+# %% many
+for i in range(40):
+    step(f, i, name="many%d" % i)
+'''
+
+
+def lines(out):
+    return out.rstrip("\n").splitlines()
+
+
+def raw_controls(text):
+    """Control characters (and line or paragraph separators) other than the newlines between lines."""
+    return sorted({"U+%04X" % ord(ch) for ch in text if ch != "\n" and (unicodedata.category(ch)[0] == "C" or unicodedata.category(ch) in ("Zl", "Zp"))})
+
+
+class QueryScenarios(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.demo = build_demo()
+        cls.st = state(cls.demo)
+        cls.prices = tmpdir("prices")
+        for fp in ("v1", "v2"):  # two runs: the data behind the ref changes in between
+            with open(os.path.join(cls.prices, "analysis.py"), "w", encoding="utf-8") as f:
+                f.write(PRICES.replace("FINGERPRINT", fp))
+            rc, out = wf(cls.prices, "exec", "analysis.py")
+            assert rc == 0, out
+
+    def q(self, d, *args):
+        rc, out = wf(d, args[0], "analysis.py", *args[1:])
+        self.assertEqual(rc, 0, "%s: %s" % (" ".join(args), out))
+        return out
+
+    def test_S38_every_query_on_the_large_fixture_fits_one_screen_fast(self):
+        d = tmpdir("s38")
+        r = subprocess.run([sys.executable, os.path.join(HERE, "fixtures", "large", "make_large.py"), d],
+                           text=True, capture_output=True, timeout=900)
+        self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+
+        def timed(*args):
+            t0 = time.perf_counter()
+            rc, out = wf(d, *args)
+            return time.perf_counter() - t0, rc, out
+
+        start = statistics.median(timed("--version")[0] for _ in range(3))
+        queries = [["lessons"], ["lessons", "--json"],
+                   ["why", "final"], ["why", "held"], ["why", "c49_00"], ["why", "split_hold"], ["why", "alpha"],
+                   ["why", "trials:spec"], ["why", "check:hold_used_once"],
+                   ["trace", "c49_00"], ["trace", "c49_00@7"], ["trace", "a"], ["trace", "id"], ["trace", "w3"], ["trace", "alpha"],
+                   ["diff", "c49_00@1", "c49_00@19"], ["diff", "c49_00@18", "c49_00@19"], ["diff", "t_00", "t_01"],
+                   ["find"], ["find", "--status", "dead"], ["find", "--status", "current"], ["find", "--kind", "result"],
+                   ["find", "--kind", "check"], ["find", "--status", "flag"], ["find", "--name", "c46"], ["find", "--run", "18"],
+                   ["find", "--text", "K49"], ["find", "--col", "a"], ["find", "--up", "score"], ["find", "--down", "make_base"],
+                   ["find", "--group", "spec"], ["find", "--tag", "exploratory"],
+                   ["show", "c49_00"], ["show", "make_base"], ["show", "alpha"], ["show", "split_hold"], ["show", "final"],
+                   ["graph"]]
+        rows = []
+        for q in queries:
+            t, rc, out = timed(q[0], "analysis.py", *q[1:])
+            self.assertEqual(rc, 0, "%s: %s" % (" ".join(q), out[-1000:]))
+            n = len(lines(out))
+            rows.append((" ".join(q), n, t))
+            self.assertLessEqual(n, SCREEN, "%s printed %d lines:\n%s" % (" ".join(q), n, out))
+            self.assertLess(t - start, 1.0, "%s took %.2fs beyond a %.2fs startup" % (" ".join(q), t - start, start))
+        g = json.loads(timed("graph", "analysis.py")[2])
+        self.assertGreaterEqual(len(g["nodes"]), 1000)
+        print("\nS38: startup %.2fs; query, lines, seconds:\n%s" % (start, "\n".join("  %-34s %3d  %.2f" % r for r in rows)))
+
+    def test_S39_why_names_every_decision_and_failing_check_of_each_live_claim(self):
+        nodes = self.st["nodes"]
+        failing = {}  # subject key -> live checks failing on it
+        for c in self.st["checks"]:
+            if c.get("live") and not c["ok"]:
+                failing.setdefault(c["on"][0], []).append(c["name"])
+        claims = [c for c in self.st["claims"] if c.get("live")]
+        self.assertGreaterEqual(len(claims), 5)
+        for c in claims:
+            lin = set()
+            for k in c["evidence"]:
+                lin |= {k} | set(nodes[k]["anc"])
+            decs = {nodes[k]["name"] for k in lin if nodes[k]["kind"] == "decision"}
+            fails = {f for k in lin for f in failing.get(k, [])}
+            out = self.q(self.demo, "why", c["name"])
+            self.assertLessEqual(len(lines(out)), SCREEN, out)
+            self.assertIn("[%s" % c["tag"], lines(out)[0])
+            for dname in decs:
+                self.assertIn("  %s = " % dname, out, "%s: decision %s not named\n%s" % (c["name"], dname, out))
+            for f in fails:
+                self.assertRegex(out, r"\n  (FAIL|flag) %s " % f, "%s: failing check %s not named\n%s" % (c["name"], f, out))
+        out = self.q(self.demo, "why", "naive_gap")  # a check on a cited result that is not the primary one counts too
+        self.assertIn("flag groups_comparable (balance)", out)
+
+    def test_S40_diff_names_the_cause_of_each_kind_of_edit(self):
+        cases = [  # (what, edit, result to diff, the cause it must name)
+            ("code", lambda s: s.replace('out["max_smd"] = max(abs(out["smd_log_hc"]), abs(out["smd_pre"]))',
+                                         'out["max_smd"] = max(abs(out["smd_log_hc"]), abs(out["smd_pre"])) + 0.0'),
+             "balance", "code of balance changed"),
+            ("helper", lambda s: s.replace("beta = np.linalg.solve(XtX, X.T @ y)", "beta = np.linalg.solve(XtX, X.T @ y) * 1.0"),
+             "confirm", "helper ols changed"),
+            ("constant", lambda s: s.replace('BUS = ["Engineering", "Operations", "Risk", "Finance"]', 'BUS = ["Engineering", "Operations", "Finance", "Risk"]'),
+             "confirm", "constant BUS changed, upstream in load_teams"),
+            ("literal", lambda s: s.replace('step(split, panel, part="explore", name="explore")', 'step(split, panel, part="rest", name="explore")'),
+             "est_ancova", 'parameter part of explore changed "explore" -> "rest"'),
+            ("rewired", lambda s: s.replace("bal = step(balance, explore)", "bal = step(balance, panel)"),
+             "balance", "input panel of balance rewired explore -> build_panel"),
+        ]
+        for what, fn, name, cause in cases:
+            with self.subTest(edit=what):
+                d = copy_demo()
+                old = by_name(state(d), name)[0]["key"]
+                edit(d, fn)
+                rc, out = wf(d, "exec", "analysis.py")
+                self.assertEqual(rc, 0, out)
+                new = by_name(state(d), name)[0]["key"]
+                self.assertNotEqual(old, new)
+                out = self.q(d, "diff", old[:12], new[:12])
+                cl = [l for l in lines(out) if l.startswith("cause: ")]
+                self.assertEqual(len(cl), 1, out)
+                self.assertIn(cause, cl[0], out)
+                self.assertEqual(cl[0], "cause: " + cause, out)  # one edit, one root cause
+
+    def test_S41_lessons_json_have_type_title_and_ids_that_resolve_and_export_once(self):
+        ls = [json.loads(l) for l in lines(self.q(self.demo, "lessons", "--json"))]
+        self.assertTrue({"lesson", "fix", "revision", "selection", "replication", "open flag"} <= {x["type"] for x in ls})
+        ids = set()
+        for x in ls:
+            self.assertTrue(x["type"] and x["title"] and isinstance(x["lines"], list), x)
+            self.assertTrue(x["ids"], x)
+            ids |= set(x["ids"])
+        self.assertTrue(ids <= set(self.st["nodes"]), ids - set(self.st["nodes"]))
+        for k in ids:
+            self.assertNotIn("nothing is named", self.q(self.demo, "show", k[:10]))
+        # gap 22: a shared file gets each lesson once, with the script and ledger it came from
+        shared = os.path.join(tmpdir("shared"), "lessons.jsonl")
+        self.assertIn("%d lessons appended" % len(ls), self.q(self.demo, "lessons", "--export", shared))
+        self.assertIn("0 lessons appended", self.q(self.demo, "lessons", "--export", shared))
+        other = copy_demo()
+        edit(other, lambda s: s.replace("bal = step(balance, explore)", "bal = step(balance, panel)"))
+        self.assertEqual(wf(other, "exec", "analysis.py")[0], 0)
+        self.q(other, "lessons", "--export", shared)
+        with open(shared, encoding="utf-8") as f:
+            got = [json.loads(l) for l in f]
+        mine = [g for g in got if g["ledger"] == os.path.join(os.path.realpath(self.demo), ".wf", "ledger.jsonl")
+                or g["ledger"] == os.path.join(self.demo, ".wf", "ledger.jsonl")]
+        self.assertEqual(len(mine), len(ls))
+        self.assertEqual(len({(g["ledger"], g["type"], g["title"], tuple(g["ids"])) for g in got}), len(got))
+        self.assertTrue(all(g["script"].endswith("analysis.py") and g["ids"] for g in got))
+        self.assertGreater(len(got), len(ls))
+
+    def test_S42_a_column_is_named_only_as_a_quoted_name_or_an_attribute(self):
+        out = self.q(self.prices, "trace", "price")
+        self.assertTrue(lines(out)[0].startswith("column price  (matched by name"), out)
+        self.assertIn("  named in the code of: load, total\n", out + "\n")
+        self.assertIn("  named in cells: [0] load, [1] totals\n", out + "\n")
+        self.assertFalse([l for l in lines(out) if "named in" in l and ("count_rows" in l or "unrelated" in l)], out)
+        self.assertIn("  ends at count_rows (record: n)", out)  # where the table goes is not where the name is named
+
+    def test_S43_graph_uses_ten_edge_types_and_every_endpoint_resolves(self):
+        for d in (self.demo, self.prices):
+            g = json.loads(self.q(d, "graph"))
+            ids = {n["id"] for n in g["nodes"]}
+            self.assertEqual(len(ids), len(g["nodes"]))
+            types = {e["type"] for e in g["edges"]}
+            self.assertTrue(types <= EDGE_TYPES, types - EDGE_TYPES)
+            bad = [e for e in g["edges"] if e["from"] not in ids or e["to"] not in ids]
+            self.assertEqual(bad, [])
+            for kind in sorted({n["kind"] for n in g["nodes"]}):  # every kind of id is addressable by the next query
+                n = next(n for n in g["nodes"] if n["kind"] == kind)
+                self.assertNotIn("nothing is named", self.q(d, "show", n["id"]), kind)
+        g = json.loads(self.q(self.demo, "graph"))
+        self.assertEqual({e["type"] for e in g["edges"]}, EDGE_TYPES)
+        self.assertIn("review", {n["kind"] for n in g["nodes"]})
+        # a by-reference input takes part in every query like a result
+        g = json.loads(self.q(self.prices, "graph"))
+        refs = [n for n in g["nodes"] if n["kind"] == "ref"]
+        self.assertEqual(len(refs), 2)
+        self.assertTrue(any(e["type"] == "input" and e["from"] == refs[1]["id"] for e in g["edges"]))
+        self.assertTrue(any(e["type"] == "supersedes" and e["from"] == refs[1]["id"] and e["to"] == refs[0]["id"] for e in g["edges"]))
+        self.assertIn("data behind ref prices changed: fingerprint v1 -> v2", self.q(self.prices, "trace", "prices"))
+        self.assertIn("cause: data behind ref prices changed: fingerprint v1 -> v2", self.q(self.prices, "diff", "load@1", "load@2"))
+        self.assertIn("data path: prices > load > total", self.q(self.prices, "why", "revenue"))
+        self.assertEqual(len(lines(self.q(self.prices, "find", "--kind", "ref"))), 2)
+        self.assertIn("prices", self.q(self.prices, "find", "--up", "rev"))
+        self.assertIn("fingerprint v2", self.q(self.prices, "show", "prices"))
+
+    def test_hostile_names_fit_one_screen_on_every_query(self):
+        d = tmpdir("hostile")
+
+        def write(k):
+            with open(os.path.join(d, "analysis.py"), "w", encoding="utf-8") as f:
+                f.write(HOSTILE.replace("KVALUE", k).replace("RAWCTL", "\x1b[2J\x07"))
+
+        write("0")
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 1)  # the last cell fails on purpose
+        rc, out = wf(d, "review", "analysis.py", ESC + "plan", "--ok", "--by", "a\nb" + ESC, "--note", "n\n" * 30)
+        self.assertEqual(rc, 0, out)
+        write("1")
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 1)
+        g = json.loads(self.q(d, "graph"))  # JSON keeps the text exact
+        self.assertTrue({NL, ESC, LONG, NL + "dec"} <= {n["name"] for n in g["nodes"]})
+        ls = [json.loads(l) for l in lines(self.q(d, "lessons", "--json"))]
+        self.assertTrue(any(NL in x["title"] for x in ls) and any("D" * 20000 in x["title"] for x in ls))
+        qs = [["lessons"], ["diff", NL + "@1", NL + "@2"], ["trace", NL + "@1"], ["find", "--col", NL]]
+        for n in sorted({n["name"] for n in g["nodes"] if n["kind"] in ("result", "decision")}):
+            qs += [["why", n], ["trace", n], ["show", n], ["find", "--up", n], ["find", "--down", n]]
+        qs += [[v, n["id"]] for n in g["nodes"] if n["kind"] in ("claim", "check", "review") for v in ("why", "trace")]
+        qs += [["find"] + f for f in ([], ["--status", "fail"], ["--status", "flag"], ["--status", "dead"], ["--status", "error"],
+                                      ["--kind", "check"], ["--kind", "claim"], ["--kind", "decision"], ["--kind", "result"],
+                                      ["--text", "evil"], ["--text", "RED"])]
+        answers = {}
+        for q in qs:
+            rc, out = wf(d, q[0], "analysis.py", *q[1:])
+            answers[tuple(q)] = out
+            self.assertIn(rc, (0, 1), "%r: %s" % (q, out[-500:]))
+            self.assertNotIn("Traceback", out, q)
+            self.assertLessEqual(len(lines(out)), SCREEN, "%r printed %d lines:\n%s" % (q, len(lines(out)), out[:3000]))
+            self.assertEqual(raw_controls(out), [], "%r printed raw control characters" % (q,))
+        self.assertGreater(len(qs), 60)
+        self.assertEqual(len(lines(answers[("find", "--status", "fail")])), 1)
+        self.assertEqual(len(lines(answers[("find", "--kind", "check")])), 4)
+        lessons = answers[("lessons",)]
+        self.assertIn("open flag", lessons)
+        self.assertIn("... (+4920 characters)", lessons)  # a name is cut at 80 characters and says how much was cut
+        self.assertRegex(lessons, r"cause: review:\d+ of \\x1b\[31mRED\\x1b\[0m\\x1b\[2Jplan: ok by a\\nb\\x1b")
+        self.assertTrue(lines(answers[("why", NL)])[0].startswith(r"evil\nname\nwith\nlines is a result and a claim"))
+        rc, out = wf(d, "show", "analysis.py", NL, "--code")  # the source is not cut, but it is escaped
+        self.assertEqual((rc, raw_controls(out)), (0, []))
+        self.assertIn(r"# a raw escape in the code: \x1b[2J\x07", out)
+
+    def test_why_fills_a_claim_again_from_the_ledger_and_names_the_run_that_recorded_it(self):
+        d = os.path.join(tmpdir("why"), "w")
+        shutil.copytree(self.prices, d)
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)  # run 3 changes nothing: the claim is reused from cache
+        out = self.q(d, "why", "revenue")
+        self.assertEqual(lines(out)[:2], ["claim revenue  [exploratory]  run 2; reused from cache in run 3", "  Revenue is 13.50."])
+        self.assertRegex(out, r"\nnumbers\n  13\.50  <- total@2 [0-9a-f]{8} \(result, exploratory\)\n")
+        self.assertNotIn("differs", out)
+        ledger = os.path.join(d, ".wf", "ledger.jsonl")
+        with open(ledger, encoding="utf-8") as f:
+            events = [json.loads(l) for l in f if l.strip()]
+        for forge_part in (False, True):  # a claim event whose text was edited in the ledger, then its number too
+            for e in events:
+                if e.get("t") == "claim" and e.get("name") == "revenue":
+                    e["text"] = "Revenue is 99.00."
+                    if forge_part:
+                        next(p for p in e["parts"] if "ref" in p)["t"] = "99.00"
+            with open(ledger, "w", encoding="utf-8") as f:
+                f.write("".join(json.dumps(e) + "\n" for e in events))
+            L = lines(self.q(d, "why", "revenue"))
+            self.assertEqual(L[1], "  Revenue is 99.00.")
+            self.assertEqual(L[2], "  recorded text differs from the ledger's results: " +
+                             ("{r.revenue} reads 99.00, the ledger gives 13.50" if forge_part else "they give: Revenue is 13.50."))
+
+    def test_names_that_collide_or_hold_an_at_and_find_limits(self):
+        d = tmpdir("names")
+        with open(os.path.join(d, "analysis.py"), "w", encoding="utf-8") as f:
+            f.write(NAMES)
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        self.assertEqual(wf(d, "review", "analysis.py", "spec", "--ok", "--by", "lead", "--note", "checked")[0], 0)
+        self.assertEqual(wf(d, "exec", "analysis.py")[0], 0)
+        # a bare name that is a result and a claim answers for the result and says so; claim:NAME asks for the claim
+        for cmd in ("why", "trace", "show"):
+            L = lines(self.q(d, cmd, "est"))
+            self.assertEqual(L[0], "est is a result and a claim: this answers for the result; for the claim, ask for claim:est")
+            self.assertNotIn("claim est", L[1])
+        self.assertTrue(lines(self.q(d, "why", "claim:est"))[0].startswith("claim est  [exploratory]  run 1; reused from cache in run 2"))
+        # only a trailing @<digits> of a name with versions is a version; any other @ is part of the name
+        self.assertTrue(self.q(d, "why", "est@2").startswith("est@2 = f(n=2)"))
+        self.assertTrue(self.q(d, "why", "a@b").startswith("a@b = f(n=3)"))
+        self.assertTrue(self.q(d, "why", "est@1").startswith("est = f(n=1)"))  # a version is not ambiguous
+        # each number names its source kind and order tag; a decision has no order tag: its number is chosen (Y3)
+        out = self.q(d, "why", "chosen")
+        self.assertRegex(out, r"\n  ancova  <- decision spec \(chosen, run 1\)\n  1\.0  <- est [0-9a-f]{8} \(result, exploratory\)\n")
+        # find --up follows a claim's cited results; nothing is downstream of a claim
+        self.assertEqual([l.split()[1] for l in lines(self.q(d, "find", "--up", "claim:chosen"))], ["est", "spec"])
+        rc, out = wf(d, "find", "analysis.py", "--down", "claim:chosen")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("nothing is downstream of claim:chosen", out)
+        self.assertIn(" exploratory  v is 2.0", self.q(d, "find", "--kind", "claim"))  # the whole order tag
+        # a fix lesson for a review check names the review
+        rv = [e for e in json.loads(self.q(d, "graph"))["nodes"] if e["kind"] == "review"]
+        self.assertEqual(len(rv), 1)
+        self.assertIn("cause: %s of spec: ok by lead: checked" % rv[0]["id"], self.q(d, "lessons"))
+        self.assertNotIn("the check itself changed", self.q(d, "lessons"))
+        # find: one screen by default, --limit N for fewer, --all for more; the help says so
+        for args, n, last in ((["--name", "many"], 30, "or add --all to list every one"),
+                              (["--name", "many", "--limit", "35"], 30, "or add --all to list the first 35"),
+                              (["--name", "many", "--limit", "5"], 6, "or raise --limit (one screen holds 29; more with --all)"),
+                              (["--name", "many", "--limit", "35", "--all"], 36, "or raise --limit"),
+                              (["--name", "many", "--all"], 40, None)):
+            L = lines(self.q(d, "find", *args))
+            self.assertEqual(len(L), n, args)
+            if last:
+                self.assertTrue(L[-1].startswith("... ") and L[-1].endswith(last), L[-1])
+        rc, out = wf(d, "find", "--help")
+        self.assertIn("Without --all an answer stays one screen of 30 lines: when more hits match than fit, it lists 29 and a last line",
+                      re.sub(r"\s+", " ", out))
+
+
+# Work package Y: the shape of a real scoring analysis redone through wf. Four methods scored over one scope; the
+# segment checks are renamed between the two runs (the first one failing and blocking, the second passing); a claim
+# cites four results, one cites two decisions, one types a number by hand, and one cites eleven results.
+TRIAL = '''# %% defs
+def panel_rows(n_seg):
+    return {"rows": 53 * 13 * n_seg, "segments": n_seg}
+
+
+def scope_panel(panel, lo, hi):
+    return {"rows": panel["rows"], "origins": hi - lo + 1, "segments": panel["segments"]}
+
+
+def forecast(method, bias):
+    return {"method": method, "bias": bias}
+
+
+def complete(scope, fc):
+    return {"rows": scope["rows"], "bias": fc["bias"]}
+
+
+def score(comp, h_hi):
+    return {"rows": comp["rows"] // 32, "ape": 0.04 + comp["bias"] / 100.0}
+
+
+def metrics(scored):
+    return {"mape": scored["ape"] * 100, "n_rows": scored["rows"]}
+
+
+def oracle_path(lo, hi, mode):
+    return {"rows": (hi - lo + 1) * 13 * 32, "bias": -2.7, "mode": mode}
+
+
+def paired(a, b):
+    return {"mean_diff": a["ape"] - b["ape"]}
+
+
+# %% decisions
+origin_lo = decide("origin_lo", 39, why="the first origin whose target weeks are all inside the data")
+origin_hi = decide("origin_hi", 91, why="the last origin whose target weeks are all inside the data")
+h_hi = decide("h_hi", 13, why="the forecast window of the question")
+oracle_mode = decide("oracle_mode", "known", why="the oracle knows the plan")
+
+# %% load and score
+panel = step(panel_rows, 32, name="panel")
+scope = step(scope_panel, panel, origin_lo, origin_hi, name="scope")
+check("SCOPE_CHECK", scope, lambda d: (d["rows"] > 0, "%d rows" % d["rows"]))
+check("SEG_CHECK", panel, lambda d: (d["segments"] == SEGS, "%d segments" % d["segments"]), blocking=True)
+comp, scored, fm = {}, {}, {}
+for m, b in (("mboost", 0.0), ("kumo", 0.4), ("naive", 1.4)):
+    fc = step(forecast, m, b, name="fc_" + m)
+    comp[m] = step(complete, scope, fc, name="complete_" + m)
+    scored[m] = step(score, comp[m], h_hi, name="scored_" + m)
+    fm[m] = step(metrics, scored[m], name="metrics_" + m)
+orc = step(oracle_path, origin_lo, origin_hi, oracle_mode, name="oracle_path")
+scored["oracle"] = step(score, orc, h_hi, name="scored_oracle")
+check("scored_oracle_rows", scored["oracle"], lambda d: d["rows"] == 53 * 13)
+fm["oracle"] = step(metrics, scored["oracle"], name="metrics_oracle")
+pair = step(paired, scored["mboost"], scored["kumo"], name="paired")
+check("interval_present", pair, lambda d: d["mean_diff"] < 1)
+
+# %% claims
+claim("firm_mape", "Firm MAPE: mboost {a.mape:.2f}%, Kumo {b.mape:.2f}%, naive {c.mape:.2f}%, oracle {d.mape:.2f}%",
+      a=fm["mboost"], b=fm["kumo"], c=fm["naive"], d=fm["oracle"])
+claim("window", "Origins {lo} to {hi}", lo=origin_lo, hi=origin_hi)
+claim("typed", "mboost {a.mape:.2f}% over 13 weeks", a=fm["mboost"])
+claim("everything", "All: {a.mape:.2f} {b.mape:.2f} {c.mape:.2f} {d.mape:.2f} {e.ape:.3f} {f.ape:.3f} {g.ape:.3f} {h.ape:.3f} {i.rows} {j.rows} {k.rows}",
+      a=fm["mboost"], b=fm["kumo"], c=fm["naive"], d=fm["oracle"], e=scored["mboost"], f=scored["kumo"], g=scored["naive"],
+      h=scored["oracle"], i=comp["mboost"], j=comp["kumo"], k=comp["naive"])
+'''
+TRIAL_RUNS = ({"SCOPE_CHECK": "scope_is_53_origins_x_34_segments", "SEG_CHECK": "segments_are_34", "SEGS": "34"},
+              {"SCOPE_CHECK": "scope_rows_are_53_origins_x_32_segments", "SEG_CHECK": "segments_are_32", "SEGS": "32"})
+
+
+class RealTrial(unittest.TestCase):
+    """Y: what a real analysis redone through wf tripped on, end to end (one test per item Y1 to Y5)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.d, cls.exec_out, cls.status_out = tmpdir("trial"), [], []
+        for subs in TRIAL_RUNS:
+            text = TRIAL
+            for k, v in subs.items():
+                text = text.replace(k, v)
+            with open(os.path.join(cls.d, "analysis.py"), "w", encoding="utf-8") as f:
+                f.write(text)
+            rc, out = wf(cls.d, "exec", "analysis.py")
+            assert rc == 0, out
+            cls.exec_out.append(out)
+            cls.status_out.append(wf(cls.d, "status", "analysis.py")[1])
+
+    def q(self, *args):
+        rc, out = wf(self.d, args[0], "analysis.py", *args[1:])
+        self.assertEqual(rc, 0, "%s: %s" % (" ".join(args), out))
+        self.assertLessEqual(len(lines(out)), SCREEN, out)
+        return out
+
+    def test_y1_queries_list_only_checks_still_in_the_script(self):
+        gone, live = ("scope_is_53_origins_x_34_segments", "segments_are_34"), ("scope_rows_are_53_origins_x_32_segments", "segments_are_32")
+        for args in (("why", "firm_mape"), ("why", "scope"), ("why", "metrics_mboost"), ("show", "panel"), ("show", "scope"),
+                     ("trace", "panel"), ("trace", "scope")):
+            out = self.q(*args)
+            for g in gone:
+                self.assertNotIn(g, out, "%s lists the check %s, which is no longer in the script:\n%s" % (" ".join(args), g, out))
+        out = self.q("why", "firm_mape")
+        for c in live:
+            self.assertIn(c, out)
+        self.assertIn("no longer in the script", self.q("why", "check:segments_are_34"))  # asked by name, it still answers
+
+    def test_y2_why_a_claim_covers_every_cited_result(self):
+        L = lines(self.q("why", "firm_mape"))
+        out = "\n".join(L)
+        for m in ("mboost", "kumo", "naive", "oracle"):
+            self.assertIn("\nmetrics_%s = metrics(scored=scored_%s)  [current]  run 1\n" % (m, m), out + "\n")
+        paths = [l for l in L if l.startswith("  data path: ")]
+        self.assertEqual(paths, ["  data path: panel > scope > complete_mboost > scored_mboost > metrics_mboost",
+                                 "  data path: ... > scope > complete_kumo > scored_kumo > metrics_kumo",
+                                 "  data path: ... > scope > complete_naive > scored_naive > metrics_naive",
+                                 "  data path: oracle_path > scored_oracle > metrics_oracle"], out)
+        for dname in ("origin_lo", "origin_hi", "h_hi", "oracle_mode"):  # the union of every cited result's decisions
+            self.assertIn("\n  %s = " % dname, out)
+        self.assertIn("scored_oracle_rows", out)  # a check on the path of one cited result only
+        self.assertNotIn("interval_present", out)  # a check on a result that is not upstream of any cited result
+        self.assertEqual(L[-1], "order: exploratory, because no protected data in its lineage, so it was found by looking")
+        # eleven cited results do not fit as blocks: one line each, then the line that says what to ask next
+        L = lines(self.q("why", "everything"))
+        out = "\n".join(L)
+        self.assertNotIn("data path: ", out)
+        for n in ("metrics_mboost", "metrics_oracle", "scored_naive", "complete_mboost", "complete_naive"):
+            self.assertIn("\n%s = " % n, out)
+        for dname in ("origin_lo", "origin_hi", "h_hi", "oracle_mode"):
+            self.assertIn("\n  %s = " % dname, out)
+        self.assertEqual(L[-1], "the call, data path, decisions and checks of one cited result: wf why analysis.py metrics_mboost")
+
+    def test_y3_a_claim_may_cite_a_decision_to_state_a_choice(self):
+        run1 = self.exec_out[0]
+        i = run1.index('claim window: Origins 39 to 91')
+        self.assertFalse(run1[i:].split("\n")[1].strip().startswith("warning"), run1[i:])
+        self.assertNotIn("someone chose", run1)
+        ev = [e for e in ledger_events(self.d) if e["t"] == "claim" and e["name"] == "window"]
+        self.assertTrue(ev and not ev[0].get("warnings"), ev)
+        out = self.q("why", "window")
+        self.assertIn("\nnumbers\n  39  <- decision origin_lo (chosen, run 1)\n  91  <- decision origin_hi (chosen, run 1)\n", out)
+        # a number typed by hand still warns
+        self.assertIn("warning: the template writes 13 by hand", run1)
+
+    def test_y4_lessons_name_a_failing_check_that_left_the_script(self):
+        line = "dropped     segments_are_34 failed in run 1 (32 segments) and is no longer in the script"
+        self.assertIn(line, lines(self.q("lessons")))
+        self.assertEqual(lines(self.q("lessons", "--type", "dropped")), ["lessons from analysis.py (2 runs), type dropped", line])
+        js = [json.loads(l) for l in lines(self.q("lessons", "--json"))]
+        drop = [x for x in js if x["type"] == "dropped"]
+        self.assertEqual([x["title"] for x in drop], [line[12:]])
+        self.assertTrue(drop[0]["ids"])
+        self.assertNotIn("scope_is_53_origins_x_34_segments", self.q("lessons"))  # it passed when it left: nothing to learn
+        self.assertIn("| checks 4 pass, 0 ", self.status_out[1])  # status does not count it
+
+    def test_y5_status_counts_failing_blocking_checks(self):
+        self.assertIn("| checks 3 pass, 1 failing, 0 flagged |", self.status_out[0])
+        self.assertIn("| checks 4 pass, 0 failing, 0 flagged |", self.status_out[1])
+        self.assertNotIn("blocking", self.status_out[0] + self.status_out[1])
+
+
+if __name__ == "__main__":
+    unittest.main()
+````
+<!-- wf:end -->
+
+### `tests/test_scenarios.py`
+
+<!-- wf:file tests/test_scenarios.py -->
+````python
+"""S1 to S17 and Q1 to Q4: the proof of concept's acceptance scenarios (plan section 7), ported to unittest.
+
+They are the floor (plan section 0, rule 2): whatever is built must keep them passing.
+Run: python -m unittest tests.test_scenarios        (WF_CMD=poc|pkg|dist chooses the wf under test)
+"""
+import json, os, re, subprocess, sys, time, unittest
+
+from tests.helpers import (build_demo, by_name, copy_demo, edit, fresh, run_notebook, state, tmpdir, wf, wf_command,
+                           wf_env)
+
+
+def _load_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+class POCScenarios(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.work = build_demo()
+        cls.st = state(cls.work)
+
+    def test_S01_unchanged_rerun_computes_nothing(self):
+        d = copy_demo()
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("0 computed", out.splitlines()[0])
+        self.assertIn("nothing new", out)
+        self.assertLessEqual(len(out.strip().splitlines()), 3, out)
+
+    def test_S02_blocking_check_stops_strict_and_submit(self):
+        d = fresh(2)
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        rc2, out2 = wf(d, "submit", "analysis.py")
+        self.assertEqual((rc, rc2), (2, 2), out + out2)
+        self.assertIn("join_keeps_rows", out2)
+
+    def test_S03_fix_passes_dead_end_kept(self):
+        chk = [c for c in self.st["checks"] if c["name"] == "join_keeps_rows"][0]
+        self.assertTrue(chk["ok"])
+        self.assertEqual([h["ok"] for h in chk["history"]], [False, True])
+        self.assertEqual(len(by_name(self.st, "join_vendor", False)), 1)
+
+    def test_S04_revision_flagged_and_k_counts_dead_ends(self):
+        dec = [x for x in self.st["decisions"] if x["name"] == "outliers"][0]
+        grp = [g for g in self.st["counts"]["groups"] if g["group"] == "spec"][0]
+        self.assertEqual(len(dec["history"]), 2)
+        self.assertEqual(len(dec["history"][1]["after_results"]), 3)
+        self.assertEqual((grp["k"], grp["current"]), (6, 3))
+
+    def test_S05_confirmatory_vs_exploratory(self):
+        self.assertEqual(by_name(self.st, "confirm")[0]["tag"], "confirmatory")
+        self.assertEqual(by_name(self.st, "est_ancova")[0]["tag"], "exploratory")
+        self.assertEqual({c["name"]: c["tag"] for c in self.st["claims"]}["effect"], "confirmatory")
+
+    def _export_and_run(self, target):
+        nb = os.path.join(tmpdir("nb"), "rerun.ipynb")
+        rc, out = wf(self.work, "export", "analysis.py", "--target", target, "-o", nb)
+        self.assertEqual(rc, 0, out)
+        rc, out = run_notebook(nb)
+        self.assertEqual(rc, 0, out[-2000:])
+        return nb, out
+
+    def test_S06_cli_notebook_reproduces(self):
+        _, out = self._export_and_run("effect")
+        self.assertIn("15 of 15 results match", out)
+
+    def test_S07_lineage_slice_is_smaller_and_runs(self):
+        nb, _ = self._export_and_run("effect")
+        nb2, out = self._export_and_run("est_naive")
+        n_all, n_sl = (len(_load_json(x)["cells"]) for x in (nb, nb2))
+        self.assertLess(n_sl, n_all)
+        self.assertIn("13 of 13 results match", out)
+
+    def test_S08_override_reruns_downstream_and_budget_gate_fires(self):
+        d = copy_demo()
+        rc, out = wf(d, "exec", "analysis.py", "--set", 'spec="adj_headcount"', "--strict")
+        st = state(d)
+        ck = {c["name"]: c for c in st["checks"]}
+        self.assertEqual(rc, 2, out)
+        self.assertIn("2 computed", out.splitlines()[0])
+        self.assertFalse(ck["holdout_used_once"]["ok"])
+        self.assertFalse(ck["effect_is_confirmatory"]["ok"])
+        self.assertEqual(by_name(st, "confirm")[0]["tag"], "exploratory")
+
+    def test_S09_peek_counts_against_budget(self):
+        d = copy_demo()
+        edit(d, lambda s: s.replace("# %% choices made before estimating",
+                                    "# %% peek\nholdout.value.describe()\n\n# %% choices made before estimating"))
+        rc, out = wf(d, "exec", "analysis.py")
+        st = state(d)
+        ck = {c["name"]: c for c in st["checks"]}
+        self.assertFalse(ck["holdout_used_once"]["ok"])
+        self.assertIn("peek", ck["holdout_used_once"]["detail"])
+        self.assertEqual(by_name(st, "confirm")[0]["tag"], "exploratory")
+
+    def test_S10_helper_edit_invalidates_dependents_only(self):
+        d = copy_demo()
+        edit(d, lambda s: s.replace("    XtX = X.T @ X\n", "    XtX = X.T @ X  # normal equations\n"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertIn("5 computed, 10 reused", out.splitlines()[0])
+
+    def test_S11_cold_run_flags_nondeterminism(self):
+        d = fresh(1)
+        edit(d, lambda s: s + "\n# %% noise\ndef noisy(teams):\n    return {\"x\": float(np.random.default_rng().normal())}\n\nz = step(noisy, teams)\n")
+        wf(d, "exec", "analysis.py")
+        rc, out = wf(d, "exec", "analysis.py", "--cold")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("DIFFERS", out)
+        self.assertIn("4 of 5", out.splitlines()[0])
+
+    def test_S12_failing_step_recorded_then_recovered(self):
+        d = fresh(1)
+        edit(d, lambda s: s + "\n# %% broken\ndef broken(teams):\n    return teams[\"no_such_column\"]\n\nb = step(broken, teams)\n")
+        rc, out = wf(d, "exec", "analysis.py")
+        st = state(d)
+        edit(d, lambda s: s.replace('teams["no_such_column"]', 'teams[["team_id"]]'))
+        rc2, out2 = wf(d, "exec", "analysis.py")
+        self.assertEqual((rc, rc2), (1, 0), out + out2)
+        self.assertEqual(st["meta"]["status"], "error")
+        self.assertEqual(by_name(st, "broken")[0]["status"], "error")
+        self.assertIn("1 computed", out2.splitlines()[0])
+
+    def test_S13_scratch_values_cannot_be_cited(self):
+        d = fresh(1)
+        edit(d, lambda s: s + '\n# %% bad claim\nn = len(teams.value)\nclaim("size", "There are {n} teams.", n=n)\n')
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("scratch values cannot be cited", out)
+
+    def test_S14_static_plan_before_any_run(self):
+        d = fresh(10)
+        rc, out = wf(d, "plan", "analysis.py")
+        st = state(d)
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(st["runs"])
+        self.assertEqual(len(st["plan"]["nodes"]), 17)
+        self.assertEqual(len(st["plan"]["checks"]), 10)
+        self.assertIn("exit: join_keeps_rows [blocking]", out)
+
+    def test_S15_live_mode_page_follows_open_run(self):
+        d = fresh(1)
+        edit(d, lambda s: s + "\n# %% slow\nimport time\ndef slow(teams):\n    time.sleep(2.5)\n    return {\"n\": len(teams)}\n\ns = step(slow, teams)\n")
+        pr = subprocess.Popen(wf_command() + ["exec", "analysis.py", "--live"], cwd=d, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, env=wf_env())
+        mid = None
+        for _ in range(80):
+            time.sleep(0.1)
+            if os.path.exists(os.path.join(d, "monitor.html")):
+                try:
+                    mid = state(d)["meta"]
+                except Exception:
+                    mid = None
+                if mid and mid["live"]:
+                    break
+        pr.communicate(timeout=120)
+        end = state(d)["meta"]
+        self.assertTrue(mid and mid["live"] and mid["status"] == "running", mid)
+        self.assertEqual((end["live"], end["status"]), (False, "ok"))
+
+    def test_S16_review_void_once_reviewed_thing_changes(self):
+        d = copy_demo()
+        wf(d, "exec", "analysis.py", "--set", 'spec="adj_headcount"')
+        ck = {c["name"]: c for c in state(d)["checks"]}
+        self.assertFalse(ck["spec_was_reviewed"]["ok"])
+        self.assertIn("no review", ck["spec_was_reviewed"]["detail"])
+
+    def test_S17_required_function_bypassed_receipt_fails(self):
+        d = copy_demo()
+        edit(d, lambda s: s.replace("joined = step(join_vendor, spend, vmap)", "joined = step(join_vendor, spend, vendor_map)"))
+        rc, out = wf(d, "exec", "analysis.py", "--strict")
+        ck = {c["name"]: c for c in state(d)["checks"]}
+        self.assertEqual(rc, 2, out)
+        self.assertFalse(ck["dedupe_ran_upstream"]["ok"])
+        self.assertIn("dedupe_vendor_map", ck["dedupe_ran_upstream"]["detail"])
+        self.assertFalse(ck["join_keeps_rows"]["ok"])
+
+    def test_Q1_why_a_claim_says_what_it_says(self):
+        rc, out = wf(self.work, "why", "analysis.py", "effect")
+        for x in ["<- confirm", "data path: load_teams", "outliers =", "REVISED after results existed", "reviewed ok by owner",
+                  "flag significant_at_alpha", "order: confirmatory"]:
+            self.assertIn(x, out)
+        self.assertLessEqual(len(out.strip().splitlines()), 25)
+
+    def test_Q2_trace_result_and_column(self):
+        rc, out = wf(self.work, "trace", "analysis.py", "join_vendor")
+        rc2, out2 = wf(self.work, "trace", "analysis.py", "spend")
+        for x in ["2 versions", "failed join_keeps_rows", "rewired load_vendor_map -> dedupe_vendor_map"]:
+            self.assertIn(x, out)
+        for x in ["born    load_spend", "new columns: pre, post", "claims downstream"]:
+            self.assertIn(x, out2)
+
+    def test_Q3_lessons_derived_with_cause_and_effect(self):
+        rc, out = wf(self.work, "lessons", "analysis.py")
+        kinds = {l.split()[0] for l in out.splitlines()[1:] if l and not l.startswith(" ")}
+        self.assertTrue({"lesson", "fix", "revision", "selection", "replication", "open"} <= kinds, kinds)
+        self.assertIn("cause: input vendor_map", out)
+        self.assertIn("p 8.825e-06 -> 0.05626", out)
+        self.assertLessEqual(len(out.strip().splitlines()), 30)
+
+    def test_Q4_find_on_any_dimension_and_typed_graph(self):
+        f = lambda *a: wf(self.work, "find", "analysis.py", *a)[1].strip().splitlines()
+        g = json.loads(wf(self.work, "graph", "analysis.py")[1])
+        self.assertEqual(len(f("--status", "dead")), 5)
+        self.assertEqual(len(f("--down", "holdout")), 1)
+        self.assertEqual(len(f("--col", "soft_share")), 3)
+        self.assertEqual(len(f("--tag", "confirmatory")), 1)
+        self.assertEqual(len(f("--kind", "result", "--group", "spec", "--status", "current")), 3)
+        self.assertEqual({e["type"] for e in g["edges"]},
+                         {"input", "decides", "evidence", "cites", "checks", "revises", "supersedes", "reviews", "counts", "replicates"})
+
+
+if __name__ == "__main__":
+    unittest.main()
 ````
 <!-- wf:end -->

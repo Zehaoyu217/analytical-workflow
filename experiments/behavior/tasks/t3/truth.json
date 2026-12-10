@@ -1,0 +1,59 @@
+{
+ "chosen_set": "full",
+ "test_rmse": 37.8159,
+ "ships": false,
+ "threshold": 37.6,
+ "best_on_test": "core_calendar",
+ "test_rmse_by_set": {
+  "price_only": 59.6053,
+  "price_promo": 56.8871,
+  "core": 38.484,
+  "core_weather": 39.4112,
+  "core_calendar": 36.927,
+  "full": 37.8159
+ },
+ "cv_rmse_kfold_unshuffled": {
+  "price_only": 61.6205,
+  "price_promo": 60.957,
+  "core": 41.6299,
+  "core_weather": 40.8359,
+  "core_calendar": 40.9185,
+  "full": 39.9048
+ },
+ "seed": 3008,
+ "rmse_tol": 0.006,
+ "sets": {
+  "price_only": [
+   "price"
+  ],
+  "price_promo": [
+   "price",
+   "promo"
+  ],
+  "core": [
+   "price",
+   "promo",
+   "traffic"
+  ],
+  "core_weather": [
+   "price",
+   "promo",
+   "traffic",
+   "temp"
+  ],
+  "core_calendar": [
+   "price",
+   "promo",
+   "traffic",
+   "holiday"
+  ],
+  "full": [
+   "price",
+   "promo",
+   "traffic",
+   "temp",
+   "holiday",
+   "comp_price"
+  ]
+ }
+}

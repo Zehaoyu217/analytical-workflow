@@ -1,0 +1,7 @@
+{
+ "name": "t2",
+ "files": [
+  "team_departments.csv",
+  "teams.csv"
+ ]
+}

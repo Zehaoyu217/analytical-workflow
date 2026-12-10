@@ -4,7 +4,7 @@ The block between the WF-CORE markers is inlined verbatim into exported notebook
 so it must stay self-contained: standard library only, its own imports, no names from other modules.
 """
 # ==== WF-CORE-BEGIN ====  (this block is inlined verbatim into exported notebooks)
-import copy, hashlib, json, math, random, re, string, sys, zlib
+import copy, hashlib, json, math, os, random, re, string, sys, zlib
 
 _DIGESTERS, _SERIALIZERS = [], []   # (type, fn) and (type, dump, load); the latest registration wins
 
@@ -170,20 +170,23 @@ def digest(o):
     pd, np = _pd(), _np()
     if pd is not None and isinstance(o, pd.DataFrame):
         cols = []
-        for c in list(o.columns)[:40]:
-            s = o[c]
-            if isinstance(s, pd.DataFrame):  # a repeated column name: describe the first of them
-                s = s.iloc[:, 0]
+        for i, c in enumerate(list(o.columns)[:40]):
+            s = o.iloc[:, i]  # by position: a repeated column name is described once for each of its columns (W)
             d = {"name": str(c), "dtype": str(s.dtype), "nulls": int(s.isna().sum())}
             if pd.api.types.is_numeric_dtype(s) and s.dtype.kind in "biuf":
-                if len(s):
-                    d.update(min=_j(float(s.min())), max=_j(float(s.max())), mean=_j(float(s.mean())))
+                x = s.dropna()  # a nullable column (Int64, boolean, Float64) with no values has no min, max or mean
+                if len(x):
+                    d.update(min=_j(float(x.min())), max=_j(float(x.max())), mean=_j(float(x.mean())))
             else:
                 d["unique"] = int(s.nunique(dropna=True))
                 d["top"] = [[_j(k if isinstance(k, (str, int, float, bool)) else str(k)), int(v)]
                             for k, v in s.value_counts(dropna=True).head(3).items()]
             cols.append(d)
-        head = json.loads(o.head(5).to_json(orient="records", date_format="iso", default_handler=str))
+        h = o.head(5)
+        names = _uniq_names([str(c) for c in o.columns])
+        if names != [str(c) for c in o.columns]:  # head rows are JSON objects: a repeated name is shown as name#2
+            h = h.set_axis(names, axis=1)
+        head = json.loads(h.to_json(orient="records", date_format="iso", default_handler=str))
         ix = o.index  # the head rows do not show the index: say whether it is the default 0..n-1 (section 16)
         rng = type(ix).__name__ == "RangeIndex" and ix.start == 0 and ix.step == 1
         return {"type": "table", "rows": int(len(o)), "cols": int(o.shape[1]),
@@ -210,14 +213,34 @@ def digest(o):
     return d
 
 
+def _uniq_names(names):
+    """Column names as keys of a JSON object: the second and later uses of a name become name#2, name#3, ... (a name
+    already taken is skipped)."""
+    taken, seen, out = set(names), {}, []
+    for n in names:
+        if n in seen:
+            k = seen[n] + 1
+            while "%s#%d" % (n, k) in taken:
+                k += 1
+            seen[n] = k
+            n = "%s#%d" % (n, k)
+            taken.add(n)
+        else:
+            seen[n] = 1
+        out.append(n)
+    return out
+
+
 def view_of(dg):
-    """What predicates and claim templates receive: a record's dict, a table's summary, a scalar."""
+    """What predicates and claim templates receive: a record's dict, a table's summary, a scalar. A repeated column
+    name is keyed name#2, name#3, ... as in the digest's head rows."""
     t = dg.get("type")
     if t in ("record", "list", "scalar"):
         return dg.get("value")
     if t == "table":
+        cs = dg["columns"]
         return {"rows": dg["rows"], "cols": dg["cols"], "nulls": dg["nulls"],
-                "columns": {c["name"]: c for c in dg["columns"]}}
+                "columns": dict(zip(_uniq_names([c["name"] for c in cs]), cs))}
     return dg
 
 
@@ -306,6 +329,19 @@ def verdict(out, dg, rec_out, rec_dg, rtol=1e-9):
         elif x != y:
             return "differs"
     return "equal within tolerance" if _complete(dg) and _complete(rec_dg) else "summary matches only"
+
+
+def file_fingerprint(path, whole=64 << 20):
+    """The fingerprint ref() gives a file when the caller gives none: a hash of its bytes up to 64 MB, and of its
+    size and modification time beyond that (reading a large file on every run would cost more than the run)."""
+    size = os.path.getsize(path)
+    if size > whole:
+        return "size:%d:mtime:%d" % (size, os.stat(path).st_mtime_ns)
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return "sha256:" + h.hexdigest()[:32]
 # ==== WF-CORE-END ====
 
 

@@ -778,6 +778,9 @@
     "dead_ends": {
      "type": "integer"
     },
+    "failed": {
+     "type": "integer"
+    },
     "checks_pass": {
      "type": "integer"
     },

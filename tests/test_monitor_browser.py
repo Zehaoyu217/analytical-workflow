@@ -8,7 +8,7 @@ Run: python -m unittest tests.test_monitor_browser
 """
 import ast, gzip, json, os, random, re, shutil, subprocess, unittest
 
-from tests.helpers import FIXTURES, HERE, ROOT, island, run_notebook, tmpdir, wf
+from tests.helpers import FIXTURES, HERE, ROOT, island, needs, run_notebook, tmpdir, wf
 
 DRIVER = os.path.join(HERE, "browser", "driver.js")
 TEMPLATE = os.path.join(ROOT, "wf", "monitor.template.html")
@@ -177,6 +177,7 @@ claim("cl" + H, "claim " + H + " {r.v} and {q.v}", r=a, q=b)
 '''.replace("HOSTILE_VALUE", repr(HOSTILE))
 
 
+@needs("tests/fixtures/poc/island.json", "tests/fixtures/poc/ledger.jsonl", "tests/fixtures/large/island.json.gz")
 @unittest.skipIf(SKIP, SKIP)
 class MonitorBrowser(unittest.TestCase):
     @classmethod

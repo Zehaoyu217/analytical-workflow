@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the single-file wf.py from the wf/ package (plan phase 5; contracts/README.md sections 1 and 2).
 
-    python tools/package.py              write dist/wf.py, copy it to skills/wf/wf.py, refresh .specs/wf/MANIFEST.sha256
+    python tools/package.py              write dist/wf.py and what follows from it (below)
     python tools/package.py --out PATH   write PATH only
     python tools/package.py --src DIR --out PATH   build from another copy of the package (for tests)
 
@@ -15,8 +15,14 @@ earlier in the order; no absolute import of wf; no two modules bind the same top
 standard library only; no module reads its own file except monitor._template; no `if __name__ == "__main__"` block
 outside __main__.py. The output depends only on the source files, so two builds give identical bytes.
 
-The manifest lists the sha256 of every build source (the modules, the template, the plan, the contracts and this
-tool) and of dist/wf.py, in `shasum -a 256 -c` format, paths relative to the repository root.
+After dist/wf.py the default build writes three more things, each only where it has a place, so it runs the same
+in the repository and in a tree split from the build plan (plan section 0):
+
+- skills/wf/wf.py, a copy of the single file, when skills/wf/SKILL.md exists (the skill is not part of the plan);
+- the generated parts of wf-build-plan.md (tools/plan_appendix.py), when the plan is in the tree. In a tree split
+  from the plan this rewrites nothing: the last line says the plan is unchanged;
+- .specs/wf/MANIFEST.sha256: the sha256 of every build source that exists (the modules, the template, the plan, the
+  contracts and this tool) and of dist/wf.py, in `shasum -a 256 -c` format, paths relative to the root.
 """
 import argparse, ast, hashlib, os, re, sys
 
@@ -303,7 +309,7 @@ def manifest(text):
     srcs += ["contracts/" + f for f in os.listdir(os.path.join(ROOT, "contracts")) if f.endswith((".md", ".json"))]
     srcs += ["wf-build-plan.md", "tools/package.py"]
     lines = []
-    for p in sorted(srcs):
+    for p in sorted(p for p in srcs if os.path.exists(os.path.join(ROOT, p))):
         with open(os.path.join(ROOT, p), "rb") as f:
             lines.append("%s  %s" % (hashlib.sha256(f.read()).hexdigest(), p))
     lines.append("%s  dist/wf.py" % hashlib.sha256(text.encode("utf-8")).hexdigest())
@@ -312,7 +318,7 @@ def manifest(text):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="build the single-file wf.py from wf/")
-    ap.add_argument("--out", help="write only this file (default: dist/wf.py, copied to skills/wf/wf.py)")
+    ap.add_argument("--out", help="write only this file (default: dist/wf.py, and what follows from it)")
     ap.add_argument("--src", default=PKG, help="the package folder to build from (default: wf/); needs --out")
     a = ap.parse_args(argv)
     if a.src != PKG and not a.out:
@@ -323,17 +329,21 @@ def main(argv=None):
         for p in problems:
             print("  " + p)
         return 1
-    outs = [os.path.abspath(a.out)] if a.out else [DIST, SKILL_COPY]
+    has_skill = os.path.exists(os.path.join(os.path.dirname(SKILL_COPY), "SKILL.md"))
+    outs = [os.path.abspath(a.out)] if a.out else [DIST] + [SKILL_COPY] * has_skill
     for p in outs:
         write(p, text)
-    if not a.out:
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import plan_appendix  # the plan carries the built tool (its Appendix A), so it is rewritten with it
-        plan_appendix.update(text)
-        write(MANIFEST, manifest(text))
     show = lambda p: p if os.path.relpath(p).startswith("..") else os.path.relpath(p)
     print("package: wrote %s (%s lines, %s bytes)" % (", ".join(show(p) for p in outs),
                                                       format(text.count("\n"), ","), format(len(text.encode()), ",")))
+    if not a.out:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import plan_appendix  # the plan carries the tree this file is built from, and states what the build gives
+        changed = plan_appendix.update(text)
+        write(MANIFEST, manifest(text))
+        print("package: sha256 %s" % hashlib.sha256(text.encode("utf-8")).hexdigest())
+        print("package: wf-build-plan.md %s" % ("is not in this folder" if changed is None else "rewritten: its "
+              "generated parts were not what this tree gives" if changed else "unchanged: it carries this tree"))
     return 0
 
 

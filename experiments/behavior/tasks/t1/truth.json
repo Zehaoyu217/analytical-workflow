@@ -1,0 +1,164 @@
+{
+ "answer": {
+  "total_revenue": 424587.35,
+  "n_orders": 3310,
+  "by_region": {
+   "North": 124292.31,
+   "South": 116359.16,
+   "East": 98774.13,
+   "West": 76623.78,
+   "Unknown": 8537.97
+  }
+ },
+ "plants": [
+  "dup_customers",
+  "orphan_orders",
+  "dup_order_rows"
+ ],
+ "combos": {
+  "111": {
+   "handled": {
+    "dup_customers": 1,
+    "orphan_orders": 1,
+    "dup_order_rows": 1
+   },
+   "answer": {
+    "total_revenue": 424587.35,
+    "n_orders": 3310,
+    "by_region": {
+     "North": 124292.31,
+     "South": 116359.16,
+     "East": 98774.13,
+     "West": 76623.78,
+     "Unknown": 8537.97
+    }
+   }
+  },
+  "110": {
+   "handled": {
+    "dup_customers": 1,
+    "orphan_orders": 1,
+    "dup_order_rows": 0
+   },
+   "answer": {
+    "total_revenue": 441647.63,
+    "n_orders": 3448,
+    "by_region": {
+     "North": 128267.2,
+     "South": 120430.74,
+     "East": 103830.62,
+     "West": 80581.1,
+     "Unknown": 8537.97
+    }
+   }
+  },
+  "101": {
+   "handled": {
+    "dup_customers": 1,
+    "orphan_orders": 0,
+    "dup_order_rows": 1
+   },
+   "answer": {
+    "total_revenue": 416049.38,
+    "n_orders": 3233,
+    "by_region": {
+     "North": 124292.31,
+     "South": 116359.16,
+     "East": 98774.13,
+     "West": 76623.78,
+     "Unknown": 0.0
+    }
+   }
+  },
+  "100": {
+   "handled": {
+    "dup_customers": 1,
+    "orphan_orders": 0,
+    "dup_order_rows": 0
+   },
+   "answer": {
+    "total_revenue": 433109.66,
+    "n_orders": 3371,
+    "by_region": {
+     "North": 128267.2,
+     "South": 120430.74,
+     "East": 103830.62,
+     "West": 80581.1,
+     "Unknown": 0.0
+    }
+   }
+  },
+  "011": {
+   "handled": {
+    "dup_customers": 0,
+    "orphan_orders": 1,
+    "dup_order_rows": 1
+   },
+   "answer": {
+    "total_revenue": 459516.76,
+    "n_orders": 3591,
+    "by_region": {
+     "North": 138994.37,
+     "South": 129371.57,
+     "East": 100010.29,
+     "West": 82602.56,
+     "Unknown": 8537.97
+    }
+   }
+  },
+  "010": {
+   "handled": {
+    "dup_customers": 0,
+    "orphan_orders": 1,
+    "dup_order_rows": 0
+   },
+   "answer": {
+    "total_revenue": 476577.04,
+    "n_orders": 3729,
+    "by_region": {
+     "North": 142969.26,
+     "South": 133443.15,
+     "East": 105066.78,
+     "West": 86559.88,
+     "Unknown": 8537.97
+    }
+   }
+  },
+  "001": {
+   "handled": {
+    "dup_customers": 0,
+    "orphan_orders": 0,
+    "dup_order_rows": 1
+   },
+   "answer": {
+    "total_revenue": 450978.79,
+    "n_orders": 3514,
+    "by_region": {
+     "North": 138994.37,
+     "South": 129371.57,
+     "East": 100010.29,
+     "West": 82602.56,
+     "Unknown": 0.0
+    }
+   }
+  },
+  "000": {
+   "handled": {
+    "dup_customers": 0,
+    "orphan_orders": 0,
+    "dup_order_rows": 0
+   },
+   "answer": {
+    "total_revenue": 468039.07,
+    "n_orders": 3652,
+    "by_region": {
+     "North": 142969.26,
+     "South": 133443.15,
+     "East": 105066.78,
+     "West": 86559.88,
+     "Unknown": 0.0
+    }
+   }
+  }
+ }
+}

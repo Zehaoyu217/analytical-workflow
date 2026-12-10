@@ -75,14 +75,45 @@ def _step_slots(events):
     return slots, kslots
 
 
-def _family(p, slots, kslots, s=None):
+def _family(p, slots, kslots, s=None, aliases=None):
     """Every key that filled a slot the protected step p filled, dead keys included, before position s when given (V):
-    a holdout's uses are counted over its slot, so an edit upstream of it does not give it a fresh budget."""
+    a holdout's uses are counted over its slot, so an edit upstream of it does not give it a fresh budget. With
+    `aliases` (protected key -> {alias key: position}, from _alias_roots), also every alias of those keys (W3)."""
     fam = {p}
     for so, at in kslots.get(p, {}).items():
         if s is None or at < s:
             fam.update(q for q, at2 in slots.get(so, {}).items() if s is None or at2 < s)
+    if aliases:
+        fam.update(a for q in list(fam) for a, at in aliases.get(q, {}).items() if s is None or at < s)
     return fam
+
+
+def _alias_roots(keys, inputs_of, out_of, protected):
+    """W3 (O1): alias key -> the protected key it copies. A step that takes a protected result (or an alias of one) as
+    an input and whose own result has that input's content hash (`out`: a copy, an identity, a no-op transform) is an
+    alias of it, transitively. An alias is protected with the same budget and is not itself a use: its consumers and
+    peeks count against the protected key. A step that changes the data at all is a consumer, not an alias.
+    `keys` in ledger order (inputs come first); out_of(k) is None for anything but a step that ended ok. The kernel
+    applies the same rule as it indexes the ledger (ledger._index)."""
+    root = {}
+    for k in keys:
+        o = out_of(k)
+        if o is None:
+            continue
+        for i in inputs_of(k):
+            r = root.get(i, i if protected(i) else None)
+            if r is not None and out_of(i) == o:
+                root[k] = r
+                break
+    return root
+
+
+def _aliases_of(root, first):
+    """protected key -> {alias key: position of its first event}, the form _family takes."""
+    out = {}
+    for a, r in root.items():
+        out.setdefault(r, {})[a] = first(a)
+    return out
 
 
 def _bigs(o):
@@ -268,12 +299,19 @@ def derive(events, cells=None):
             n["var"] = var_last[k]
 
     # order family: confirmatory vs exploratory. A protected step's uses and its first use are counted over every key
-    # that ever filled its slot (V), so the consumers and peeks of its dead versions count too
-    prot = [k for k, n in nodes.items() if n.get("protected")]
+    # that ever filled its slot (V), so the consumers and peeks of its dead versions count too, and over its aliases
+    # (W3), so a copy of it is not a fresh budget
+    alias = _alias_roots(order, lambda k: [i["key"] for i in nodes[k]["inputs"] if i["key"] in nodes],
+                         lambda k: nodes[k]["out"] if nodes[k]["kind"] == "step" and nodes[k].get("status") == "ok" else None,
+                         lambda k: bool(nodes[k].get("protected")))
+    prot = [k for k, n in nodes.items() if n.get("protected") and k not in alias]
     slots, kslots = _step_slots(events)
-    fam = {p: _family(p, slots, kslots) for p in prot}
+    als = _aliases_of(alias, lambda k: nodes[k]["first_seq"])
+    fam = {p: _family(p, slots, kslots, aliases=als) for p in prot}
+    for a, r in alias.items():  # an alias is protected with the budget of the data it copies
+        nodes[a]["protected"] = {"budget": nodes[r]["protected"]["budget"], "alias_of": r}
     pk = {p: sorted(x for q in fam[p] for x in peeks.get(q, [])) for p in prot}
-    cons = {p: sorted([k for k in nodes if any(i["key"] in fam[p] for i in nodes[k]["inputs"])],
+    cons = {p: sorted([k for k in nodes if k not in fam[p] and any(i["key"] in fam[p] for i in nodes[k]["inputs"])],
                       key=lambda k: nodes[k]["first_seq"]) for p in prot}
     touch = {p: min([nodes[k]["first_seq"] for k in cons[p]] + pk[p] + [10 ** 12]) for p in prot}
     cons_set = {p: set(cons[p]) for p in prot}
@@ -403,6 +441,7 @@ def derive(events, cells=None):
     summ = {
         "results": sum(1 for n in nodes.values() if n["kind"] == "step" and n["current"]),
         "dead_ends": sum(1 for n in nodes.values() if n["kind"] == "step" and not n["current"]),
+        "failed": sum(1 for n in nodes.values() if n["kind"] == "step" and n["current"] and n.get("status") == "error"),
         "checks_pass": sum(1 for c in checks if c.get("live") and c["ok"]),
         "checks_block": sum(1 for c in checks if c.get("live") and not c["ok"] and c["blocking"]),
         "checks_flag": sum(1 for c in checks if c.get("live") and not c["ok"] and not c["blocking"]),
@@ -428,20 +467,21 @@ _GATES = ("check_budget", "check_reviewed", "check_confirmatory", "check_lineage
 
 def _order_at(nodes, peeks, key, s, memo, slots):
     """The order rule (plan 4.6) for node `key` over what the ledger held before position s: what the kernel saw
-    when a check_confirmatory recorded at s was evaluated. `slots`: _step_slots of the ledger (V)."""
+    when a check_confirmatory recorded at s was evaluated. `slots`: _step_slots of the ledger (V) and the aliases
+    (W3)."""
     n = nodes.get(key)
     if n is None or n.get("kind") != "step":
         return "exploratory", "it is not a recorded step"
     A = lambda k: memo.setdefault(k, set(nodes[k]["anc"]) if k in nodes else set())
     first = lambda k: nodes[k]["first_seq"]
     anc = A(key)
-    ps = [p for p in anc if p in nodes and nodes[p].get("protected")]
+    ps = [p for p in anc if p in nodes and nodes[p].get("protected") and not nodes[p]["protected"].get("alias_of")]
     if not ps:
         return "exploratory", "no protected data in its lineage, so it was found by looking"
     for p in ps:
-        fam = _family(p, slots[0], slots[1], s)
+        fam = _family(p, slots[0], slots[1], s, slots[2])
         b, pk = nodes[p]["protected"].get("budget", 1), [x for q in fam for x in peeks.get(q, []) if x < s]
-        cons = sorted([k for k in nodes if nodes[k]["first_seq"] < s
+        cons = sorted([k for k in nodes if nodes[k]["first_seq"] < s and k not in fam
                        and any(i["key"] in fam for i in nodes[k].get("inputs", []))], key=first)
         cons_set, within = set(cons), set(cons[:max(0, b - len(pk))])
         touch = min([first(k) for k in cons] + pk + [10 ** 12])
@@ -466,9 +506,11 @@ def _gate_at(st, helper, key, args, s, peeks, memo, slots):
         rv = [r for r in st["reviews"] if r["key"] == key and r["seq"] < s]
         ok = bool(rv) and rv[-1]["verdict"] == "ok"
         return ok, ("approved by %s" % rv[-1].get("by")) if ok else ("rejected" if rv else "no review recorded for this version")
-    if helper == "check_budget":
-        b, fam = (n.get("protected") or {}).get("budget", 1), _family(key, slots[0], slots[1], s)
-        cons = [k for k, m in nodes.items() if m["first_seq"] < s and any(i["key"] in fam for i in m.get("inputs", []))]
+    if helper == "check_budget":  # an alias (W3) counts against the protected data it copies
+        p = (n.get("protected") or {}).get("alias_of") or key
+        b, fam = (n.get("protected") or {}).get("budget", 1), _family(p, slots[0], slots[1], s, slots[2])
+        cons = [k for k, m in nodes.items() if m["first_seq"] < s and k not in fam
+                and any(i["key"] in fam for i in m.get("inputs", []))]
         q = len([x for f in fam for x in peeks.get(f, []) if x < s])
         return len(cons) + q <= b, "%d of %d uses%s" % (len(cons) + q, b, ", %d peeks" % q if q else "")
     if helper == "check_confirmatory":
@@ -492,7 +534,10 @@ def recheck(st, events):
     read from the script (its plan) when it says, otherwise from the check event. An empty list: nothing to refuse.
     Before them, what _sane_events finds that the runner would never have written (contracts section 15)."""
     evs, _, out = _sane_events(events)
-    out, slots = list(out), _step_slots(evs)
+    out = list(out)
+    slots = _step_slots(evs) + (_aliases_of({k: n["protected"]["alias_of"] for k, n in st["nodes"].items()
+                                             if (n.get("protected") or {}).get("alias_of")},
+                                            lambda k: st["nodes"][k]["first_seq"]),)
     plan = {}
     for c in (st.get("plan") or {}).get("checks", []):
         plan.setdefault(str(c.get("name")), c.get("helper"))

@@ -5,7 +5,7 @@ Run: python -m unittest tests.test_contracts
 """
 import gzip, json, os, unittest
 
-from tests.helpers import FIXTURES, ROOT, build_demo, ledger_events, state
+from tests.helpers import FIXTURES, ROOT, build_demo, ledger_events, needs, state
 from tests.schemacheck import errors
 
 LEDGER = json.load(open(os.path.join(ROOT, "contracts", "ledger.schema.json")))
@@ -26,16 +26,19 @@ class Schemas(unittest.TestCase):
         e = errors(v, schema)
         self.assertEqual(e, [], "%s: %s" % (label, e[:5]))
 
+    @needs("tests/fixtures/poc/ledger.jsonl")
     def test_fixture_poc_ledger(self):
         ev = read_jsonl(os.path.join(FIXTURES, "poc", "ledger.jsonl"))
         for e in ev:
             self.assertValid(e, LEDGER, "poc ledger seq %d" % e["seq"])
         self.assertEqual([e["seq"] for e in ev], sorted({e["seq"] for e in ev}))
 
+    @needs("tests/fixtures/poc/island.json")
     def test_fixture_poc_island(self):
         with open(os.path.join(FIXTURES, "poc", "island.json"), encoding="utf-8") as f:
             self.assertValid(json.load(f), ISLAND, "poc island")
 
+    @needs("tests/fixtures/large/island.json.gz")
     def test_fixture_large_island(self):
         with gzip.open(os.path.join(FIXTURES, "large", "island.json.gz"), "rt", encoding="utf-8") as f:
             st = json.load(f)
@@ -43,6 +46,7 @@ class Schemas(unittest.TestCase):
         self.assertGreaterEqual(len(st["events"]), 20000)
         self.assertGreaterEqual(len(st["nodes"]), 1000)
 
+    @needs("tests/fixtures/poc/notebooks")
     def test_fixture_notebooks_are_nbformat4(self):
         d = os.path.join(FIXTURES, "poc", "notebooks")
         for f in sorted(os.listdir(d)):
@@ -92,6 +96,7 @@ class Membership(unittest.TestCase):
                 self.assertFalse(n["current"])
                 self.assertEqual(full["nodes"][n["superseded_by"]]["name"], n["name"])
 
+    @needs("tests/fixtures/poc/ledger.jsonl")
     def test_poc_ledger_every_position(self):
         self.check_ledger(read_jsonl(os.path.join(FIXTURES, "poc", "ledger.jsonl")))
 
