@@ -87,7 +87,7 @@ python -m wf submit work/analysis.py                    # exits 0: the last run 
 ```
 
 <!-- wf:gen build -->
-The build is wf 0.3.0: `dist/wf.py` has 10,563 lines and 572,868 bytes, and its sha256 is `05cb0b3f3aa734bf5d0051a79af6f4af152b401c9c4ab2874268fe0fba91e4fa`. The suite has 141 tests. In a tree split from this file 127 of them run and 14 skip, because they read files the plan does not carry (`skills/wf/SKILL.md`, `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl`, `tests/fixtures/poc/notebooks`, `tools/check_skills.py`); in the repository none skip for that reason.
+The build is wf 0.3.1: `dist/wf.py` has 12,206 lines and 664,058 bytes, and its sha256 is `5d5a18247a72392a1bd8609b6127db0f4e83b3d2177abedb406f9e81da4b1401`. The suite has 153 tests. In a tree split from this file 139 of them run and 14 skip, because they read files the plan does not carry (`skills/wf/SKILL.md`, `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl`, `tests/fixtures/poc/notebooks`, `tools/check_skills.py`); in the repository none skip for that reason.
 <!-- wf:gen-end build -->
 
 Check the build before anything else. `python tools/package.py` must print that sha256, and its last line must be `package: wf-build-plan.md unchanged: it carries this tree`: the packager regenerates this plan's appendices from the tree, and from a tree that `split.py` wrote it must get this file back. If either differs, the split or the build went wrong: stop there. Then both runs of the suite must end `OK`, with every skip naming the file it needs (Appendix C lists them). Only then change the package; after every change run `python tools/package.py` again, which rebuilds `dist/wf.py` and rewrites the generated parts of this plan to match, and rerun the suite (section 9, phase 0).
@@ -669,6 +669,8 @@ The next two tables are the whole command line. They are generated from the comm
 | `wf review script target [--ok] [--reject] [--by BY] [--note NOTE]` | record a review of the current version of a result or decision |
 | `wf apply script patch` | append checks composed in the monitor to the script, after validation |
 | `wf gc script` | remove the cache files of results that are not current; the ledger is not touched |
+| `wf lite folder` | draw the drafts `wf archify` wrote as offline pages, without archify (a fallback; archify is recommended) |
+| `wf archify script [--target TARGET] [-o OUT] [--lite]` | write drafts for archify (https://archify.si): a lineage diagram of one result, a timeline of the runs and a one-page answer, read from the ledger; archify turns them into checked pages |
 | `wf brief path [--guide] [--guide-dir DIR]` | the folder in one screen: the first look at its data, or the analysis recorded in it |
 | `wf export script --target TARGET -o OUT [--set NAME=JSON]` | write a standalone notebook for a claim, a result, or the whole script (--target '\*') |
 
@@ -706,6 +708,9 @@ The next two tables are the whole command line. They are generated from the comm
 | `review` | `--reject` | record the verdict reject |
 | `review` | `--by BY` | who reviewed (default reviewer) |
 | `review` | `--note NOTE` | a note kept with the review |
+| `archify` | `--target TARGET` | a claim or a result's name (default: the analysis's answer) |
+| `archify` | `-o, --out OUT` | the folder to write (default: .archify/wf-<script>-<time>/ beside the script) |
+| `archify` | `--lite` | also draw them as offline pages with wf's lite renderer (a fallback; archify is recommended) |
 | `brief` | `--guide` | then print the guide that fits: write.md for a folder of data, read.md for a recorded analysis |
 | `brief` | `--guide-dir DIR` | where the guides are (default: the guide folder beside wf.py) |
 | `export` | `--target TARGET` | a claim name, a result's name, key or variable, or '\*' for the whole script; required |
@@ -736,6 +741,8 @@ What each command does, and how it exits. This table is written by hand and desc
 | `review` | Record a review of the current version of a result or decision, with exactly one verdict: `--ok` or `--reject` | 0 recorded. 1 nothing current has that name or key, or the verdict is missing or given twice (nothing is recorded). 3 locked |
 | `apply` | Validate a data-form patch from the monitor and append the lines it names (4.9) | 0 appended. 1 the patch is invalid or cannot be read, and nothing changed. 3 locked |
 | `gc` | Drop the cache files of results that are not current; the ledger is not touched | 0, also when there is no cache. 3 locked |
+| `lite` | Draw the drafts in each folder as offline pages without archify (contracts section 22): a fallback; archify is recommended | 0 drawn with no finding. 1 a folder without drafts, or a page whose own check found a fault (the page is still written) |
+| `archify` | Drafts for archify from the ledger (contracts section 21): a lineage diagram, a timeline of the runs and a one-page answer; archify itself turns them into checked pages | 0 written. 1 no record beside the script, or a `--target` that is not a claim or a current result; with `--lite`, also as `lite` |
 | `brief` | The folder in one screen, for whoever just arrived: with no ledger the first look at its data files, with one the analysis recorded there (4.14). It takes a folder or a script, by default the working folder, and only reads | 0 always. What it cannot read is one line of the answer: a command that fails while a skill loads stops the skill from loading |
 | `export` | Standalone notebook (4.10); `--target` may be `*` | 0 written. 1 no script at that path, no folder for the output, or a target that is not a live claim or a current result |
 
@@ -1363,7 +1370,7 @@ File ownership:
 | Lead | `wf/base.py` (version, verbs, `WfError`, command registry, `--set` parsing), `wf/island.py` (`load_state`), `wf/cli.py`, `wf/__init__.py`, `wf/__main__.py`, `contracts/**`, `demo/**`, `tests/__init__.py`, `tests/helpers.py`, `tests/schemacheck.py`, `tests/run_ipynb.py`, `tests/test_contracts.py`, `tests/test_scenarios.py`, `tests/test_layout.py`, `tests/test_hardening.py`, `tests/fixtures/**`, `tools/freeze_fixtures.py`, `tools/split.py`, `tools/plan_appendix.py` |
 | A kernel | `wf/core.py`, `wf/ledger.py`, `wf/kernel.py`, `wf/cells.py`, `wf/derive.py`, `wf/observe.py`, `tests/test_kernel_*.py` |
 | B monitor | `wf/monitor.py`, `wf/monitor.template.html`, `tests/browser/**`, `tests/test_monitor_*.py` |
-| C export | `wf/export.py`, `wf/shim.py`, `tests/test_export_*.py` |
+| C export | `wf/export.py`, `wf/archify.py`, `wf/lite.py`, `wf/shim.py`, `tests/test_export_*.py`, `tests/test_archify.py` |
 | D query | `wf/query.py`, `wf/brief.py`, `tests/test_query_*.py` |
 | E packaging | `skills/wf/**`, `.specs/wf/**`, `tools/package.py`, `tools/check_skills.py`, `dist/wf.py`, `tests/test_package.py` |
 | F experiment | `experiments/**` |
@@ -1685,7 +1692,7 @@ define the same top-level name, so tools/package.py can concatenate them into on
 """
 import json
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 VERBS = {"step", "decide", "check", "claim", "trials", "check_rows", "check_budget",
          "check_lineage", "check_confirmatory", "check_reviewed",
          "ref", "register_digester", "register_serializer"}   # build additions (contracts/README.md, API)
@@ -2379,7 +2386,7 @@ _EV_REQ = {"run_end": ("status",), "cell": ("i", "sha", "status"), "step": ("key
 _EV_TYPES = {
     "run_start": {"script": str, "script_sha": str, "n_cells": "int", "overrides": dict, "cold": bool, "env": dict,
                   "observed": bool},
-    "run_end": {"blocked": "strs", "left": "left", "packages": dict},
+    "run_end": {"blocked": "strs", "left": "left", "packages": dict, "notes": dict},
     "cell": {"i": "int", "sha": str, "title": str, "kind": str, "status": str, "error": str, "stdout": str,
              "dur_ms": "num", "binds": dict, "lkey": str, "cached": bool, "warnings": "strs"},
     "step": {"occ": "int", "fn": str, "src": str, "fp": dict, "params": dict, "seed": "int", "dur_ms": "num",
@@ -3559,6 +3566,7 @@ def derive(events, cells=None):
     touched, last_cell, occ_last, var_last, cur = {}, {}, {}, {}, None
     decide_ev, check_ev, claim_ev, review_ev, peeks, look_out, light = [], [], [], [], {}, {}, []
     last_start = None
+    said = {}  # the author's notes as the script last held them (S103): the latest run_end that carries any
     mem = _Membership()
     for pos, e in enumerate(events):
         t = e["t"]
@@ -3579,6 +3587,8 @@ def derive(events, cells=None):
         elif t == "run_end" and cur:
             cur.update(end=e["seq"], status=e["status"], blocked=e.get("blocked") or [],
                        title=e.get("title"), note=e.get("note"))
+            if isinstance(e.get("notes"), dict):
+                said = e["notes"]
         elif cur:
             cur["end"] = max(cur["end"], e["seq"]) if e["run"] == cur["run"] else cur["end"]
         if t in ("step", "decide", "count", "verify", "ref"):
@@ -3651,9 +3661,19 @@ def derive(events, cells=None):
     last = runs[-1] if runs else None
     anc = _anc_all(nodes)
 
+    notes = {"script": said.get("script") if isinstance(said.get("script"), str) else "",
+             "fns": {a: b for a, b in (said.get("fns") or {}).items() if isinstance(b, str)} if isinstance(said.get("fns"), dict) else {},
+             "names": {a: b for a, b in (said.get("names") or {}).items() if isinstance(b, str)} if isinstance(said.get("names"), dict) else {}}
     for k, n in nodes.items():
         n["touch"] = touched.get(k, [])
         n["current"] = mem.current(k)
+        if n["kind"] == "step":  # what the script says this value is: the comment on it, else its function's docstring
+            o = n.get("obs") if isinstance(n.get("obs"), dict) else {}
+            doc = notes["names"].get(n["name"]) or notes["fns"].get(n.get("fn")) or notes["fns"].get(o.get("scope"))
+            if doc:
+                n["doc"] = doc
+        elif n["kind"] == "decision" and n["current"] and notes["names"].get(n["name"]):
+            n["why"] = notes["names"][n["name"]]  # a setting's comment as it reads now, not as first recorded
         n["superseded_by"] = None if n["current"] else mem.sup.get(k)
         n["alive"] = mem.alive.get(k, [])
         n["cell"] = last_cell[k][1] if k in last_cell and n["current"] else None
@@ -3716,6 +3736,8 @@ def derive(events, cells=None):
                      and nodes[k]["first_seq"] < e["seq"]])
             d["history"].append(item)
         d["current"] = e["key"]
+        if notes["names"].get(e["name"]) and d["history"] and d["history"][-1]["key"] == e["key"]:
+            d["history"][-1]["why"] = notes["names"][e["name"]]
         d["live"] = mem.current(e["key"]) and mem.slot_of.get(("decision", e["name"])) == e["key"]
 
     # checks, claims, reviews
@@ -3821,7 +3843,7 @@ def derive(events, cells=None):
         frozen["overrides"] = last["overrides"]
     return {"runs": runs, "nodes": nodes, "order": order, "decisions": decisions, "checks": checks, "claims": claims,
             "reviews": reviews, "counts": {"groups": list(groups.values()), "budgets": budgets}, "cells": cell_out,
-            "events": light, "summary": summ, "frozen": frozen, "integrity": integrity}
+            "events": light, "summary": summ, "frozen": frozen, "integrity": integrity, "notes": notes}
 
 
 # ---------------------------------------------------------------- ledger trust (I2): recompute the gate checks
@@ -4351,7 +4373,7 @@ def load_state(script_path, at=None):
     last = st["runs"][-1] if st["runs"] else None
     titled = [r for r in st["runs"] if r.get("title")]
     st["meta"] = {"title": (titled[-1]["title"] if titled else os.path.basename(script_path)),
-                  "note": titled[-1].get("note") if titled else None,
+                  "note": titled[-1].get("note") if titled else None, "doc": (st.get("notes") or {}).get("script") or None,
                   "script": os.path.basename(script_path), "script_sha": _sha(text)[:32], "version": VERSION,
                   "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
                   "status": last["status"] if last else "planned", "live": False}
@@ -5738,6 +5760,8 @@ def q_show(st, ref, code=False):
     if n["kind"] in ("decision", "count"):
         return L + _q_why_node(ix, n, SCREEN - len(L) + 1)[1:]
     L.append("call: " + _call(ix, n))
+    if n.get("doc"):  # the script's own words about it (S103): a note, not a recorded fact
+        L.append("note: " + _qs(n["doc"], 300))
     dg = n.get("digest") or {}
     if n.get("status") == "error":
         L.append("FAILED: " + _qd(n.get("error") or ""))
@@ -6457,6 +6481,8 @@ def _b_analysis(folder, script):
     if plain:  # a plain script was asked for nothing, so there is no verdict to give: what it left is below
         L.append("  a plain Python script, recorded as it ran: no line of it was written for wf. Each result below is a "
                  "name the script bound, with the names it was computed from")
+        if (st.get("notes") or {}).get("script"):
+            L.append("  the script says of itself: " + tty(st["notes"]["script"], 300))
     else:
         L.append(line)
     L += ["  refused: " + tty(x, 300) for x in refused[:5]]
@@ -6747,14 +6773,16 @@ def _b_results(st, script, inner=frozenset()):
         ins = list(dict.fromkeys(tty(str(i.get("arg") or "?"), 40) if i["key"] in inner else src(i["key"])
                                  for i in n.get("inputs") or [] if i["key"] not in inner or str(i.get("arg") or "").endswith("()")))
         o = n.get("obs") or {}
-        return "%-18s %s%s%s" % (tty(n["name"], 60) + (" (file written)" if o.get("how") == "wrote" else ""),
-                                 tty(_summ(n["digest"]) if isinstance(n.get("digest"), dict) else "", 110),
-                                 "  <- " + ", ".join(ins[:8]) + (" ..." if len(ins) > 8 else "") if ins else "",
-                                 "  (line %d)" % o["line"] if isinstance(o.get("line"), int) and o.get("how") != "wrote" else "")
+        return "%-18s %s%s%s%s" % (tty(n["name"], 60) + (" (file written)" if o.get("how") == "wrote" else ""),
+                                   tty(_summ(n["digest"]) if isinstance(n.get("digest"), dict) else "", 110),
+                                   "  <- " + ", ".join(ins[:8]) + (" ..." if len(ins) > 8 else "") if ins else "",
+                                   "  (line %d)" % o["line"] if isinstance(o.get("line"), int) and o.get("how") != "wrote" else "",
+                                   "  # " + tty(n["doc"], 110) if n.get("doc") else "")
 
     live, dead = [n for n in steps if n.get("current")], [n for n in steps if not n.get("current")]
     star = any(n.get("protected") for n in nodes.values())
-    L = ["results, in the order they first ran (<- what each was computed from%s%s)" % (
+    L = ["results, in the order they first ran (<- what each was computed from%s%s%s)" % (
+        "; # the script's own note on it, not checked" if any(n.get("doc") for n in steps) else "",
         "; * is protected data" if star else "",
         "; NAME() is a function of the script: the %d values inside the calls are not listed, `wf why %s NAME` shows them"
         % (len(inner), tty(script, 80)) if inner else "")]
@@ -7044,6 +7072,1559 @@ def cmd_export(a):
 ````
 <!-- wf:end -->
 
+### `wf/lite.py`
+
+<!-- wf:file wf/lite.py -->
+````python
+"""The lite renderer: the drafts `wf archify` writes, drawn as offline pages without archify (contracts section 22).
+
+We recommend archify (https://archify.si) for pages people rely on: it validates each page, lays it out with care and
+checks it in a real browser. This is a small fallback for when archify is not installed: one module, the standard
+library, no network and no Node. It is written from scratch and shares no code, template or styling with archify,
+and it is not affiliated with or endorsed by archify. It reads the draft files wf writes for archify, in the subset
+wf writes: a data-flow diagram, a timeline and an answer page.
+
+Layout is computed here, in Python, so every coordinate is known before the page is written; the page itself only
+adds clicks (what the record says about a box, an arrow or an event) and light and dark colours. Because every
+coordinate is known, the same pass checks the drawing: no box over another, no line through a box, no two lines on
+top of each other, no label over a box or another label. What it cannot place, it says.
+"""
+import html
+import json
+import os
+import re
+import sys
+
+from .base import arg, command, tty
+
+_LT_EM = 0.6  # a monospace glyph is 0.6 of the font size wide
+_LT_H = 58  # a box's height
+_LT_STEP = 11  # between parallel tracks
+_LT_GAP = 150  # the narrowest gap between two stages
+_LT_PAD = 26
+_LT_HEAD = 46
+_LT_NAME, _LT_SUB, _LT_LAB = 12.5, 10.5, 10.5
+_LT_PAGES = (("lineage.dataflow.json", "lineage.lite.html"), ("runs.timeline.json", "runs.lite.html"), ("answer.archify.md", "answer.lite.html"))
+_LT_NOTE = ("Drawn offline by wf's lite renderer, a small fallback. For pages people rely on we recommend "
+            "<a href=\"https://archify.si\">archify</a>: it validates each page, lays it out with care and checks it in a "
+            "real browser. The lite renderer is part of wf and written from scratch; it is not affiliated with or endorsed "
+            "by archify.")
+
+
+def _lt_e(s):
+    return html.escape(str(s), quote=True)
+
+
+def _lt_fit(text, px, room):
+    text = str(text)
+    n = max(1, int(room // (px * _LT_EM)))
+    return text if len(text) <= n else text[:max(1, n - 1)] + "…"
+
+
+def _lt_int(v, default=0):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _lt_hit(r, q, m=0.0):
+    """Two boxes (x0, y0, x1, y1) overlap, with margin m."""
+    return r[0] - m < q[2] and q[0] < r[2] + m and r[1] - m < q[3] and q[1] < r[3] + m
+
+
+def _lt_seg_box(p, q, r):
+    """An axis-aligned segment p-q passes through the inside of box r."""
+    x0, x1 = sorted((p[0], q[0]))
+    y0, y1 = sorted((p[1], q[1]))
+    return x0 < r[2] and r[0] < x1 + (1 if x0 == x1 else 0) and y0 < r[3] and r[1] < y1 + (1 if y0 == y1 else 0) and \
+        (x0 > r[0] or x1 > r[0]) and (y0 > r[1] or y1 > r[1])
+
+
+def _lt_simplify(pts):
+    out = []
+    for p in pts:
+        p = (round(p[0], 1), round(p[1], 1))
+        if out and abs(out[-1][0] - p[0]) < 0.05 and abs(out[-1][1] - p[1]) < 0.05:
+            continue
+        if len(out) >= 2 and ((abs(out[-2][0] - out[-1][0]) < 0.05 and abs(out[-1][0] - p[0]) < 0.05)
+                              or (abs(out[-2][1] - out[-1][1]) < 0.05 and abs(out[-1][1] - p[1]) < 0.05)):
+            out[-1] = p
+            continue
+        out.append(p)
+    return out
+
+
+def _lt_place(nodes, st, flows, S):
+    """The order of boxes in each stage (fewer crossings), then a slot each, beside what it is made from."""
+    preds = {k: [] for k in nodes}
+    succs = {k: [] for k in nodes}
+    for f in flows:
+        preds[f["to"]].append(f["from"])
+        succs[f["from"]].append(f["to"])
+    col = [[k for k in nodes if st[k] == s] for s in range(S)]
+    pos = {k: i for c in col for i, k in enumerate(c)}
+    # boxes made one from another inside a stage stay together, in that order: a chain is drawn as a column
+    inner = {k: [x for x in preds[k] if st[x] == st[k]] for k in nodes}
+    depth, comp = {}, {}
+    for k in nodes:
+        stack, d = [(k, 0)], 0
+        seen = set()
+        while stack:
+            x, n = stack.pop()
+            d = max(d, n)
+            for y in inner[x]:
+                if y not in seen and n < len(nodes):
+                    seen.add(y)
+                    stack.append((y, n + 1))
+        depth[k] = d
+    for k in nodes:  # the chain a box belongs to: its connected part inside the stage
+        if k in comp:
+            continue
+        comp[k], todo = k, [k]
+        while todo:
+            x = todo.pop()
+            for y in inner[x] + [z for z in succs[x] if st[z] == st[x]]:
+                if y not in comp:
+                    comp[y] = k
+                    todo.append(y)
+    for sweep in range(6):
+        fwd = sweep % 2 == 0
+        nb = preds if fwd else succs
+        for s in (range(1, S) if fwd else range(S - 2, -1, -1)):
+            bary = {}
+            for k in col[s]:
+                ys = [pos[x] for x in nb[k] if st[x] != s]
+                bary[k] = sum(ys) / len(ys) if ys else pos[k]
+            cb = {}
+            for k in col[s]:
+                cb.setdefault(comp[k], []).append(bary[k])
+            col[s].sort(key=lambda k: (sum(cb[comp[k]]) / len(cb[comp[k]]), comp[k], depth[k], pos[k]))
+            for i, k in enumerate(col[s]):
+                pos[k] = i
+    R = max([len(c) for c in col] or [1]) + 1
+
+    def fit(ks, want):
+        cur, out = -1, {}
+        for i, k in enumerate(ks):
+            lo, hi = cur + 1, R - 1 - (len(ks) - 1 - i)
+            w = want.get(k)
+            out[k] = cur = min(max(lo, lo if w is None else w), hi)
+        return out
+
+    slot = {}
+    for s in range(S):
+        want = {}
+        for k in col[s]:
+            ys = [slot[x] for x in preds[k] if x in slot and st[x] != s]
+            if inner[k]:
+                want[k] = None  # right under the box it is made from
+            elif ys:
+                want[k] = int(sum(ys) / len(ys) + 0.5)
+        slot.update(fit(col[s], want))
+    for s in range(S - 1, -1, -1):  # a box nothing feeds sits beside what it feeds
+        want = {}
+        for k in col[s]:
+            ys = [slot[x] for x in succs[k] if st[x] != s]
+            want[k] = int(sum(ys) / len(ys) + 0.5) if (not preds[k] and ys and not any(st[z] == s for z in succs[k])) else slot[k]
+        slot.update(fit(col[s], want))
+    rows = {r: i for i, r in enumerate(sorted(set(slot.values())))}  # a row no box uses is dropped
+    return {k: rows[r] for k, r in slot.items()}, max(1, len(rows))
+
+
+def _lt_flow_layout(doc, forced=frozenset(), nudge=None):
+    """Every box, line and label of a data-flow draft, in pixels. `forced`: flows to route through a row corridor;
+    `nudge`: ports moved off a line they would share with another."""
+    nudge = nudge or {}
+    S = max(1, len(doc.get("stages") or []))
+    nodes, notes = {}, []
+    for n in doc.get("nodes") or []:
+        if isinstance(n, dict) and n.get("id") and n["id"] not in nodes:
+            nodes[n["id"]] = n
+    st = {k: min(max(_lt_int(n.get("stage")), 0), S - 1) for k, n in nodes.items()}
+    flows = []
+    for f in doc.get("flows") or []:
+        if isinstance(f, dict) and f.get("from") in nodes and f.get("to") in nodes and f["from"] != f["to"]:
+            flows.append(f)
+        else:
+            notes.append("a flow that names no two boxes is not drawn: %s" % _lt_fit((f or {}).get("id") if isinstance(f, dict) else f, 10, 200))
+    slot, R = _lt_place(nodes, st, flows, S)
+    occ = {(st[k], slot[k]) for k in nodes}
+    E = []
+    for i, f in enumerate(flows):
+        a, b = f["from"], f["to"]
+        e = {"f": f, "a": a, "b": b, "s": st[a], "t": st[b], "ra": slot[a], "rb": slot[b]}
+        s, t, ra, rb = e["s"], e["t"], e["ra"], e["rb"]
+        if t > s:
+            mids = range(s + 1, t)
+            if not mids:
+                e["kind"] = "adj"
+            elif i in forced:
+                e["kind"] = "C"
+            elif all((m, rb) not in occ for m in mids):
+                e["kind"] = "A"  # along the target's row: nothing in the way
+            elif all((m, ra) not in occ for m in mids):
+                e["kind"] = "B"  # along the source's row
+            else:
+                e["kind"] = "C"  # through the corridor between two rows
+        elif t == s:
+            lo, hi = sorted((ra, rb))
+            clear = all((s, r) not in occ for r in range(lo + 1, hi))
+            e["kind"] = ("down" if rb > ra else "up") if clear else "side"
+        else:
+            e["kind"] = "C"  # a flow back to an earlier stage: wf's drafts have none, but it is drawn
+        e["ss"], e["ts"] = {"down": ("B", "T"), "up": ("T", "B"), "side": ("R", "R")}.get(e["kind"], ("R", "L"))
+        E.append(e)
+    # the corridor of each routed-round flow, and its lane there
+    lanes, maxl = {}, 1
+    for i, e in enumerate(E):
+        if e["kind"] == "C":
+            e["k"] = min(range(R + 1), key=lambda k: (abs(k - (e["ra"] + e["rb"] + 1) / 2.0), k))
+            lanes.setdefault(e["k"], []).append(i)
+    for k, ids in lanes.items():
+        used = []
+        for i in sorted(ids, key=lambda i: (min(E[i]["s"], E[i]["t"] - 1), i)):
+            lo, hi = sorted((E[i]["s"], E[i]["t"] - 1))
+            j = 0
+            while j < len(used) and any(not (hi < a or b < lo) for a, b in used[j]):
+                j += 1
+            if j == len(used):
+                used.append([])
+            used[j].append((lo, hi))
+            E[i]["lane"] = j
+        for i in ids:
+            E[i]["nl"] = len(used)
+        maxl = max(maxl, len(used))
+    RG = max(36, 20 + 10 * maxl)
+
+    def top(r):
+        return _LT_HEAD + RG + r * (_LT_H + RG)
+
+    for e in E:
+        if e["kind"] == "C":
+            e["yc"] = _LT_HEAD + RG / 2.0 + e["k"] * (_LT_H + RG) + (e["lane"] - (e["nl"] - 1) / 2.0) * 10
+    # flows that leave one box into the same gap share one port and one track
+    grp, by = {}, {}
+    for i, e in enumerate(E):
+        if e["kind"] in ("adj", "A", "C") and e["s"] < e["t"]:
+            by.setdefault(e["a"], []).append(i)
+    for a, ids in by.items():
+        if len(ids) > 1:
+            for i in ids:
+                grp[i] = "g:" + a
+
+    def src_owner(i):
+        return grp.get(i, "e%d" % i)
+
+    def ykey(e, end):  # where the other end is, to order the ports on a side
+        if e["kind"] == "C":
+            return e["k"] - 0.5
+        return e["rb"] if end == "a" else e["ra"]
+
+    ports = {}
+    for i, e in enumerate(E):
+        ports.setdefault((e["a"], e["ss"]), {}).setdefault(src_owner(i), []).append(ykey(e, "a"))
+        ports.setdefault((e["b"], e["ts"]), {}).setdefault("t%d" % i, []).append(ykey(e, "b"))
+    off = {}
+    for (k, side), owners in ports.items():
+        order = sorted(owners, key=lambda o: (sum(owners[o]) / len(owners[o]), o))
+        n = len(order)
+        if side in ("L", "R"):
+            sp = min(10.0, (_LT_H - 16.0) / (n - 1)) if n > 1 else 0
+        else:
+            sp = 14.0
+        for j, o in enumerate(order):
+            off[(k, side, o)] = (j - (n - 1) / 2.0) * sp
+    for i, e in enumerate(E):
+        e["so"] = src_owner(i)
+        e["ka"], e["kb"] = (e["a"], e["ss"], e["so"]), (e["b"], e["ts"], "t%d" % i)
+        e["oa"] = off[e["ka"]] + nudge.get(e["ka"], 0)
+        e["ob"] = off[e["kb"]] + nudge.get(e["kb"], 0)
+        e["ye"] = top(e["ra"]) + _LT_H / 2.0 + (e["oa"] if e["ss"] in ("L", "R") else 0)
+        e["yi"] = top(e["rb"]) + _LT_H / 2.0 + (e["ob"] if e["ts"] in ("L", "R") else 0)
+    # vertical runs in each gap (gap g lies right of stage g; -1 is the left margin), then a track each
+    vit = {}
+
+    def vadd(g, o, y0, y1):
+        if abs(y0 - y1) < 0.5:
+            return
+        it = vit.setdefault(g, {}).get(o)
+        if it:
+            it[1], it[2] = min(it[1], y0, y1), max(it[2], y0, y1)
+        else:
+            vit[g][o] = [y0, min(y0, y1), max(y0, y1), y1 > y0]
+
+    for i, e in enumerate(E):
+        kd = e["kind"]
+        if kd in ("adj", "A"):
+            vadd(e["s"], src_owner(i), e["ye"], e["yi"])
+        elif kd == "B":
+            vadd(e["t"] - 1, "e%d" % i, e["ye"], e["yi"])
+        elif kd == "C":
+            vadd(e["s"], src_owner(i), e["ye"], e["yc"])
+            vadd(e["t"] - 1, "e%d:2" % i, e["yc"], e["yi"])
+        elif kd == "side":
+            vadd(e["s"], "e%d" % i, e["ye"], e["yi"])
+    track, ntr = {}, {}
+    for g, items in vit.items():
+        lst = sorted(items.items(), key=lambda kv: (0, kv[1][0]) if kv[1][3] else (1, -kv[1][0]))
+        used = []
+        for o, (y0, lo, hi, _down) in lst:
+            j = 0
+            while j < len(used) and any(not (hi + 8 < a or b + 8 < lo) for a, b in used[j]):
+                j += 1
+            if j == len(used):
+                used.append([])
+            used[j].append((lo, hi))
+            track[(g, o)] = j
+        ntr[g] = len(used)
+    longest = max([len(str(n.get("label") or n["id"])) for n in nodes.values()] or [8])
+    W = min(220.0, max(150.0, min(longest, 24) * _LT_NAME * _LT_EM + 30))
+    gw = {}
+    for g in range(-1, S):
+        n = ntr.get(g, 0)
+        if 0 <= g < S - 1:
+            gw[g] = max(_LT_GAP, 2 * _LT_PAD + (n - 1) * _LT_STEP + 40)
+        else:
+            gw[g] = (2 * _LT_PAD + max(0, n - 1) * _LT_STEP) if n else 0
+    xs = {0: 28 + gw[-1]}
+    for s in range(1, S):
+        xs[s] = xs[s - 1] + W + gw[s - 1]
+
+    def gleft(g):
+        return 28 if g < 0 else xs[g] + W
+
+    def tx(g, o):
+        n = ntr.get(g, 1)
+        return gleft(g) + gw[g] / 2.0 + ((n - 1) / 2.0 - track[(g, o)]) * _LT_STEP
+
+    rects = {k: (xs[st[k]], top(slot[k]), xs[st[k]] + W, top(slot[k]) + _LT_H) for k in nodes}
+    for i, e in enumerate(E):
+        a, b, kd = rects[e["a"]], rects[e["b"]], e["kind"]
+        P0, P3 = (a[2], e["ye"]), (b[0], e["yi"])
+        if kd in ("adj", "A"):
+            x = tx(e["s"], src_owner(i)) if (e["s"], src_owner(i)) in track else None
+            pts = [P0, P3] if x is None else [P0, (x, e["ye"]), (x, e["yi"]), P3]
+        elif kd == "B":
+            x = tx(e["t"] - 1, "e%d" % i) if (e["t"] - 1, "e%d" % i) in track else None
+            pts = [P0, P3] if x is None else [P0, (x, e["ye"]), (x, e["yi"]), P3]
+        elif kd == "C":
+            x1, x2 = tx(e["s"], src_owner(i)), tx(e["t"] - 1, "e%d:2" % i)
+            pts = [P0, (x1, e["ye"]), (x1, e["yc"]), (x2, e["yc"]), (x2, e["yi"]), P3]
+        elif kd == "side":
+            x = tx(e["s"], "e%d" % i)
+            pts = [P0, (x, e["ye"]), (x, e["yi"]), (b[2], e["yi"])]
+        else:
+            down = kd == "down"
+            pa = ((a[0] + a[2]) / 2.0 + e["oa"], a[3] if down else a[1])
+            pb = ((b[0] + b[2]) / 2.0 + e["ob"], b[1] if down else b[3])
+            mid = (pa[1] + pb[1]) / 2.0 if down else (pa[1] + pb[1]) / 2.0
+            pts = [pa, pb] if abs(pa[0] - pb[0]) < 0.5 else [pa, (pa[0], mid), (pb[0], mid), pb]
+        e["pts"] = _lt_simplify(pts)
+        e["grp"] = grp.get(i)
+    width = xs[S - 1] + W + gw[S - 1] + 28
+    height = top(R - 1) + _LT_H + RG + 12
+    return {"S": S, "nodes": nodes, "st": st, "slot": slot, "E": E, "rects": rects, "W": W, "xs": xs, "RG": RG,
+            "width": width, "height": height, "notes": notes, "gw": gw}
+
+
+def _lt_segs(L):
+    """Every segment, with whose it is: a group's shared trunk belongs to the group."""
+    out = []
+    for i, e in enumerate(L["E"]):
+        p = e["pts"]
+        for j in range(len(p) - 1):
+            own = e["grp"] if (e["grp"] and j < 2) else "e%d" % i
+            out.append((i, own, p[j], p[j + 1], j))
+    return out
+
+
+def _lt_overlaps(L):
+    """Pairs of different lines that run on top of each other: the flows to route round, the ports to move, the pairs."""
+    segs, move, found, bump = _lt_segs(L), set(), [], []
+    for x in range(len(segs)):
+        i, oi, p, q, si = segs[x]
+        for y in range(x + 1, len(segs)):
+            j, oj, r, s, sj = segs[y]
+            if oi == oj or i == j:
+                continue
+            if abs(p[1] - q[1]) < 0.5 and abs(r[1] - s[1]) < 0.5 and abs(p[1] - r[1]) < 1.5:
+                lo, hi = max(min(p[0], q[0]), min(r[0], s[0])), min(max(p[0], q[0]), max(r[0], s[0]))
+            elif abs(p[0] - q[0]) < 0.5 and abs(r[0] - s[0]) < 0.5 and abs(p[0] - r[0]) < 1.5:
+                lo, hi = max(min(p[1], q[1]), min(r[1], s[1])), min(max(p[1], q[1]), max(r[1], s[1]))
+            else:
+                continue
+            if hi - lo > 3:
+                pick = j if L["E"][j]["kind"] in ("A", "B") else i if L["E"][i]["kind"] in ("A", "B") else None
+                if pick is not None:
+                    move.add(pick)
+                else:  # move a port: the one where a line enters its box, else where it leaves
+                    for k, sk in ((j, sj), (i, si)):
+                        e = L["E"][k]
+                        if sk == len(e["pts"]) - 2 and e["ts"] in ("L", "R"):
+                            bump.append(e["kb"])
+                            break
+                        if sk == 0 and e["ss"] in ("L", "R"):
+                            bump.append(e["ka"])
+                            break
+                found.append((i, j))
+    return move, found, bump
+
+
+def _lt_labels(L):
+    """A place for each flow's label: on its own line, over no box and no other label, crossing as few lines as can be."""
+    rects = list(L["rects"].values())
+    segs = _lt_segs(L)
+    cands = {}
+    for i, e in enumerate(L["E"]):
+        text = _lt_fit(e["f"].get("label") or "", _LT_LAB, 17 * _LT_LAB * _LT_EM + 1)
+        if not text:
+            continue
+        w, h = len(text) * _LT_LAB * _LT_EM + 8, 15.0
+        p = e["pts"]
+        first = 2 if e["grp"] else 0
+        out = []
+        for j in range(first, len(p) - 1):
+            (x0, y0), (x1, y1) = p[j], p[j + 1]
+            horiz = abs(y0 - y1) < 0.5
+            length = abs(x1 - x0) + abs(y1 - y0)
+            if length < 14:
+                continue
+            for fr in (0.5, 0.3, 0.7, 0.15, 0.85):
+                cx, cy = x0 + (x1 - x0) * fr, y0 + (y1 - y0) * fr
+                for dy in ((0, -10, 10) if horiz else (0, -9, 9)):
+                    box = (cx - w / 2, cy + dy - h / 2, cx + w / 2, cy + dy + h / 2)
+                    if box[0] < 4 or box[2] > L["width"] - 4 or box[1] < _LT_HEAD - 6 or box[3] > L["height"] - 4:
+                        continue
+                    if any(_lt_hit(box, r, 3) for r in rects):
+                        continue
+                    cross = sum(1 for (k, own, a, b, _j) in segs if k != i and own != e["grp"] and _lt_seg_box(a, b, box))
+                    score = cross * 5 + abs(fr - 0.5) * 2 + (0 if horiz else 1) + 0.3 * (len(p) - 2 - j) + (0.4 if dy else 0) + (2 if (dy and not horiz) else 0)
+                    out.append((score, box, text))
+        cands[i] = sorted(out, key=lambda c: c[0])
+    placed, where, hidden = [], {}, []
+    for i in sorted(cands, key=lambda i: (len(cands[i]), i)):
+        for score, box, text in cands[i]:
+            if not any(_lt_hit(box, q, 2) for q in placed):
+                placed.append(box)
+                where[i] = (box, text)
+                break
+        else:
+            hidden.append(i)
+    return where, hidden
+
+
+def _lt_flow_check(L, where):
+    """What the drawing gets wrong, from its own coordinates."""
+    found = []
+    ks = list(L["rects"])
+    for x in range(len(ks)):
+        for y in range(x + 1, len(ks)):
+            if _lt_hit(L["rects"][ks[x]], L["rects"][ks[y]]):
+                found.append("boxes %s and %s overlap" % (ks[x], ks[y]))
+    for i, e in enumerate(L["E"]):
+        p = e["pts"]
+        for j in range(len(p) - 1):
+            for k, r in L["rects"].items():
+                inner = (r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1)
+                if _lt_seg_box(p[j], p[j + 1], inner):
+                    found.append("the line %s passes through the box %s" % (e["f"].get("id"), k))
+    _m, pairs, _b = _lt_overlaps(L)
+    for i, j in pairs:
+        found.append("the lines %s and %s run on top of each other" % (L["E"][i]["f"].get("id"), L["E"][j]["f"].get("id")))
+    boxes = [b for b, _t in where.values()]
+    for x in range(len(boxes)):
+        if any(_lt_hit(boxes[x], r, 1) for r in L["rects"].values()):
+            found.append("a label covers a box")
+        for y in range(x + 1, len(boxes)):
+            if _lt_hit(boxes[x], boxes[y]):
+                found.append("two labels overlap")
+    return found
+
+
+_LT_TYPES = {"frontend": "Result", "database": "File", "external": "Setting", "security": "Held-out data",
+             "messagebus": "One line of the script", "backend": "Value", "cloud": "Value"}
+
+
+def lite_dataflow(doc, fid="lineage"):
+    """A data-flow draft as a figure: (html, findings, notes)."""
+    forced, nudge = set(), {}
+    for _ in range(16):  # one change a pass: two ports moved together would still meet
+        L = _lt_flow_layout(doc, frozenset(forced), nudge)
+        move, _pairs, bump = _lt_overlaps(L)
+        if move - forced:
+            forced.add(min(move - forced))
+        elif bump:
+            key = bump[0]
+            base = next(e["ob"] if e["kb"] == key else e["oa"] for e in L["E"] if key in (e["ka"], e["kb"]))
+            nudge[key] = nudge.get(key, 0) + (7 if base <= 14 else -7)
+        else:
+            break
+    where, hidden = _lt_labels(L)
+    findings = _lt_flow_check(L, where)
+    notes = list(L["notes"])
+    if hidden:
+        notes.append("%d arrow labels did not fit; click the arrow to read them" % len(hidden))
+    S, W = L["S"], L["W"]
+    stages = doc.get("stages") or [{}]
+    out = ['<svg class="lt-svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="%s">'
+           % (L["width"], L["height"], L["width"], L["height"], _lt_e((doc.get("meta") or {}).get("title") or "Data flow"))]
+    out.append("<defs>%s</defs>" % "".join(
+        '<marker id="%s-m-%s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+        '<path d="M0,1 L9,5 L0,9 z" class="lt-head lt-v-%s"/></marker>' % (fid, v, v) for v in ("default", "emphasis", "dashed")))
+    for s in range(S):
+        x = L["xs"][s]
+        lab = (stages[s] or {}).get("label") if s < len(stages) and isinstance(stages[s], dict) else None
+        out.append('<rect class="lt-band" x="%.1f" y="%d" width="%.1f" height="%.1f" rx="10"/>' % (x - 12, _LT_HEAD - 8, W + 24, L["height"] - _LT_HEAD))
+        out.append('<text class="lt-stage" x="%.1f" y="%d">%02d · %s</text>' % (x + W / 2, _LT_HEAD - 18, s + 1, _lt_e(_lt_fit(lab or "Stage %d" % (s + 1), 11, W + 10))))
+    for i, e in enumerate(L["E"]):
+        f = e["f"]
+        v = f.get("variant") if f.get("variant") in ("emphasis", "dashed") else "default"
+        d = "M" + " L".join("%.1f,%.1f" % p for p in e["pts"])
+        out.append('<g class="lt-edge lt-v-%s" data-id="f:%s" data-kind="flow"><title>%s</title><path class="lt-hit" d="%s"/>'
+                   '<path class="lt-line" d="%s" marker-end="url(#%s-m-%s)"/></g>'
+                   % (v, _lt_e(f.get("id") or i), _lt_e("%s → %s: %s" % (L["nodes"][e["a"]].get("label"), L["nodes"][e["b"]].get("label"), f.get("label") or "")),
+                      d, d, fid, v))
+    for k, n in L["nodes"].items():
+        r = L["rects"][k]
+        t = n.get("type") if n.get("type") in _LT_TYPES else "backend"
+        name = _lt_fit(n.get("label") or k, _LT_NAME, W - 22)
+        sub = _lt_fit(n.get("sublabel") or "", _LT_SUB, W - 22)
+        tag = ('<text class="lt-tagt" x="%.1f" y="%.1f">%s</text>' % (r[2] - 8, r[1] + 12, _lt_e(_lt_fit(n["tag"], 9, 80)))) if n.get("tag") else ""
+        cls = "lt-node lt-t-%s%s" % (t, " lt-em" if n.get("emphasis") else "")
+        out.append('<g class="%s" data-id="n:%s" data-kind="node" tabindex="0" role="button" aria-label="%s"><title>%s</title>'
+                   '<rect class="lt-box" x="%.1f" y="%.1f" width="%.1f" height="%d" rx="7"/><rect class="lt-bar" x="%.1f" y="%.1f" width="4" height="%d" rx="2"/>'
+                   '<text class="lt-name" x="%.1f" y="%.1f">%s</text><text class="lt-subt" x="%.1f" y="%.1f">%s</text>%s</g>'
+                   % (cls, _lt_e(k), _lt_e("%s, %s" % (n.get("label") or k, n.get("sublabel") or "")), _lt_e(n.get("label") or k),
+                      r[0], r[1], W, _LT_H, r[0], r[1] + 8, _LT_H - 16, (r[0] + r[2]) / 2, r[1] + 26, _lt_e(name),
+                      (r[0] + r[2]) / 2, r[1] + 43, _lt_e(sub), tag))
+    for i, (box, text) in sorted(where.items()):
+        f = L["E"][i]["f"]
+        v = f.get("variant") if f.get("variant") in ("emphasis", "dashed") else "default"
+        out.append('<g class="lt-label lt-v-%s" data-id="f:%s" data-kind="flow"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3"/>'
+                   '<text x="%.1f" y="%.1f">%s</text></g>' % (v, _lt_e(f.get("id") or i), box[0], box[1], box[2] - box[0], box[3] - box[1],
+                                                               (box[0] + box[2]) / 2, box[1] + 11, _lt_e(text)))
+    out.append("</svg>")
+    data = {"nodes": {k: {"label": n.get("label") or k, "sub": n.get("sublabel") or "", "text": n.get("explanation") or "",
+                          "tag": n.get("tag") or "", "type": _LT_TYPES.get(n.get("type"), "Value")} for k, n in L["nodes"].items()},
+            "flows": [{"id": e["f"].get("id") or str(i), "from": e["a"], "to": e["b"], "label": e["f"].get("label") or "",
+                       "payload": e["f"].get("payload") if isinstance(e["f"].get("payload"), dict) else None} for i, e in enumerate(L["E"])],
+            "views": [{"label": vw.get("label") or vw.get("id"), "focus": [x for x in vw.get("focus") or [] if x in L["nodes"]], "note": vw.get("note") or ""}
+                      for vw in (doc.get("meta") or {}).get("views") or [] if isinstance(vw, dict)]}
+    types = sorted({n.get("type") if n.get("type") in _LT_TYPES else "backend" for n in L["nodes"].values()}, key=list(_LT_TYPES).index)
+    variants = [v for v in ("emphasis", "default", "dashed") if any((e["f"].get("variant") or "default") == v for e in L["E"])]
+    names = ((doc.get("meta") or {}).get("legend") or {}).get("entries") or {}
+    vname = {"emphasis": "Main path", "default": "Value passed on", "dashed": "Setting read"}
+    legend = "".join('<span class="lt-key"><svg width="28" height="10"><path class="lt-line lt-v-%s" d="M1,5 L27,5"/></svg>%s</span>'
+                     % (v, _lt_e((names.get(v) or {}).get("label") or vname[v])) for v in variants)
+    legend += "".join('<span class="lt-key"><i class="lt-sw lt-t-%s"></i>%s</span>' % (t, _lt_e((names.get(t) or {}).get("label") or _LT_TYPES[t])) for t in types)
+    fig = _lt_figure(fid, (doc.get("meta") or {}).get("title") or "", "".join(out), legend, data,
+                     "Click a box or an arrow for what the record says about it.")
+    cards = ""
+    for c in doc.get("cards") or []:
+        if isinstance(c, dict) and c.get("items"):
+            cards += '<section class="lt-card lt-dot-%s"><h3>%s</h3><ul>%s</ul></section>' % (
+                _lt_e(re.sub(r"[^a-z]", "", str(c.get("dot") or "slate"))), _lt_e(c.get("title") or ""),
+                "".join("<li>%s</li>" % _lt_e(x) for x in c["items"] if isinstance(x, str)))
+    return fig + ('<div class="lt-cards">%s</div>' % cards if cards else ""), findings, notes
+
+
+def _lt_figure(fid, title, svg, legend, data, hint):
+    views = "".join('<button type="button" class="lt-view" aria-pressed="false" data-view="%d" title="%s">%s</button>'
+                    % (i, _lt_e(v.get("note") or ""), _lt_e(v["label"])) for i, v in enumerate(data.get("views") or []) if v.get("focus"))
+    return ('<figure class="lt-fig" id="%s"><figcaption>%s</figcaption>%s<div class="lt-scroll">%s</div>'
+            '<div class="lt-legend">%s</div><div class="lt-panel" aria-live="polite">%s</div>'
+            '<script type="application/json" class="lt-data">%s</script></figure>'
+            % (_lt_e(fid), _lt_e(title), ('<div class="lt-tools">%s</div>' % views) if views else "", svg, legend, _lt_e(hint),
+               json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))
+
+
+_LT_EVK = {"default": "Run", "alert": "Failed or blocked", "recovery": "Passes again", "change": "Decided or revised", "action": "Claim stated"}
+
+
+def lite_timeline(doc, fid="history"):
+    """A timeline draft as a figure: (html, findings, notes). Events are spaced in order, not to scale."""
+    lanes = [l for l in doc.get("lanes") or [] if isinstance(l, dict) and l.get("id")]
+    ids = [l["id"] for l in lanes]
+    evs = [e for e in doc.get("events") or [] if isinstance(e, dict) and e.get("lane") in ids]
+    evs = [e for _i, e in sorted(enumerate(evs), key=lambda p: (str(p[1].get("at") or ""), p[0]))]
+    notes = []
+    LW = max(90, max([len(str(l.get("label") or l["id"])) for l in lanes] or [4]) * 7.2 + 28)
+    STEP, LANE = 30, 104
+    width = int(LW + 48 + max(1, len(evs)) * STEP + 80)
+    height = 30 + len(lanes) * LANE + 44
+    out = ['<svg class="lt-svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="%s">'
+           % (width, height, width, height, _lt_e((doc.get("meta") or {}).get("title") or "Timeline"))]
+    placed = {l: [] for l in ids}
+    hidden = 0
+    for li, l in enumerate(lanes):
+        y = 30 + li * LANE + 58
+        out.append('<rect class="lt-band" x="8" y="%d" width="%d" height="%d" rx="10"/>' % (30 + li * LANE + 6, width - 16, LANE - 12))
+        out.append('<text class="lt-lane" x="22" y="%d">%s</text>' % (y + 4, _lt_e(_lt_fit(l.get("label") or l["id"], 12, LW - 20))))
+        out.append('<path class="lt-rule" d="M%.1f,%d L%d,%d"/>' % (LW, y, width - 24, y))
+    for i, e in enumerate(evs):
+        li = ids.index(e["lane"])
+        x, y = LW + 24 + i * STEP, 30 + li * LANE + 58
+        kind = e.get("kind") if e.get("kind") in _LT_EVK else "default"
+        title = _lt_fit(e.get("title") or e.get("id") or "", _LT_LAB, 150)
+        w = len(title) * _LT_LAB * _LT_EM + 6
+        spot = None
+        for dy in (-15, 23, -29, 37, -43):
+            box = (x - w / 2, y + dy - 6.5, x + w / 2, y + dy + 6.5)
+            if box[0] >= LW - 4 and box[2] <= width - 6 and not any(_lt_hit(box, q, 1) for q in placed[e["lane"]]):
+                spot = (dy, box)
+                break
+        mark = {"default": '<circle cx="%.1f" cy="%d" r="5"/>', "alert": '<circle cx="%.1f" cy="%d" r="5.5"/>',
+                "recovery": '<circle cx="%.1f" cy="%d" r="5"/>', "change": '<path d="M%.1f,%d m0,-6 l6,6 l-6,6 l-6,-6 z"/>',
+                "action": '<rect x="%.1f" y="%d" width="10" height="10" rx="2" transform="translate(-5,-5)"/>'}[kind] % (x, y)
+        lab = ""
+        if spot:
+            placed[e["lane"]].append(spot[1])
+            dy = spot[0]
+            lab = ('<path class="lt-tick" d="M%.1f,%.1f L%.1f,%.1f"/><text class="lt-evt" x="%.1f" y="%.1f">%s</text>'
+                   % (x, y + (6 if dy > 0 else -6), x, y + dy + (-6.5 if dy > 0 else 6.5), x, y + dy + 3.5, _lt_e(title)))
+        else:
+            hidden += 1
+        out.append('<g class="lt-ev lt-k-%s" data-id="e:%s" data-kind="event" tabindex="0" role="button" aria-label="%s"><title>%s</title>%s%s</g>'
+                   % (kind, _lt_e(e.get("id") or i), _lt_e(e.get("title") or ""), _lt_e("%s, %s" % (e.get("title") or "", e.get("at") or "")), mark, lab))
+    last = None
+    for i, e in enumerate(evs):
+        t = str(e.get("at") or "")
+        m = re.match(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)", t)
+        if not m:
+            continue
+        x = LW + 24 + i * STEP
+        text = "%s-%s %s:%s" % m.group(2, 3, 4, 5)
+        if last is None or (text != last[1] and x - last[0] >= 110):
+            out.append('<path class="lt-tick" d="M%.1f,%d L%.1f,%d"/><text class="lt-axis" x="%.1f" y="%d">%s</text>'
+                       % (x, height - 38, x, height - 32, x, height - 18, _lt_e(text)))
+            last = (x, text)
+    out.append('<text class="lt-axis lt-axis-note" x="%d" y="%d">UTC; events in order, not to scale</text></svg>' % (width - 24, height - 4))
+    if hidden:
+        notes.append("%d event titles did not fit; click the event to read them" % hidden)
+    kinds = [k for k in _LT_EVK if any((e.get("kind") if e.get("kind") in _LT_EVK else "default") == k for e in evs)]
+    legend = "".join('<span class="lt-key lt-ev lt-k-%s"><svg width="14" height="14">%s</svg>%s</span>' % (
+        k, {"change": '<path d="M7,1 l6,6 l-6,6 l-6,-6 z"/>', "action": '<rect x="2" y="2" width="10" height="10" rx="2"/>'}.get(k, '<circle cx="7" cy="7" r="5"/>'),
+        _lt_e(_LT_EVK[k])) for k in kinds)
+    data = {"events": {str(e.get("id") or i): {"title": e.get("title") or "", "at": e.get("at") or "", "detail": e.get("detail") or "",
+                                               "lane": next((l.get("label") or l["id"] for l in lanes if l["id"] == e["lane"]), "")} for i, e in enumerate(evs)}}
+    return _lt_figure(fid, (doc.get("meta") or {}).get("title") or "", "".join(out), legend, data,
+                      "Click an event for what the record says about it."), [], notes
+
+
+def _lt_args(s):
+    return {m.group(1): m.group(3) if m.group(3) is not None else m.group(4) for m in re.finditer(r'(\w+)=("([^"]*)"|(\S+))', s)}
+
+
+def _lt_inline(s, sources):
+    out, i = [], 0
+    pat = re.compile(r"`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]*)\]\(([^)\s]+)\)|\{caution:([^}]*)\}")
+    for m in pat.finditer(s):
+        out.append(_lt_e(s[i:m.start()]))
+        if m.group(1) is not None:
+            out.append("<code>%s</code>" % _lt_e(m.group(1)))
+        elif m.group(2) is not None:
+            out.append("<strong>%s</strong>" % _lt_e(m.group(2)))
+        elif m.group(4) is not None:
+            text, url = m.group(3), m.group(4)
+            if url.startswith("source:"):
+                out.append('<sup class="lt-src" title="%s">source</sup>' % _lt_e(sources.get(url[7:], url[7:])))
+            elif re.match(r"^(https?://|#|[\w./-]+$)", url) and not url.lower().startswith(("javascript:", "data:")):
+                out.append('<a href="%s">%s</a>' % (_lt_e(url), _lt_e(text or url)))
+            else:
+                out.append(_lt_e(text))
+        else:
+            out.append('<span class="lt-badge">%s</span>' % _lt_e(m.group(5)))
+        i = m.end()
+    out.append(_lt_e(s[i:]))
+    return "".join(out)
+
+
+def lite_answer(text, folder):
+    """An answer draft (the Markdown wf writes for archify) as a page body: (html, title, findings, notes)."""
+    lines = text.splitlines()
+    sources = {}
+    for ln in lines:
+        m = re.match(r"@source\s+(\S+)(.*)$", ln.strip())
+        if m:
+            sources[m.group(1)] = _lt_args(m.group(2)).get("title") or m.group(1)
+    body, findings, notes = [], [], []
+    title, scope, in_head, para, lst, n_fig = "", "", True, [], None, 0
+
+    def flush():
+        nonlocal para, lst
+        if para:
+            text_ = " ".join(para)
+            if in_head and not any(b.startswith('<p class="lt-lead">') for b in body):
+                body.append('<p class="lt-lead">%s</p>' % _lt_inline(text_, sources))
+            else:
+                body.append("<p>%s</p>" % _lt_inline(text_, sources))
+            para = []
+        if lst:
+            kind, items = lst
+            if kind == "check":
+                body.append('<ul class="lt-check">%s</ul>' % "".join(
+                    '<li><label><input type="checkbox"%s> %s</label></li>' % (" checked" if done else "", _lt_inline(t, sources)) for done, t in items))
+            else:
+                tag = "ol" if kind == "ol" or (in_head and kind == "ul") else "ul"
+                body.append('<%s class="%s">%s</%s>' % (tag, "lt-reasons" if in_head else "lt-list", "".join("<li>%s</li>" % _lt_inline(t, sources) for t in items), tag))
+            lst = None
+
+    i = 0
+    while i < len(lines):
+        ln = lines[i].rstrip()
+        s = ln.strip()
+        if not s:
+            flush()
+            i += 1
+            continue
+        m = re.match(r"^(#{1,3})\s+(.*?)\s*(\{#([\w-]+)\})?$", s)
+        if m:
+            flush()
+            level, head, hid = len(m.group(1)), m.group(2), m.group(4)
+            if level == 1 and not title:
+                title = head
+            else:
+                if in_head and scope:
+                    body.append('<p class="lt-scope">%s</p>' % _lt_e(scope))
+                    scope = ""
+                in_head = False
+                body.append("<h%d%s>%s</h%d>" % (min(level, 3), (' id="%s"' % _lt_e(hid)) if hid else "", _lt_inline(head, sources), min(level, 3)))
+            i += 1
+            continue
+        if s.startswith("@"):
+            flush()
+            m = re.match(r"@(\w+)\s*(.*)$", s)
+            word, rest = (m.group(1), m.group(2)) if m else ("", "")
+            if word == "answer":
+                scope = _lt_args(rest).get("scope") or ""
+            elif word == "diagram":
+                parts = rest.split(None, 1)
+                kind, a = (parts[0] if parts else ""), _lt_args(parts[1] if len(parts) > 1 else "")
+                src = a.get("source") or ""
+                path = os.path.join(folder, os.path.basename(src))
+                n_fig += 1
+                if kind in ("dataflow", "timeline") and src and os.path.isfile(path):
+                    try:
+                        with open(path, encoding="utf-8") as f:
+                            doc = json.load(f)
+                        fn = lite_dataflow if kind == "dataflow" else lite_timeline
+                        fig, fd, nt = fn(doc, re.sub(r"[^\w-]", "", a.get("id") or "fig%d" % n_fig) or "fig%d" % n_fig)
+                        if a.get("title"):
+                            fig = re.sub(r"<figcaption>.*?</figcaption>", "<figcaption>%s</figcaption>" % _lt_e(a["title"]), fig, count=1)
+                        page = dict(_LT_PAGES).get(os.path.basename(src))
+                        body.append(fig + ('<p class="lt-open"><a href="%s">Open this diagram on its own page</a></p>' % _lt_e(page) if page else ""))
+                        findings += fd
+                        notes += nt
+                    except (OSError, ValueError) as ex:
+                        findings.append("the diagram %s could not be read: %s" % (src, type(ex).__name__))
+                else:
+                    findings.append("the diagram %s is not drawn: %s" % (src or "?", "no such file beside the draft" if src else "no source"))
+            elif word not in ("meta", "source"):
+                notes.append("@%s is not drawn by the lite renderer" % word)
+            i += 1
+            continue
+        if s.startswith("|"):
+            flush()
+            rows = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                rows.append([c.strip() for c in lines[i].strip().strip("|").split("|")])
+                i += 1
+            head_row, data_rows = rows[0], [r for r in rows[1:] if not all(re.match(r"^:?-{3,}:?$", c) for c in r if c)]
+            body.append('<div class="lt-tablewrap"><table><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (
+                "".join("<th>%s</th>" % _lt_inline(c, sources) for c in head_row),
+                "".join("<tr>%s</tr>" % "".join("<td>%s</td>" % _lt_inline(c, sources) for c in r) for r in data_rows)))
+            continue
+        m = re.match(r"^[-*]\s+\[( |x|X)\]\s+(.*)$", s)
+        if m:
+            if para or (lst and lst[0] != "check"):
+                flush()
+            lst = lst or ("check", [])
+            lst[1].append((m.group(1) != " ", m.group(2)))
+            i += 1
+            continue
+        m = re.match(r"^([-*]|\d+[.)])\s+(.*)$", s)
+        if m:
+            kind = "ul" if m.group(1) in "-*" else "ol"
+            if para or (lst and lst[0] != kind):
+                flush()
+            lst = lst or (kind, [])
+            lst[1].append(m.group(2))
+            i += 1
+            continue
+        if lst:
+            flush()
+        para.append(s)
+        i += 1
+    flush()
+    if scope:
+        body.append('<p class="lt-scope">%s</p>' % _lt_e(scope))
+    return "".join(body), title, findings, notes
+
+
+_LT_CSS = """
+:root{--bg:#ffffff;--ink:#1c2230;--muted:#667080;--band:#f5f6f8;--node:#ffffff;--stroke:#cdd3da;--line:#97a0ab;--accent:#1f5fbf;
+--accent-t:#eaf1fb;--warm:#bf5a36;--warm-t:#fbefe9;--amber:#9a6d17;--amber-t:#f8f1e1;--rose:#ad4256;--rose-t:#fbecef;--green:#3a8660;
+--file:#5f6f82;--file-t:#eef2f6;--soft:#f7f8fa}
+@media (prefers-color-scheme:dark){:root{--bg:#13161b;--ink:#e5e8ec;--muted:#9aa3ae;--band:#1a1e25;--node:#1d222a;--stroke:#3a424e;
+--line:#6f7a87;--accent:#77a5ee;--accent-t:#1b2a42;--warm:#e0825f;--warm-t:#35221b;--amber:#d4a64c;--amber-t:#302816;--rose:#e0798c;
+--rose-t:#36202a;--green:#6cbf93;--file:#9db0c5;--file-t:#1f2732;--soft:#1a1e25}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.lt-main{max-width:1320px;margin:0 auto;padding:36px 28px 56px}
+h1{font-size:28px;line-height:1.25;margin:0 0 18px;font-weight:650;letter-spacing:-.01em}
+h2{font-size:20px;margin:44px 0 10px;font-weight:620}h3{font-size:16px;margin:0 0 6px}
+code,.lt-svg text,.lt-panel pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px}
+a{color:var(--accent)}.lt-sub,.lt-scope,.lt-open,.lt-sublead{color:var(--muted);font-size:13px}
+.lt-lead{font-size:18px;line-height:1.55;background:var(--accent-t);padding:18px 22px;border-radius:10px;margin:0 0 16px;font-weight:520}
+.lt-reasons{padding-left:22px;margin:0 0 10px}.lt-reasons li{margin:4px 0}
+.lt-fig{margin:18px 0 8px}.lt-fig figcaption{font-weight:600;margin:0 0 8px}
+.lt-scroll{overflow:auto;border-radius:12px;background:var(--bg);-webkit-overflow-scrolling:touch}
+.lt-svg{display:block;max-width:100%;height:auto}.lt-band{fill:var(--band)}.lt-stage{font-size:11px;fill:var(--muted);text-anchor:middle;letter-spacing:.04em}
+.lt-box{fill:var(--node);stroke:var(--stroke);stroke-width:1.2}.lt-bar{fill:transparent}
+.lt-name{font-size:12.5px;font-weight:650;fill:var(--ink);text-anchor:middle}.lt-subt{font-size:10.5px;fill:var(--muted);text-anchor:middle}
+.lt-tagt{font-size:9px;fill:var(--rose);text-anchor:end;letter-spacing:.05em;text-transform:uppercase}
+.lt-t-frontend .lt-box{fill:var(--accent-t);stroke:var(--accent);stroke-width:1.8}
+.lt-t-database .lt-box{fill:var(--file-t)}.lt-t-database .lt-bar{fill:var(--file)}
+.lt-t-external .lt-box{fill:var(--amber-t)}.lt-t-external .lt-bar{fill:var(--amber)}
+.lt-t-security .lt-box{fill:var(--rose-t)}.lt-t-security .lt-bar{fill:var(--rose)}
+.lt-t-messagebus .lt-box{fill:var(--soft);stroke-dasharray:4 3}
+.lt-em .lt-box{stroke:var(--accent);stroke-width:1.8}
+.lt-line{fill:none;stroke:var(--line);stroke-width:1.3}.lt-hit{fill:none;stroke:transparent;stroke-width:12}
+.lt-v-emphasis .lt-line,.lt-line.lt-v-emphasis{stroke:var(--accent);stroke-width:2}
+.lt-v-dashed .lt-line,.lt-line.lt-v-dashed{stroke-dasharray:5 4}
+.lt-head{fill:var(--line)}.lt-head.lt-v-emphasis{fill:var(--accent)}
+.lt-label rect{fill:var(--bg);opacity:.92}.lt-label text{font-size:10.5px;fill:var(--muted);text-anchor:middle}
+.lt-v-emphasis.lt-label text{fill:var(--accent)}
+.lt-node,.lt-edge,.lt-label,.lt-ev{cursor:pointer}.lt-node:focus,.lt-ev:focus{outline:none}.lt-node:focus .lt-box{stroke:var(--accent);stroke-width:2.4}
+.lt-svg.lt-focus [data-id]:not(.lt-on){opacity:.16}.lt-svg [data-id]{transition:opacity .15s}
+@media (prefers-reduced-motion:reduce){.lt-svg [data-id]{transition:none}}
+.lt-lane{font-size:12px;fill:var(--ink);font-weight:600}.lt-rule{stroke:var(--stroke);stroke-width:1}
+.lt-evt{font-size:10.5px;fill:var(--ink);text-anchor:middle}.lt-tick{stroke:var(--stroke);stroke-width:1}
+.lt-axis{font-size:10px;fill:var(--muted);text-anchor:middle}.lt-axis-note{text-anchor:end}
+.lt-ev circle,.lt-ev rect,.lt-ev path:not(.lt-tick){fill:var(--line)}.lt-k-alert circle{fill:var(--warm)}.lt-k-recovery circle{fill:var(--green)}
+.lt-k-change path:not(.lt-tick){fill:var(--amber)}.lt-k-action rect{fill:var(--accent)}
+.lt-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 2px 0;font-size:12.5px;color:var(--muted)}
+.lt-key{display:inline-flex;align-items:center;gap:7px}.lt-key svg{overflow:visible}
+.lt-sw{display:inline-block;width:14px;height:12px;border-radius:3px;background:var(--node);border:1px solid var(--stroke)}
+.lt-sw.lt-t-frontend{background:var(--accent-t);border-color:var(--accent)}.lt-sw.lt-t-database{background:var(--file-t);border-left:3px solid var(--file)}
+.lt-sw.lt-t-external{background:var(--amber-t);border-left:3px solid var(--amber)}.lt-sw.lt-t-security{background:var(--rose-t);border-left:3px solid var(--rose)}
+.lt-sw.lt-t-messagebus{background:var(--soft);border-style:dashed}
+.lt-tools{margin:0 0 8px}.lt-view{font:inherit;font-size:13px;border:1px solid var(--stroke);background:var(--bg);color:var(--ink);border-radius:999px;padding:3px 12px;cursor:pointer}
+.lt-view[aria-pressed=true]{background:var(--accent-t);border-color:var(--accent);color:var(--accent)}
+.lt-panel{margin:12px 0 0;padding:14px 18px;background:var(--soft);border-radius:10px;font-size:14px;color:var(--muted);min-height:52px}
+.lt-panel h3{color:var(--ink)}.lt-panel h4{margin:10px 0 2px;font-size:13px;color:var(--ink)}.lt-panel p{margin:4px 0;color:var(--ink)}
+.lt-panel ul{margin:2px 0;padding-left:18px;color:var(--ink)}.lt-panel pre{font-size:12px;white-space:pre-wrap;word-break:break-word;margin:6px 0 0;color:var(--ink)}
+.lt-panel .lt-tag{color:var(--rose);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.lt-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:18px 0 0}
+.lt-card{background:var(--soft);border-radius:10px;padding:14px 18px;font-size:13.5px}.lt-card ul{margin:0;padding-left:18px}
+.lt-card h3::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:var(--muted);vertical-align:1px}
+.lt-dot-emerald h3::before{background:var(--green)}.lt-dot-amber h3::before{background:var(--amber)}.lt-dot-blue h3::before{background:var(--accent)}
+.lt-card li{word-break:break-word}
+.lt-tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12.5px;padding:6px 12px}td{padding:8px 12px;vertical-align:top}
+tbody tr:nth-child(odd){background:var(--soft)}
+.lt-badge{display:inline-block;font-size:11.5px;padding:0 8px;border-radius:999px;background:var(--warm-t);color:var(--warm);margin-left:4px}
+.lt-check{list-style:none;padding:0}.lt-check li{margin:6px 0}.lt-src{color:var(--muted);font-size:10px;margin-left:2px}
+.lt-foot{margin-top:56px;font-size:12.5px;color:var(--muted);max-width:760px}
+"""
+
+_LT_JS = r"""
+(function () {
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  document.querySelectorAll("figure.lt-fig").forEach(function (fig) {
+    var data = JSON.parse(fig.querySelector("script.lt-data").textContent);
+    var svg = fig.querySelector("svg.lt-svg"), panel = fig.querySelector(".lt-panel"), hint = panel.textContent;
+    function marks(ids) {
+      svg.classList.toggle("lt-focus", !!ids);
+      svg.querySelectorAll("[data-id]").forEach(function (g) { g.classList.toggle("lt-on", !!ids && ids.indexOf(g.getAttribute("data-id")) >= 0); });
+    }
+    function show(parts, ids) { panel.textContent = ""; parts.forEach(function (p) { panel.appendChild(p); }); marks(ids); }
+    function reset() {
+      panel.textContent = hint; marks(null);
+      fig.querySelectorAll(".lt-view").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+    }
+    function name(k) { return (data.nodes && data.nodes[k]) ? data.nodes[k].label : k; }
+    function node(id) {
+      var n = data.nodes[id]; if (!n) return;
+      var parts = [el("h3", null, n.label)], ids = ["n:" + id];
+      parts.push(el("p", "lt-sub", n.type + (n.sub ? " · " + n.sub : "")));
+      if (n.tag) parts.push(el("p", "lt-tag", n.tag));
+      if (n.text) parts.push(el("p", null, n.text));
+      var ins = [], outs = [];
+      data.flows.forEach(function (f) {
+        if (f.to === id) { ins.push(f); ids.push("f:" + f.id, "n:" + f.from); }
+        if (f.from === id) { outs.push(f); ids.push("f:" + f.id, "n:" + f.to); }
+      });
+      [["Made from", ins, "from"], ["Used by", outs, "to"]].forEach(function (s) {
+        if (!s[1].length) return;
+        parts.push(el("h4", null, s[0]));
+        var ul = el("ul");
+        s[1].forEach(function (f) { var o = name(f[s[2]]); ul.appendChild(el("li", null, o + (f.label && f.label !== o ? " (as " + f.label + ")" : ""))); });
+        parts.push(ul);
+      });
+      show(parts, ids);
+    }
+    function flow(id) {
+      var f = null; data.flows.forEach(function (x) { if (x.id === id) f = x; }); if (!f) return;
+      var parts = [el("h3", null, name(f.from) + " → " + name(f.to))];
+      if (f.label) parts.push(el("p", "lt-sub", "passed on as " + f.label));
+      if (f.payload) {
+        if (f.payload.summary) parts.push(el("p", null, f.payload.summary));
+        if (f.payload.sample != null) { var s = JSON.stringify(f.payload.sample, null, 1); parts.push(el("pre", null, s.length > 1600 ? s.slice(0, 1600) + "…" : s)); }
+      }
+      show(parts, ["f:" + id, "n:" + f.from, "n:" + f.to]);
+    }
+    function event(id) {
+      var e = data.events[id]; if (!e) return;
+      var parts = [el("h3", null, e.title), el("p", "lt-sub", e.lane + " · " + e.at)];
+      if (e.detail) parts.push(el("p", null, e.detail));
+      show(parts, ["e:" + id]);
+    }
+    function open(g) {
+      var raw = g.getAttribute("data-id"), id = raw.slice(2), k = g.getAttribute("data-kind");
+      if (k === "node") node(id); else if (k === "flow") flow(id); else if (k === "event") event(id);
+    }
+    svg.addEventListener("click", function (ev) { var g = ev.target.closest("[data-id]"); if (g) open(g); else reset(); });
+    svg.addEventListener("keydown", function (ev) {
+      var g = ev.target.closest && ev.target.closest("[data-id]");
+      if (g && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); open(g); }
+      if (ev.key === "Escape") reset();
+    });
+    fig.querySelectorAll(".lt-view").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var on = b.getAttribute("aria-pressed") !== "true", v = data.views[+b.getAttribute("data-view")];
+        reset();
+        if (!on || !v) return;
+        b.setAttribute("aria-pressed", "true");
+        var ids = v.focus.map(function (k) { return "n:" + k; });
+        data.flows.forEach(function (f) { if (v.focus.indexOf(f.from) >= 0 && v.focus.indexOf(f.to) >= 0) ids.push("f:" + f.id); });
+        marks(ids);
+        if (v.note) { panel.textContent = v.note; }
+      });
+    });
+  });
+})();
+"""
+
+
+def _lt_page(title, body, sub=""):
+    return ('<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data:">'
+            '<meta name="generator" content="wf lite renderer"><title>%s</title><style>%s</style></head><body><main class="lt-main">'
+            '<h1>%s</h1>%s%s<footer class="lt-foot">%s</footer></main><script>%s</script></body></html>\n'
+            % (_lt_e(title), _LT_CSS, _lt_e(title), ('<p class="lt-sublead">%s</p>' % _lt_e(sub)) if sub else "", body, _LT_NOTE, _LT_JS))
+
+
+def lite_folder(folder):
+    """Draw every draft in `folder` as a page beside it. Returns [(page, findings, notes)] for the pages written."""
+    done = []
+    for src, page in _LT_PAGES:
+        path = os.path.join(folder, src)
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            raw = f.read()
+        if src.endswith(".md"):
+            body, title, findings, notes = lite_answer(raw, folder)
+            sub = ""
+        else:
+            try:
+                doc = json.loads(raw)
+            except ValueError as ex:
+                done.append((page, ["%s is not JSON: %s" % (src, ex)], []))
+                continue
+            fn = lite_dataflow if src.startswith("lineage") else lite_timeline
+            body, findings, notes = fn(doc, "lineage" if src.startswith("lineage") else "history")
+            title = (doc.get("meta") or {}).get("title") or src
+            sub = "Drawn from the record by wf"
+            body = re.sub(r"<figcaption>.*?</figcaption>", "", body, count=1)
+        with open(os.path.join(folder, page), "w", encoding="utf-8") as f:
+            f.write(_lt_page(title or page, body, sub))
+        done.append((page, findings, notes))
+    return done
+
+
+def lite_report(done, folder):
+    """What `wf lite` and `wf archify --lite` print about the pages they wrote."""
+    for page, findings, notes in done:
+        print("  %-22s %s" % (page, "checked: %d %s" % (len(findings), "finding" if len(findings) == 1 else "findings")))
+        for x in findings[:8]:
+            print("    finding: %s" % tty(x, 200))
+        for x in notes[:4]:
+            print("    note: %s" % tty(x, 200))
+    print("lite pages are a fallback; for pages people rely on, archify (https://archify.si) is recommended")
+    return 1 if any(f for _p, f, _n in done) else 0
+
+
+@command("lite", "draw the drafts `wf archify` wrote as offline pages, without archify (a fallback; archify is recommended)",
+         arg("folder", nargs="+", help="a folder of drafts: lineage.dataflow.json, runs.timeline.json, answer.archify.md"))
+def cmd_lite(a):
+    rc = 0
+    for one in a.folder:
+        folder = os.path.abspath(one)
+        done = lite_folder(folder) if os.path.isdir(folder) else []
+        if not done:
+            print("wf lite: no drafts in %s; write them with wf archify" % tty(one, 200), file=sys.stderr)
+            rc = 1
+            continue
+        print("wf lite: %d pages in %s" % (len(done), tty(os.path.relpath(folder), 200)))
+        rc = max(rc, lite_report(done, folder))
+    return rc
+````
+<!-- wf:end -->
+
+### `wf/archify.py`
+
+<!-- wf:file wf/archify.py -->
+````python
+"""Drafts for archify (contracts/README.md section 21): `wf archify script.py` writes, from the ledger alone, the
+sources archify (https://archify.si, Apache-2.0, run with Node) turns into checked pages for people to read:
+
+    lineage.dataflow.json   where one result came from: its inputs, settings and steps, at most five columns of five
+    runs.timeline.json      the runs on a clock: each run, each check that failed or recovered, each decision, each claim
+    answer.archify.md       a one-page answer: the conclusion first, then both diagrams, the checks, the decisions and
+                            how to rerun it
+
+wf draws nothing itself and needs no archify to write them; archify validates, lays out and checks each one in a
+browser (`finalize`). The monitor page stays the whole graph; these are a chosen view of it. Every number in a draft
+is read from the record, and an author's note (S103) becomes the explanation of its value. Nothing here reads the
+cache: a draft can be written in a folder whose `.wf/` another person made.
+"""
+import datetime, json, os, re, sys, time
+
+from .base import arg, command, tty
+from .island import load_state
+from .lite import lite_folder, lite_report
+
+_AR_STAGES, _AR_ROWS, _AR_LABEL = 5, 5, 17  # archify: 2 to 5 stages, rows 0 to 4, about 17 text units on a flow label
+_AR_PLACES = ("~/.claude/skills/archify", "~/.agents/skills/archify", "~/.codex/skills/archify", "~/.cursor/skills/archify")
+
+
+def _ar_n(n, word):
+    return "%d %s%s" % (n, word, "" if n == 1 else "s")
+
+
+def _ar_short(v, n=40):
+    s = v if isinstance(v, str) else json.dumps(v, default=str, ensure_ascii=False)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s if len(s) <= n else s[:n - 1] + "…"
+
+
+def _ar_prose(s, n=600):
+    """Text for the answer page's Markdown: a token holding `<`, `>`, `*` or an inner `_` goes in backticks (archify
+    refuses a bare one), a pipe is escaped for table cells, and the text stays on one line."""
+    s = _ar_short(str(s), n).replace("`", "'")
+    s = re.sub(r"\S*(?:[<>*]|\w_\w)\S*", lambda m: "`%s`" % m.group(0), s)
+    return s.replace("|", "\\|")
+
+
+def _ar_value(n):
+    """A value in a few words, for a box's second line."""
+    dg = n.get("digest") or {}
+    t = dg.get("type")
+    if n.get("kind") == "ref":
+        return "input file"
+    if (n.get("obs") or {}).get("how") == "wrote":
+        return "written file"
+    if t == "table":
+        return "{:,} rows, {} cols".format(dg.get("rows") or 0, dg.get("cols") or 0)
+    if t == "scalar":
+        v = dg.get("value")
+        return _ar_short("{:,}".format(v) if isinstance(v, int) and not isinstance(v, bool) else v, 22)
+    if t == "list":
+        return "{:,} items".format(dg.get("len") or 0)
+    if t == "record" and isinstance(dg.get("value"), dict):
+        return "%d fields" % len(dg["value"])
+    return _ar_short(t or n.get("kind") or "", 22)
+
+
+def _ar_sample(n):
+    """A small, bounded sample of a value for a flow's payload, or None."""
+    dg = n.get("digest") or {}
+    if dg.get("type") == "table":
+        cols = [("%s %s" % (c.get("name"), c.get("dtype") or "")).strip() for c in (dg.get("columns") or [])[:40]]
+        return cols or None
+    v = dg.get("value")
+    if v is None or isinstance(v, (int, float, bool)):
+        return None
+    try:
+        text = json.dumps(v, default=str, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return None
+    if len(text) > 1500:
+        return None
+    return v if isinstance(v, (dict, list, str)) else None
+
+
+def _ar_target(st, name):
+    """The node a lineage is drawn for: a claim's main result or a result by name, else the analysis's answer (its
+    confirmatory claim, its first claim, the last file it wrote, its last result)."""
+    N = st["nodes"]
+    cur = [N[k] for k in st["order"] if N[k].get("current") and N[k].get("kind") != "count"]
+    claims = [c for c in st["claims"] if c.get("live") and c.get("primary") in N]
+    if name:
+        for c in claims:
+            if c["name"] == name:
+                return N[c["primary"]], c
+        hit = [n for n in cur if n["name"] == name or n["key"].startswith(name)]
+        return (hit[-1], None) if hit else (None, None)
+    for pick in ([c for c in claims if c.get("tag") == "confirmatory"], claims):
+        if pick:
+            return N[pick[0]["primary"]], pick[0]
+    wrote = [n for n in cur if (n.get("obs") or {}).get("how") == "wrote"]
+    return ((wrote or cur or [None])[-1]), None
+
+
+def _ar_ids(names):
+    """archify ids (a letter, then letters, digits, - and _), one per name, unique."""
+    out, used = {}, set()
+    for key, name in names:
+        base = re.sub(r"[^A-Za-z0-9_-]+", "_", str(name)).strip("_") or "v"
+        base = base if base[0].isalpha() else "v_" + base
+        i, aid = 2, base[:40]
+        while aid in used:
+            aid, i = "%s_%d" % (base[:36], i), i + 1
+        used.add(aid)
+        out[key] = aid
+    return out
+
+
+def _ar_plumbing(n, rebound, home):
+    """A value that a lineage for people draws through, not as a box: an earlier binding of a name bound again, a
+    local inside a helper function, or a constant that only holds a path. Files, settings and held-out data stay.
+    `home` is the scope the result is made in: a script that does its work inside main() keeps main's values."""
+    if n.get("kind") != "step" or n.get("protected"):
+        return False
+    obs = n.get("obs") or {}
+    if (obs.get("how") == "wrote") or not obs:
+        return bool(rebound) and bool(obs)
+    sc = str(obs.get("scope") or "<module>")
+    if rebound or not (sc.startswith("<") or sc == home):  # bound inside a helper function: its local
+        return True
+    dg = n.get("digest") or {}
+    v = dg.get("value")
+    return dg.get("type") == "scalar" and isinstance(v, str) and len(v) < 300 and bool(re.match(r"^(\.{1,2}|~|/|[A-Za-z]:\\)?([^\s]*[\\/][^\s]*|\.)$", v))
+
+
+def _ar_through(up, within, keep, k):
+    """The nearest values in `keep` that `k` was made from, walking through the others of `within`. No recursion."""
+    found, seen, stack = set(), set(), list(up.get(k, ()))
+    while stack:
+        a = stack.pop()
+        if a in seen or a not in within:
+            continue
+        seen.add(a)
+        if a in keep:
+            found.add(a)
+        else:
+            stack.extend(up.get(a, ()))
+    return found
+
+
+def _ar_synthetic(st, NN, n, aid, stage):
+    """A box that is no single value: the settings that the same values read, or one line that makes several values."""
+    names = [NN[m]["name"] for m in n["members"]]
+    if n["kind"] == "group":
+        parts = []
+        for m in n["members"]:
+            d = NN[m]
+            hist = next((x["history"] for x in st["decisions"] if x["name"] == d["name"]), [])
+            why = (hist[-1].get("why") if hist else None) or d.get("doc")
+            parts.append("%s = %s%s." % (d["name"], _ar_short(d.get("value"), 120), (" (%s)" % _ar_short(why, 160)) if why else ""))
+        return {"id": aid, "type": "external", "icon": "flag", "label": "Settings", "sublabel": _ar_short(", ".join(names), 28), "stage": stage,
+                "tag": "%d constants" % len(names), "explanation": ("Settings the script fixes, recorded as decisions: " + " ".join(parts))[:1200]}
+    return {"id": aid, "type": "messagebus", "label": "One pass" if n["loop"] else _ar_short(n["name"].capitalize(), 24),
+            "sublabel": "the loop on %s" % n["name"] if n["loop"] else _ar_short("makes " + ", ".join(names), 28), "stage": stage,
+            "explanation": ("Not a value: %s of the script%s makes %s together, each from the same inputs."
+                            % (n["name"], (" (%s)" % _ar_short(n["first"], 80)) if n["first"] else "", ", ".join(names)))[:1200]}
+
+
+def _ar_lineage(st, target):
+    """The data-flow draft for one result, and what was left out of it."""
+    N = st["nodes"]
+    up = {k: [i["key"] for i in (n.get("inputs") or []) if isinstance(i, dict) and i.get("key") in N and N[i["key"]].get("kind") != "count"]
+          for k, n in N.items()}
+    args = {(i["key"], k): i.get("arg") for k, n in N.items() for i in (n.get("inputs") or []) if isinstance(i, dict) and i.get("key")}
+    A, todo = {target["key"]}, [target["key"]]
+    while todo:
+        for a in up[todo.pop()]:
+            if a not in A:
+                A.add(a)
+                todo.append(a)
+    rank = {k: i for i, k in enumerate(st["order"])}
+    last = {}
+    for k in A:
+        if rank.get(k, 0) >= rank.get(last.get(N[k]["name"]), -1):
+            last[N[k]["name"]] = k
+    # plumbing a reader does not name: a local inside a helper function, a path held in a constant, and an earlier
+    # binding of a name the script binds again; the arrows run through them
+    home = (target.get("obs") or {}).get("scope")
+    plumb = {k for k in A if k != target["key"] and _ar_plumbing(N[k], last.get(N[k]["name"]) != k, home)}
+    C = A - plumb
+    up = {k: _ar_through(up, A, C, k) for k in C}
+    A = C
+    NN = dict(N)
+    # settings read by the same values are one box, and values one line makes from the same inputs hang off one box
+    # for that line: a loop that sums three totals from five inputs draws eight arrows, not fifteen
+    readers = {}
+    for b_ in A:
+        for a_ in up[b_]:
+            if N[a_].get("kind") == "decision":
+                readers.setdefault(a_, set()).add(b_)
+    groups = {}
+    for d, rs in readers.items():
+        groups.setdefault(frozenset(rs), []).append(d)
+    for gi, (rs, ds) in enumerate(sorted(groups.items(), key=lambda kv: min(rank.get(d, 0) for d in kv[1]))):
+        if len(ds) < 2:
+            continue
+        ds = sorted(ds, key=lambda d: rank.get(d, 0))
+        g = "group:%d" % gi
+        NN[g] = {"key": g, "name": "Settings", "kind": "group", "members": ds}
+        for b_ in rs:
+            up[b_] = (up[b_] - set(ds)) | {g}
+        up[g], A = set(), (A - set(ds)) | {g}
+    lines = {}
+    for k in A:
+        o = N[k].get("obs") if k in N else None
+        if o and o.get("line") and k != target["key"] and len(up[k]) >= 2:
+            lines.setdefault((o.get("scope"), o["line"], frozenset(up[k])), []).append(k)
+    for (scope, line, ins), ks in sorted(lines.items(), key=lambda kv: kv[0][1]):
+        if len(ks) < 2:
+            continue
+        h = "line:%s:%d" % (scope, line)
+        first = (N[ks[0]].get("src") or "").strip().split("\n")[0]
+        NN[h] = {"key": h, "name": "line %d" % line, "kind": "hub", "members": sorted(ks, key=lambda k: rank.get(k, 0)),
+                 "loop": first.startswith(("for ", "while ", "async for ")), "first": first}
+        up[h] = set(ins)
+        for k in ks:
+            up[k] = {h}
+        A = A | {h}
+    for k in list(A):
+        rank.setdefault(k, min([rank.get(m, 0) for m in NN[k].get("members", ())] or [0]) - 0.5)
+    depth, wait = {}, {k: len(up[k]) for k in A}
+    down = {}
+    for b in A:
+        for a in up[b]:
+            down.setdefault(a, []).append(b)
+    ready = sorted(k for k in A if not wait[k])
+    while ready:  # longest path from a source, in topological order: no recursion, however long the chain
+        k = ready.pop()
+        depth[k] = 1 + max([depth[a] for a in up[k]] or [-1])
+        if (NN[k].get("obs") or {}).get("how") == "wrote" and len(up[k]) == 1:
+            depth[k] -= 1  # a written file sits beside the value it writes
+        for b in down.get(k, ()):
+            wait[b] -= 1
+            if not wait[b]:
+                ready.append(b)
+
+    def dep(k):
+        return depth.get(k, 0)
+
+    D = max(dep(k) for k in A)
+    main, walk = {target["key"]}, [target["key"]]
+    while walk:  # the main path: back from the result, through the deepest input each time (ties: all of them)
+        b = walk.pop()
+        top = max([dep(a) for a in up[b]] or [0])
+        for a in up[b]:
+            if dep(a) == top and a not in main:
+                main.add(a)
+                walk.append(a)
+    stage = {k: (dep(k) if D < _AR_STAGES else round(dep(k) * (_AR_STAGES - 1) / D)) for k in A}
+    below = {k: len(down.get(k, ())) for k in A}
+
+    def worth(k):
+        n = NN[k]
+        return (k == target["key"], k in main, n.get("kind") in ("ref", "decision", "group", "hub") or bool(n.get("protected")), below[k], rank.get(k, 0))
+
+    keep = set()
+    for s in sorted(set(stage.values())):
+        keep |= set(sorted((k for k in A if stage[k] == s), key=worth, reverse=True)[:_AR_ROWS])
+    dropped = sorted(A - keep, key=lambda k: rank.get(k, 0))
+
+    def kept_up(k, _seen):
+        return _ar_through(up, A, keep, k)
+
+    E = {(a, b) for b in keep for a in kept_up(b, set())}
+    succ = {}
+    for a, b in E:
+        succ.setdefault(a, set()).add(b)
+
+    def implied(a, b):  # b is reached from a through another kept value: the direct arrow says nothing more
+        stack, seen = [x for x in succ.get(a, ()) if x != b], set()
+        while stack:
+            x = stack.pop()
+            if x == b:
+                return True
+            if x not in seen:
+                seen.add(x)
+                stack.extend(succ.get(x, ()))
+        return False
+
+    E = sorted((a, b) for a, b in E if not implied(a, b))
+    order = sorted(keep, key=lambda k: (stage[k], rank.get(k, 0)))
+    ids = _ar_ids([(k, NN[k]["name"]) for k in order])
+    budgets = {k for b in st["counts"].get("budgets") or [] for k in [b.get("key")] if k}
+    nodes = []
+    for k in order:
+        n = NN[k]
+        held = k in budgets or bool(n.get("protected"))
+        kind = n.get("kind")
+        typ = ("frontend" if k == target["key"] else "database" if kind == "ref" or (n.get("obs") or {}).get("how") == "wrote"
+               else "external" if kind == "decision" else "security" if held else "backend")
+        if kind in ("group", "hub"):
+            nodes.append(_ar_synthetic(st, NN, n, ids[k], stage[k]))
+            continue
+        why = []
+        if n.get("doc"):
+            why.append("The script says: %s" % _ar_short(n["doc"], 300))
+        if kind == "decision":
+            hist = next((d["history"] for d in st["decisions"] if d["name"] == n["name"]), [])
+            why.append("A setting: %s." % _ar_short(n.get("value"), 200))
+            if hist and hist[-1].get("why"):
+                why.append("Why: %s" % _ar_short(hist[-1]["why"], 300))
+            if len(hist) > 1:
+                why.append("Revised %d times." % (len(hist) - 1))
+        elif kind == "ref":
+            why.append("An input file: %s, fingerprint %s; wf reads it again on every run and notices a change."
+                       % (_ar_short(n.get("location") or n["name"], 200), _ar_short(n.get("fingerprint"), 30)))
+        else:
+            why.append("Recorded value: %s." % _ar_short(((n.get("digest") or {}).get("value") if (n.get("digest") or {}).get("type") != "table"
+                                                           else _ar_value(n)), 300))
+        line = (n.get("obs") or {}).get("line")
+        how = ("made on line %d" % line) if line else ("made by %s" % n["fn"]) if n.get("fn") and kind == "step" else ""
+        if how or n.get("first_run"):
+            why.append(("%s, first in run %s." % (how, n.get("first_run"))).lstrip(", ").capitalize() if how else "First in run %s." % n.get("first_run"))
+        if held:
+            why.append("Held-out data: wf counts each use.")
+        checks = [c["name"] for c in st["checks"] if k in (c.get("on") or [])]
+        if checks:
+            why.append("Checks on it: %s." % ", ".join(checks))
+        node = {"id": ids[k], "type": typ, "label": _ar_short(n["name"], 24), "sublabel": _ar_value(n), "stage": stage[k],
+                "explanation": " ".join(why)[:1200]}
+        if kind == "decision":
+            node["icon"] = "flag"
+        if held:
+            node["tag"] = "held out"
+        if k == target["key"] or k in main and kind == "step" and stage[k] == max(stage.values()):
+            node["emphasis"] = True
+        nodes.append(node)
+    flows = []
+    for a, b in E:
+        label = (NN[b]["name"] if NN[a].get("kind") == "hub" else ", ".join(NN[m]["name"] for m in NN[a]["members"]) if NN[a].get("kind") == "group"
+                 else args.get((a, b)) or NN[a]["name"])
+        f = {"id": "f-%s-%s" % (ids[a], ids[b]), "from": ids[a], "to": ids[b], "label": _ar_short(label, _AR_LABEL),
+             "variant": "emphasis" if a in main and b in main else "dashed" if NN[a].get("kind") in ("decision", "group") else "default"}
+        sample = _ar_sample(NN[a])
+        if sample is not None:
+            f["payload"] = {"summary": _ar_short("%s: %s" % (NN[a]["name"], _ar_value(NN[a])), 240), "sample": sample}
+        flows.append(f)
+    S = sorted(set(stage.values()))
+    labels = {s: "Step %d" % (i + 1) for i, s in enumerate(S)}
+    for s in S:
+        kinds = {{"group": "decision"}.get(NN[k].get("kind"), NN[k].get("kind")) for k in keep if stage[k] == s}
+        if s == S[0]:
+            labels[s] = "Files and settings" if kinds <= {"ref", "decision"} and len(kinds) == 2 else "Files" if kinds == {"ref"} else "Settings" if kinds == {"decision"} else "Inputs"
+    labels[S[-1]] = "Result"
+    remap = {s: i for i, s in enumerate(S)}
+    for node in nodes:
+        node["stage"] = remap[node["stage"]]
+    tv = _ar_short(((target.get("digest") or {}).get("value")), 200) if (target.get("digest") or {}).get("type") != "table" else _ar_value(target)
+    cards = [{"dot": "emerald", "title": "The result", "items": ["%s: %s" % (_ar_short(target["name"], 40), tv)]}]
+    chosen = [NN[m] for k in order for m in (NN[k]["members"] if NN[k].get("kind") == "group" else [k]) if NN[m].get("kind") == "decision"]
+    if chosen:
+        cards.append({"dot": "amber", "title": "What was chosen", "items": ["%s = %s" % (_ar_short(n["name"], 30), _ar_short(n.get("value"), 60)) for n in chosen[:5]]})
+    runs = st["runs"]
+    real = lambda ks: sum(len(NN[k]["members"]) if NN[k].get("kind") == "group" else 0 if NN[k].get("kind") == "hub" else 1 for k in ks)
+    record = ["Drawn by wf from its ledger: %d of the %d values behind %s" % (real(keep), real(A), _ar_short(target["name"], 30)),
+              "%s recorded; the last is run %s" % (_ar_n(len(runs), "run"), runs[-1]["run"] if runs else "-")]
+    if dropped:
+        record.append("Not drawn: %s" % _ar_short(", ".join(NN[k]["name"] for k in dropped), 200))
+    cards.append({"dot": "slate", "title": "Where this came from", "items": record})
+    meta = {"title": _ar_short("Where %s came from" % target["name"], 80), "locale": "en", "output": "lineage.html",
+            "quality_profile": "showcase", "feedback_links": False,
+            "legend": {"entries": {"default": {"label": "Value passed on"}, "emphasis": {"label": "Main path"},
+                                   "dashed": {"label": "Setting read"}, "database": {"label": "File"}}}}
+    path_ids = [ids[k] for k in order if k in main]
+    if len(path_ids) >= 2:
+        meta["views"] = [{"id": "main-path", "label": "Main path", "focus": path_ids, "note": "The longest chain of values that leads to the result."}]
+    doc = {"schema_version": 1, "diagram_type": "dataflow", "meta": meta, "stages": [{"label": labels[s]} for s in S],
+           "nodes": nodes, "flows": flows, "cards": cards}
+    return doc, real(A), dropped
+
+
+def _ar_timeline(st, title):
+    """The runs on a clock, from the time stamps the ledger keeps."""
+    ts = {e["seq"]: e["ts"] for e in st["events"] if e.get("ts") is not None and e.get("seq") is not None}
+    if not ts:
+        return None
+    keys = sorted(ts)
+
+    def at(seq):
+        prior = [s for s in keys if s <= (seq or 0)]
+        t = ts[prior[-1]] if prior else ts[keys[0]]
+        return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + "%03dZ" % int((t % 1) * 1000)
+
+    def eid(*parts):
+        return re.sub(r"[^A-Za-z0-9_-]+", "_", "_".join(str(p) for p in parts))[:60]
+
+    ev, runs = [], st["runs"][-30:]
+    for r in runs:
+        cold = bool(r.get("cold"))
+        ev.append({"id": eid("run", r["run"]), "at": at(r.get("start")), "lane": "runs", "kind": "alert" if r.get("blocked") else "default",
+                   "title": "Run %s%s" % (r["run"], ", cold" if cold else ""),
+                   "detail": ("%s values recomputed and compared" % r.get("n_verified") if cold else "%s computed, %s reused" % (r.get("n_exec"), r.get("n_cached")))
+                   + (". Blocked by %s" % ", ".join(map(str, r["blocked"])) if r.get("blocked") else "")})
+    for c in st["checks"]:
+        was = None
+        for i, h in enumerate(c.get("history") or []):
+            ok = bool(h.get("ok"))
+            if (not ok and was is not False) or (ok and was is False):
+                ev.append({"id": eid("chk", c["name"], i), "at": at(h.get("seq")), "lane": "checks", "kind": "recovery" if ok else "alert",
+                           "title": _ar_short(c["name"], 22), "detail": _ar_short("%s: %s" % ("passes" if ok else "fails", h.get("detail") or ""), 140)})
+            was = ok
+    for d in st["decisions"]:
+        for i, h in enumerate(d.get("history") or []):
+            ev.append({"id": eid("dec", d["name"], i), "at": at(h.get("seq")), "lane": "decisions", "kind": "change",
+                       "title": _ar_short(d["name"], 22), "detail": _ar_short("%s: %s" % ("revised" if h.get("revises") else "decided", h.get("why") or h.get("value")), 160)})
+    for c in st["claims"]:
+        if c.get("live"):
+            ev.append({"id": eid("claim", c["name"]), "at": at(c.get("first_seq") or c.get("seq")), "lane": "claims", "kind": "action",
+                       "title": _ar_short(c["name"], 22), "detail": _ar_short(c.get("text") or "", 200)})
+    ev.sort(key=lambda e: e["at"])
+    lanes = [l for l in (("runs", "Runs"), ("checks", "Checks"), ("decisions", "Decisions"), ("claims", "Claims")) if any(e["lane"] == l[0] for e in ev)]
+    return {"schema_version": 1, "diagram_type": "timeline",
+            "meta": {"title": _ar_short(title, 80), "locale": "en", "output": "runs.html", "quality_profile": "showcase",
+                     "feedback_links": False, "evidence": "observed", "timezone": "UTC"},
+            "lanes": [{"id": a, "label": b} for a, b in lanes], "events": ev}
+
+
+def _ar_answer(st, script, target, claim, lineage, timeline):
+    """The answer page's draft: archify's Markdown (references/explainer-authoring.md), conclusion first."""
+    notes = st.get("notes") or {}
+    question = notes.get("script") or st["meta"].get("title") or ""
+    if not question or question == os.path.basename(script):
+        question = "What does %s find?" % os.path.basename(script)
+    claims = [c for c in st["claims"] if c.get("live")]
+    first = claim or (claims[0] if claims else None)
+    if first:
+        conclusion = _ar_prose(first.get("text") or "")
+    else:
+        tv = (target.get("digest") or {})
+        conclusion = "The result `%s` is %s." % (target["name"], _ar_prose(tv.get("value") if tv.get("type") != "table" else _ar_value(target), 300))
+    runs = st["runs"]
+    L = ["# %s {#answer}" % _ar_prose(question, 160).rstrip("."), "", conclusion, ""]
+    reasons = [c for c in claims if c is not first][:4]
+    for c in reasons:
+        L.append("- %s" % _ar_prose(c.get("text") or "", 300))
+    if reasons:
+        L.append("")
+    last = runs[-1] if runs else {}
+    day = datetime.datetime.fromtimestamp(last.get("ts") or time.time(), datetime.timezone.utc).strftime("%Y-%m-%d")
+    L += ['@answer scope="Recorded by wf · %s · last run %s"' % (_ar_n(len(runs), "run"), last.get("run", "-")), "@meta locale=en",
+          '@source ledger title="wf ledger of %s: %d events in %d runs, %s"' % (os.path.basename(script).replace('"', "'"), len(st["events"]), len(runs), day), ""]
+    if lineage:
+        L += ["## How was `%s` made? {#lineage}" % target["name"], "",
+              "Each box is a value the ledger holds, with the values it was made from.[](source:ledger)", "",
+              '@diagram dataflow id=lineage-flow source=lineage.dataflow.json title="%s"' % lineage["meta"]["title"].replace('"', "'"), ""]
+    if timeline:
+        blocked = [r for r in runs if r.get("blocked")]
+        L += ["## What happened on the way? {#history}", "",
+              ("%d of the %d runs were stopped by a blocking check." % (len(blocked), len(runs))) if blocked else "Every run, check and decision, in the order the ledger timed them.", "",
+              '@diagram timeline id=run-history source=runs.timeline.json title="%s"' % timeline["meta"]["title"].replace('"', "'"), ""]
+    if st["checks"]:
+        ok = [c for c in st["checks"] if c.get("ok")]
+        L += ["## Which checks hold now? {#checks}", "", "%d of %d checks pass." % (len(ok), len(st["checks"])), "",
+              "| Check | What the record says |", "| --- | --- |"]
+        for c in sorted(st["checks"], key=lambda c: (bool(c.get("ok")), not c.get("blocking"))):
+            L.append("| %s%s | %s%s |" % (_ar_prose(c["name"].replace("_", " "), 80), ", blocking" if c.get("blocking") else "",
+                                         _ar_prose(c.get("detail") or ("passes" if c.get("ok") else "fails"), 200), "" if c.get("ok") else " {caution:Flag}"))
+        L.append("")
+    if st["decisions"]:
+        L += ["## What was decided, and why? {#decisions}", "", "| Decision | Value | Reason given |", "| --- | --- | --- |"]
+        for d in st["decisions"]:
+            for h in (d.get("history") or [])[-3:]:
+                L.append("| `%s`, run %s | %s%s | %s |" % (d["name"], h.get("run"), _ar_prose(h.get("value"), 120), " {caution:Revised}" if h.get("revises") else "",
+                                                          _ar_prose(h.get("why") or "not given", 240)))
+        L.append("")
+    name = os.path.basename(script)
+    L += ["## How can I check this page? {#verify}", "",
+          "- [ ] Run `python wf.py verify %s`. It reruns the script in a scratch copy of the folder and compares every result with the record." % name,
+          "- [ ] Run `python wf.py why %s %s` to see where the number came from." % (name, first["name"] if first else target["name"]),
+          "- [ ] Open `monitor.html` for the whole graph of the analysis.", ""]
+    return "\n".join(L)
+
+
+def _ar_find():
+    """archify's command line, where its own installer puts it, or None. ARCHIFY may name archify.mjs or its folder."""
+    for p in [os.environ.get("ARCHIFY")] + [os.path.expanduser(x) for x in _AR_PLACES]:
+        if not p:
+            continue
+        for f in (p, os.path.join(p, "bin", "archify.mjs")):
+            if os.path.isfile(f) and f.endswith(".mjs"):
+                return f
+    return None
+
+
+@command("archify", "write drafts for archify (https://archify.si): a lineage diagram of one result, a timeline of the "
+                    "runs and a one-page answer, read from the ledger; archify turns them into checked pages",
+         arg("script"), arg("--target", help="a claim or a result's name (default: the analysis's answer)"),
+         arg("-o", "--out", help="the folder to write (default: .archify/wf-<script>-<time>/ beside the script)"),
+         arg("--lite", action="store_true", help="also draw them as offline pages with wf's lite renderer (a fallback; archify is recommended)"))
+def cmd_archify(a):
+    path = os.path.abspath(a.script)
+    if not os.path.exists(os.path.join(os.path.dirname(path), ".wf", "ledger.jsonl")):
+        print("wf archify: no record beside %s; run it with wf first" % tty(a.script, 200), file=sys.stderr)
+        return 1
+    st = load_state(path)
+    target, claim = _ar_target(st, a.target)
+    if target is None:
+        print("wf archify: no claim or current result named %s" % tty(a.target or "", 120), file=sys.stderr)
+        return 1
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "-", os.path.splitext(os.path.basename(path))[0]) or "script"
+    out = os.path.abspath(a.out) if a.out else os.path.join(os.path.dirname(path), ".archify",
+                                                            "wf-%s-%s" % (stem, time.strftime("%Y%m%d-%H%M%S")))
+    os.makedirs(out, exist_ok=True)
+    lineage, total, dropped = _ar_lineage(st, target)
+    if len(lineage["nodes"]) < 2:
+        lineage = None
+    q = (st.get("notes") or {}).get("script") or st["meta"].get("title") or os.path.basename(path)
+    timeline = _ar_timeline(st, "%s of %s" % (_ar_n(len(st["runs"]), "run"), os.path.basename(path)) if q == os.path.basename(path) else q)
+    wrote = []
+    for name, doc in (("lineage.dataflow.json", lineage), ("runs.timeline.json", timeline)):
+        if doc:
+            with open(os.path.join(out, name), "w", encoding="utf-8", errors="backslashreplace") as f:
+                json.dump(doc, f, indent=1, ensure_ascii=False)
+            wrote.append(name)
+    with open(os.path.join(out, "answer.archify.md"), "w", encoding="utf-8", errors="backslashreplace") as f:
+        f.write(_ar_answer(st, path, target, claim, lineage, timeline))
+    wrote.append("answer.archify.md")
+    print("wf archify: %d drafts in %s" % (len(wrote), tty(os.path.relpath(out), 200)))
+    if lineage:
+        print("  lineage.dataflow.json  where %s came from: %d boxes for its %d values, %d stages%s"
+              % (tty(target["name"], 60), len(lineage["nodes"]), total, len(lineage["stages"]), "; not drawn: %d" % len(dropped) if dropped else ""))
+    else:
+        print("  no lineage: %s has nothing recorded before it" % tty(target["name"], 60))
+    if timeline:
+        print("  runs.timeline.json     %s, %s" % (_ar_n(len(st["runs"][-30:]), "run"), _ar_n(len(timeline["events"]), "event")))
+    print("  answer.archify.md      the answer page: its first paragraph is the conclusion; write it for the reader")
+    exe = _ar_find()
+    node = exe or "<archify>/bin/archify.mjs"
+    print("finish them with archify, in that folder (its own skill says how to repair a draft it refuses):")
+    for kind, src, page in (("dataflow", "lineage.dataflow.json", "lineage.html"), ("timeline", "runs.timeline.json", "runs.html"),
+                            ("explainer", "answer.archify.md", "answer.html")):
+        if src in wrote:
+            print("  node %s finalize %s %s %s%s --json" % (tty(node, 200), kind, src, page, " --quality showcase" if kind != "explainer" else ""))
+    if not exe:
+        print("archify is not installed: npx -y skills@latest add https://archify.si --skill archify --agent claude-code --global --yes"
+              " (or set ARCHIFY to its archify.mjs)%s" % ("" if a.lite else "; or --lite for wf's own offline fallback pages"))
+    if a.lite:
+        print("wf lite: drawn without archify, in the same folder:")
+        return lite_report(lite_folder(out), out)
+    return 0
+````
+<!-- wf:end -->
+
 ### `wf/monitor.py`
 
 <!-- wf:file wf/monitor.py -->
@@ -7117,7 +8698,7 @@ everything, so every rerun compares each value with the record.
 Observation never changes what the script computes and never makes it fail. Everything the observer does is inside
 a try; a script it cannot instrument runs untouched, recorded as one unit.
 """
-import ast, builtins, collections, functools, glob, io, json, os, re, sys, tempfile, time, tokenize, traceback, types
+import ast, builtins, collections, copy, functools, glob, io, json, os, re, sys, tempfile, time, tokenize, traceback, types
 
 from .base import tty
 from .core import _key, _sha, chash, digest, file_fingerprint, verdict
@@ -7404,17 +8985,43 @@ def _o_comments(text):
     return out
 
 
+_O_TOOL_COMMENT = re.compile(r"(noqa|type:|pylint|pragma|fmt:|isort:|nosec|flake8|mypy:|ruff:|!|-\*-)", re.I)
+
+
 def _o_why(s, comments):
-    """The reason a constant carries in the script: the comment on its line, or the comment lines right above it."""
+    """The reason a statement carries in the script: the comment on its line, or the comment lines right above it.
+    A comment written for a tool (noqa, type: ignore, the #! line) is not a reason."""
     c = comments.get(getattr(s, "end_lineno", None) or s.lineno) or comments.get(s.lineno)
-    if c and not c[1] and c[0]:
+    if c and not c[1] and c[0] and not _O_TOOL_COMMENT.match(c[0]):
         return c[0][:300]
     above, ln = [], s.lineno - 1
     while len(above) < 3 and ln in comments and comments[ln][1]:
         above.append(comments[ln][0])
         ln -= 1
-    text = " ".join(x for x in reversed(above) if re.search(r"[A-Za-z]{3}", x) and not x.startswith("%%"))
+    text = " ".join(x for x in reversed(above) if re.search(r"[A-Za-z]{3}", x) and not x.startswith("%%")
+                    and not _O_TOOL_COMMENT.match(x))
     return text[:300]
+
+
+_O_DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def _o_dump(n):
+    """ast.dump of a node without the docstrings in it (S103). A docstring says what code is for and changes nothing
+    it computes, so it is no part of a code fingerprint: rewording one must not make a result look new."""
+    if not any(isinstance(x, _O_DEFS) and ast.get_docstring(x, clean=False) is not None for x in ast.walk(n)):
+        return ast.dump(n)
+    n = copy.deepcopy(n)  # the tree that runs keeps its docstrings: a script may read __doc__
+    for x in ast.walk(n):
+        if isinstance(x, _O_DEFS) and ast.get_docstring(x, clean=False) is not None:
+            x.body = x.body[1:]
+    return ast.dump(n)
+
+
+def _o_first(doc):
+    """The first paragraph of a docstring on one line: the sentence or two that say what the code is for."""
+    para = (doc or "").strip().split("\n\n")[0]
+    return " ".join(para.split())[:300]
 
 
 def _o_call(name, at, consts, env=True, extra=()):
@@ -7448,11 +9055,16 @@ def _o_plan(tree, text):
     seg = lambda n: ast.get_source_segment(text, n) or ""
     comments = _o_comments(text)
     P = {"scopes": [], "asserts": [], "assert_at": {}, "fnsha": {}, "fnfree": {}, "mutated": set(), "globals": set()}
+    # The author's notes (S103): what the script says about itself, in its own words. Nothing here is checked and
+    # nothing here is part of any key; the readers show it beside the recorded values, named as a note.
+    notes = P["notes"] = {"script": _o_first(ast.get_docstring(tree)), "fns": {}, "names": {}}
     cands = {}
     for n in tree.body:
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             again = n.name in P["fnsha"]
-            P["fnsha"][n.name] = _sha(P["fnsha"].get(n.name, "") + ast.dump(n))[:16]
+            P["fnsha"][n.name] = _sha(P["fnsha"].get(n.name, "") + _o_dump(n))[:16]
+            if _o_first(ast.get_docstring(n)) and len(notes["fns"]) < 200:
+                notes["fns"][n.name] = _o_first(ast.get_docstring(n))
             P["fnfree"][n.name] = P["fnfree"].get(n.name, set()) | _o_read([n]).loads
             plain = isinstance(n, ast.FunctionDef) and not n.decorator_list and not any(
                 isinstance(x, (ast.Yield, ast.YieldFrom, ast.Await)) for x in _o_shallow(n))
@@ -7527,7 +9139,7 @@ def _o_plan(tree, text):
         sc = P["scopes"][sid]
         p = {"kind": kind, "line": s.lineno, "loads": v.loads | ctl, "stores": v.stores, "loop": v.loop,
              "mut": v.mut, "meth": v.meth, "src": (src if src is not None else seg(s))[:2000],
-             "sha": _sha(kind + "".join(ast.dump(x) for x in (nodes if nodes is not None else [s])))[:16],
+             "sha": _sha(kind + "".join(_o_dump(x) for x in (nodes if nodes is not None else [s])))[:16],
              "fn": _o_callee(s) if kind == "stmt" else kind, "calls": [], "live": frozenset(),
              "free": frozenset(free - (sc["locals"] if sid else set())), "fp": {f: P["fnsha"][f] for f in sorted(fns)},
              "texts": v.texts[:20], "reader": any(_O_READER.search(c) for c in v.calls), "has_call": bool(v.calls),
@@ -7621,6 +9233,10 @@ def _o_plan(tree, text):
                 k, p = point(sid, s, "stmt", ctl)
                 sites(sid, k, [s], s)
                 setting(sid, s, p)
+                if sid == 0 and not isinstance(s, ast.Expr) and len(notes["names"]) < 200:
+                    why = _o_why(s, comments)  # a comment on a top-level assignment is a note on what it assigns
+                    for name in sorted(p["stores"]) if why else ():
+                        notes["names"][name] = why
                 out.append(_o_stmt(_O_HOOK, s, [sid, k]))
         return out
 
@@ -8856,6 +10472,29 @@ def _fn_src(fn):
         return repr((c.co_code, c.co_consts)) if c is not None else "<%s %s>" % (type(fn).__name__, _fn_name(fn))
 
 
+@functools.lru_cache(maxsize=4096)
+def _undoc(src):
+    """A function's source without the docstrings in it, as its key holds it (S106): a docstring says what the code is
+    for and changes nothing it computes, so rewording one recomputes nothing. Only whole lines are taken out, and only
+    where code follows, so the text of a function that has no docstring is the text it always was. Cached by text: a
+    long analysis calls a few functions many times, and each parse costs (S25)."""
+    try:
+        tree = ast.parse(src)
+    except (SyntaxError, ValueError):
+        return src
+    lines, drop = src.split("\n"), set()
+    for n in ast.walk(tree):
+        if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) or len(n.body) < 2:
+            continue
+        d = n.body[0]
+        if isinstance(d, ast.Expr) and isinstance(d.value, ast.Constant) and isinstance(d.value.value, str) \
+                and d.end_lineno is not None and d.end_lineno <= len(lines):
+            a, b = d.lineno - 1, d.end_lineno - 1
+            if not lines[a].encode("utf-8")[:d.col_offset].strip() and not lines[b].encode("utf-8")[d.end_col_offset:].strip():
+                drop.update(range(a, b + 1))
+    return "\n".join(l for i, l in enumerate(lines) if i not in drop) if drop else src
+
+
 def _is_wf_own(path):
     """A file of wf itself: the single-file wf.py, or a file of the wf package. Never part of a key, so upgrading wf
     beside a script recomputes nothing."""
@@ -9130,9 +10769,10 @@ def _fingerprint(fn, seen=None, warn=None, hs=None):
             _mod_fp(m, seen, warn)  # an object of a class from a local module: that module's source
         return seen, warn, hs
     qual = str(getattr(fn, "__qualname__", "fn")).split(".<locals>.")[-1]
-    seen[id(fn)] = [qual, _fn_src(fn)]
-    if not (str(code.co_filename).startswith("<wf-cell") or _is_local_file(code.co_filename)):
-        return seen, warn, hs  # a library function: its source; its package's version is recorded per run
+    own = str(code.co_filename).startswith("<wf-cell") or _is_local_file(code.co_filename)
+    seen[id(fn)] = [qual, _undoc(_fn_src(fn)) if own else _fn_src(fn)]
+    if not own:
+        return seen, warn, hs  # a library function: its source as it is; its package's version is recorded per run
     dfl, kwd = getattr(fn, "__defaults__", None) or (), getattr(fn, "__kwdefaults__", None) or {}
     if dfl or kwd:
         pos = code.co_varnames[:code.co_argcount][len(code.co_varnames[:code.co_argcount]) - len(dfl):]
@@ -10091,6 +11731,24 @@ def _plain(text):
         return False
 
 
+def _obs_notes(ob, script):
+    """The author's notes of this run, when they are not the ones last recorded for this script (S103): the script's
+    docstring, each function's, and the comment on each top-level assignment. A note that was taken out is recorded
+    as taken out, so the readers never show words the script no longer holds."""
+    if ob is None:
+        return None
+    now = {k: v for k, v in (ob.P.get("notes") or {}).items() if v}
+    mine, last = set(), {}
+    for e in S.events:
+        if not isinstance(e, dict):
+            continue
+        if e.get("t") == "run_start" and e.get("script") == script:
+            mine.add(e.get("run"))
+        elif e.get("t") == "run_end" and e.get("run") in mine and isinstance(e.get("notes"), dict):
+            last = e["notes"]
+    return now if now != last else None
+
+
 def _exec_observed(path, text, argv, cold, quiet, here, before, skip, i0, n_notes, passive=None):
     """A plain script (wf/observe.py): run as python runs it, then a line or two on what was recorded. No cache, no
     monitor page written beside the script, no verdict line: the script was not asked for anything. `passive` is
@@ -10117,7 +11775,8 @@ def _exec_observed(path, text, argv, cold, quiet, here, before, skip, i0, n_note
               % tty(k, 80) for k in sorted(S.overrides)]
     S.say += ["  warning: " + tty(x, 300) for x in S.notes[n_notes:]]
     n_bad = len(ob.unsettled()[0]) if ob is not None else 0  # differences in what the run leaves behind
-    _log("run_end", status="error" if err else "ok", packages=_packages() or None, left=S.mem.leaving(not err) or None)
+    _log("run_end", status="error" if err else "ok", packages=_packages() or None, left=S.mem.leaving(not err) or None,
+         notes=_obs_notes(ob, os.path.basename(path)))
     if passive is not None:
         said = observe_report(ob, S.run, cold, err, passive=True, told=told)
         if said:
@@ -11058,7 +12717,7 @@ def cmd_gc(a):
 """Command line: `python -m wf <command> script.py ...`, or `python wf.py ...` for the single-file build."""
 import argparse, os, sys, tempfile, time, traceback
 
-from . import brief, export, kernel, monitor, query  # noqa: F401  importing a module registers its commands
+from . import archify, brief, export, kernel, lite, monitor, query  # noqa: F401  importing a module registers its commands
 from .base import COMMANDS, VERSION, WfError, tty
 
 
@@ -11226,6 +12885,7 @@ h1{font:600 22px/1.25 var(--sans);margin:4px 0 8px;text-wrap:balance}
   <p class="eyebrow" id="m-eyebrow"></p>
   <h1><span id="m-title"></span> <span class="pill" id="m-status"></span></h1>
   <p class="note" id="m-note" hidden><span class="chip">Sample data</span> <span id="m-note-text"></span></p>
+  <p class="note" id="m-doc" hidden><span class="chip">The script says</span> <span id="m-doc-text"></span></p>
   <p class="live" id="m-live" hidden>A run is open. This page reloads every two seconds until it ends.</p>
   <details class="env" id="m-env" hidden><summary id="m-env-sum"></summary><div id="m-env-body"></div></details>
   <dl class="stats" id="stats"></dl>
@@ -11836,6 +13496,7 @@ function renderDetail() {
     const users = G.filter(x => x.n && (x.n.inputs || []).some(i => i.key === n.key));
     if (users.length) h += '<h3>Taken by</h3><p class="row">' + users.map(x => nlink(x.id)).join(' ') + '</p>';
   } else {
+    if (n.doc) h += `<h3>Author's note</h3><p style="margin:2px 0">${esc(n.doc)}</p><p class="k">The script's own words about this value. wf records them and does not check them.</p>`;
     h += declaredHTML(planFor(n.var));
     h += '<h3>What went in</h3><ul class="plain">' + ((n.inputs || []).length || Object.keys(n.params || {}).length ? '' : '<li class="k">Nothing.</li>') +
       (n.inputs || []).map(i => `<li><span class="mono k">${esc(i.arg)}</span> ${nlink(i.key)} <span class="k">${esc(gById.get(i.key) ? subLabel(gById.get(i.key), {}) : '')}</span></li>`).join('') +
@@ -11911,6 +13572,7 @@ function renderHeader() {
   }
   $('#m-status').textContent = pill[0]; $('#m-status').className = 'pill ' + pill[1];
   if (m.note) { $('#m-note').hidden = false; $('#m-note-text').textContent = m.note; }
+  if (m.doc) { $('#m-doc').hidden = false; $('#m-doc-text').textContent = m.doc; }
   $('#m-live').hidden = !(m.live && m.status === 'running');
   const env = m.env && typeof m.env === 'object' ? m.env : null;
   if (env) {
@@ -13382,13 +15044,13 @@ One owner per file (plan section 10, rule 2). The package is `wf/`; `python -m w
 | Lead | `wf/base.py` (version, verbs, `WfError`, command registry, `_parse_sets`), `wf/island.py` (`load_state`), `wf/cli.py`, `wf/__init__.py`, `wf/__main__.py`, `contracts/**`, `demo/**`, `tests/__init__.py`, `tests/helpers.py`, `tests/schemacheck.py`, `tests/run_ipynb.py`, `tests/test_contracts.py`, `tests/test_scenarios.py`, `tests/test_layout.py`, `tests/test_hardening.py`, `tests/fixtures/**`, `tools/freeze_fixtures.py`, `tools/split.py`, `tools/plan_appendix.py` |
 | A kernel | `wf/core.py`, `wf/ledger.py`, `wf/kernel.py`, `wf/cells.py`, `wf/derive.py`, `wf/observe.py`, `tests/test_kernel_*.py` |
 | B monitor | `wf/monitor.py`, `wf/monitor.template.html`, `tests/browser/**`, `tests/test_monitor_*.py` |
-| C export | `wf/export.py`, `wf/shim.py`, `tests/test_export_*.py` |
+| C export | `wf/export.py`, `wf/archify.py`, `wf/lite.py`, `wf/shim.py`, `tests/test_export_*.py`, `tests/test_archify.py` |
 | D query | `wf/query.py`, `wf/brief.py`, `tests/test_query_*.py` |
 | E packaging | `skills/wf/**`, `.specs/wf/**`, `tools/package.py`, `tools/check_skills.py`, `dist/wf.py`, `tests/test_package.py` |
 
 Every file the plan carries has exactly one owner here and in plan section 10 (`tests/test_package.py` checks both tables). `tests/test_hardening.py` holds every package's hardening tests, so the lead owns it.
 
-Import graph (acyclic; a module imports only from modules before it): `base`, `core`, `ledger`, `cells`, `derive`, `shim`, `island`, `query`, `brief`, `export`, `monitor`, `observe`, `kernel`, `cli`.
+Import graph (acyclic; a module imports only from modules before it): `base`, `core`, `ledger`, `cells`, `derive`, `shim`, `island`, `query`, `brief`, `export`, `lite`, `archify`, `monitor`, `observe`, `kernel`, `cli`.
 
 `island.load_state(script)` opens the ledger beside the script and returns the derived state plus `meta`, `plan` and `export.shim`. `monitor.build_island(script)` adds `ask`; `monitor.render(island)` returns the page; `monitor.view(script)` writes it. Status, submit, queries and export read `load_state`.
 
@@ -13406,7 +15068,7 @@ What `tools/package.py` writes from modules that keep these rules (the header an
 
 A module adds a command with `@command(name, help, arg(...), ...)` from `base.py`. The function takes the parsed arguments and returns an exit code. `cli.main` builds argparse from the registry, so each owner edits only its own module. Exit codes: 0 ok; 1 a cell failed, or the command could not do what was asked; 2 `--strict`, `--cold` or `submit` failed; 3 another run holds the lock (section 9). `run` is the exception: its exit status is the script's own (section 20). Plan 4.11 states them command by command, as the tool behaves (section 18).
 
-Commands by owner: A `run hook exec verify plan status log submit review apply gc`; B `view`; C `export`; D `why trace show diff lessons find graph brief`.
+Commands by owner: A `run hook exec verify plan status log submit review apply gc`; B `view`; C `export`; D `why trace show diff lessons find graph brief`; `archify` (section 21), `lite` (section 22).
 
 Kernel command rules (A2):
 
@@ -13451,6 +15113,7 @@ S28 compares the page's answer, from a test hook `window.wfReplayState(k)` retur
 | `run_start` | `env` | `{"python", "platform", "wf"}` versions (gaps 3, 5) |
 | `run_end` | `packages` | `{name: version}` of the packages the script had imported when the run ended (gaps 3, 5) |
 | `run_end` | `left` | Section 5 |
+| `run_end` | `notes` | (S103 to S105, section 20) Observed runs: `{script, fns: {name: text}, names: {name: text}}`, the author's notes, written when they differ from the last ones recorded for this script; `{}` when the last of them was taken out |
 | `cell` | `warnings` | What name analysis cannot see in this cell: `import *`, `globals()`, `exec`, attribute or item assignment to a name bound in another cell (gap 9). A look cell with warnings is never skipped from cache (A2): it may bind names that later cells read. (A3) An assignment, augmented assignment or `del` of an attribute or item of `builtins` (or `__builtins__`, or an alias from `import builtins as b`), and `setattr`/`delattr` on it, warns `changes builtins (<name>), which every cell reads without name analysis seeing it`; such a cell is included in every notebook slice that reaches past it (section 10). |
 | `cell` | `binds` | (A3) A walrus target inside a comprehension (`[H := x for x in xs]`) is a binding of the cell, as Python makes it one of the enclosing scope, so a later cell that reads `H` depends on it. |
 | `cell` | `error` | (A3) `<Exception>: <message>` for any exception, `KeyboardInterrupt` and `SystemExit` included (the run ends in error, the command exits 1); a `SyntaxError` inside a cell adds ` (cell <i> line <n>)`. The cell's `stdout` ends with `error: ...` and one `  at cell <i> line <n>: <line>` per frame in a cell or local module (at most 8); the report prints the error and the innermost of those lines, never a Python traceback. |
@@ -13697,7 +15360,7 @@ The behavior experiment found that a short analysis done with the skill cost 1.6
 - **A check whose predicate raised says what it was given (S85).** The detail is `predicate raised KeyError: 'distinct'`, and for a lookup that failed (`LookupError`, `AttributeError`, `TypeError`) it goes on `; it was given {...}` with the view as JSON, cut to 200 characters (`core.pred_error`, in the block notebooks inline, so the notebook's detail is the same). Agents guessed a field a table's view does not hold, or read a dict's field as an attribute, and the fix was a second guess; with the view in the message it is written from what is there.
 - **The experiment's prompt (`experiments/behavior/run.py`).** Arm B's prompt adds one neutral sentence in every part (`Use the wf skill for this audit.`). The first experiment's sentences for recall and audit said to ask the ledger; with a page that prints the record as it loads, that asks for the same text twice. They are kept as `--skill-line v1`, and the results state which sentence a table used.
 
-## 20. Observed runs: a plain script, recorded from outside (S87 to S102)
+## 20. Observed runs: a plain script, recorded from outside (S87 to S106)
 
 Section 19 removed the turns the skill added. What was left is what the skill asks of the author: a guide of 7,700 characters read once and carried on every turn after, 12 to 17 verb calls in a script, a run report twice as long as python's, and a script that plain `python` cannot run. Twenty-four probes of the verbs against ordinary Python (`experiments/behavior/results/README.md`) found twelve places where a script that is fine under `python` hangs, fails or records nothing under `wf exec`. This section is the answer to both: wf records a normal Python script as it runs, and the verbs are for the three things observation cannot give (a check that blocks, a counted budget on protected data, a sentence filled in from results).
 
@@ -13733,7 +15396,39 @@ Keys: `_key("obs", name, call context, sha of the statement, sorted inputs, sort
 
 **Reading an observed record (S90, S94).** The brief says in one line that this is a plain script, counts results, files written, asserts and settings, lists each result with the names it was computed from and its line, then `input files, and what was computed from each` (for each file the runs that read it, what it feeds now, and what it fed in earlier runs that it no longer feeds), how many times the script changed between runs, and whether reruns reproduced. `why` and `show` give the statement and its line where a script of verbs gives a call; the order rule (4.6) has nothing to say of a result no verb protected, and its line is left out. `lessons` pairs each result with the version just before a revision, so a change made in an earlier run is not put down to it (S90). `verify` counts as new only a key the record does not hold, and like `exec --cold` it fails only for an alarm: with notes alone it says `verified: what the run leaves behind came out the same (N of M values on the way did not: above)`. A written file's difference is worded by its first line that differs. `plan` says the script declares nothing. A value bound inside a function the flow called and carried out into a value of the caller is not listed as a result: it is how the caller's value was made, and `why` shows it; a function whose values reach nobody (a `main()`) has its values listed (`brief._b_inner`, S94). When the script changed between runs, the brief says what each change did, from the runs alone (`brief._b_changes`, S99): for two versions in a row, each at its last run that ended ok, the statements that are not what they were with the old and the new value, what moved with no change of its own, the names that left the script with what they held and the files they rested on, and the names that are new. That is the history of a script nobody annotated: a specification changed after the first estimate is in it, and so is a number computed once from held-out data and then left out.
 
+**The author's notes (S103 to S105).** A plain script says what it is for in its own words, and the record keeps them: the first paragraph of the script's docstring, the first paragraph of each top-level function's or class's docstring, and the comment on a top-level assignment (on its line, or the comment lines right above it; a comment written for a tool, such as `noqa` or `type: ignore`, is not one). Each is cut at 300 characters, and at most 200 of each kind are kept. They are written as `notes` on `run_end`, only when they are not the ones last recorded for that script, so a note that was reworded or taken out is recorded as such. `derive` gives every result its note as `doc` (the comment on its name, else the docstring of the function that made it, else of the function it sits in), shows a setting's comment as it reads now in place of the `why` first recorded, and returns the three maps as `notes`; `meta.doc` is the script's. The brief prints the script's note in one line and each result's after ` # `, `wf show` prints `note:`, the page shows "Author's note" in a value's panel. A note is the author's statement and nothing checks it: every reader names it as a note, apart from what was recorded. No note is part of a key. A docstring is left out of the code fingerprint of the function or class that holds it (`observe._o_dump`), so rewording one, adding one or taking one out leaves every result `as recorded` (S103); before 0.3.1 an edited docstring made every result of its function look new. A record made by 0.3.0 therefore sees the results of functions that have a docstring as new once, on the first run under 0.3.1. A script of verbs follows the same rule (S106): a step's fingerprint is the source text of its function without the lines of its docstrings (`kernel._undoc`), so a reworded docstring recomputes nothing; the text of a function that has no docstring is what it always was, and a step whose function has one is computed once more on the first run under 0.3.1.
+
 **What observation does not see.** A value inside a loop or a comprehension is not a node of its own, only what the statement leaves behind. A function passed as a value, decorated, recursive, or called a fifth time is one step of its caller. Lineage is by name: two names for one object are followed, a field of an object is not told from the object. A file read by native code is found only when a statement of the script holds its path (S102); what a tool of another folder read is not recorded at all, only the files it left, when a recorded script reads them (S101). A database, the network, the clock and an unseeded generator are outside the record, which is what a rerun's comparison is for. Three things a script can see of being recorded: `.wf/` when it lists the hidden entries of its own folder, the four `__wf` names when it lists its own globals, and eleven frames less before the recursion limit. A script that needs a check to block, a counted budget or a claim uses the verbs.
+
+## 21. Drafts for archify (S107 to S110)
+
+Pages for people are drawn by archify (https://archify.si, Apache-2.0, Node 18 or later), which validates each page, lays it out and checks it in a real browser. wf only writes its drafts, from the ledger alone: `wf archify script.py [--target NAME] [-o DIR]` (module `archify.py`) writes into `.archify/wf-<script>-<YYYYmmdd-HHMMSS>/` beside the script, archify's own folder convention, and prints the `finalize` commands to run there. wf needs no archify to write them, never runs Node, and never reads the cache.
+
+| File | What it holds |
+| --- | --- |
+| `lineage.dataflow.json` | archify `dataflow` at `quality_profile: showcase`: the values a result was made from. Default target: the live confirmatory claim's result, else the first live claim's, else the last file the script wrote, else its last result. |
+| `runs.timeline.json` | archify `timeline`, `evidence: observed`, UTC: the last 30 runs, each check's failures and recoveries, each decision, each live claim. |
+| `answer.archify.md` | archify Explainer Markdown: the question (the script's docstring, S103, else its title), the conclusion (the claim's text, else the result's value), up to four other claims, then panels that embed both diagrams by `@diagram ... source=`, the checks, the decisions and a checklist that reruns it with `wf verify`. |
+
+How a lineage is drawn:
+
+- archify allows 2 to 5 stages of at most 5 boxes. A stage is the longest path from a source, scaled to five when the chain is longer; within a stage the boxes kept are the target, the longest path to it, files, settings and held-out data, then the values most others are made from. What is left out is named in a card, and the arrows run through it.
+- Plumbing is drawn through, not as a box: an earlier binding of a name the script binds again, a local or argument of a helper function (an observed value whose scope is a function other than the one the result is made in, so a script that works inside `main()` keeps `main`'s values), and a constant that only holds a path.
+- Settings read by the same values are one Settings box. Values that one line makes from the same inputs hang off one box for that line ("One pass" for a loop). A written file sits in the stage of the value it writes. An arrow implied by a longer path is dropped.
+- Each box's explanation (archify's Explain) is the author's note, the recorded value, where it was made, its checks, and for held-out data that wf counts each use. A flow carries a bounded sample of its source as its payload: a table's column names, or a value of up to 1,500 characters of JSON.
+- Ids are archify ids (`^[a-zA-Z][a-zA-Z0-9_-]*$`), unique; every flow has a label of at most 17 characters; no graph walk recurses, so a chain of any length is drawn.
+
+## 22. The lite renderer: a fallback for archify (S111 to S113)
+
+We recommend archify for every page people rely on. Where it cannot be installed, `wf lite FOLDER...` (module `lite.py`), or `wf archify --lite`, draws the drafts of section 21 as offline pages beside them: `lineage.lite.html`, `runs.lite.html`, `answer.lite.html`. The module is written from scratch for wf, from the draft files wf writes, and holds no archify code, template, styling or name beyond the plain statement on every page that archify is recommended and that wf is not affiliated with or endorsed by it. archify's licence (Apache-2.0) grants no trademark rights, so the renderer is called the lite renderer, never archify.
+
+- **Offline.** Each page is one file: its own CSS and script, a Content-Security-Policy of `default-src 'none'`, no fetch, no font file. Light and dark follow the reader's setting; motion is a fade that `prefers-reduced-motion` turns off.
+- **Layout in Python, before the page exists.** Boxes keep their draft stage; within a stage, boxes made one from another stay together in that order, and others sit beside what they are made from. Rows no box uses are dropped. Lines are straight segments at right angles: each leaves a box into its own track in the gap after the stage, lines from one box into the same gap share one trunk, a flow that skips stages runs along an empty row or through the corridor between two rows, and a flow inside a stage runs straight down or round the right of the stage.
+- **The check is the layout's own.** With every coordinate known, the renderer reports a box over a box, a line through a box, two lines along the same stretch, and a label over a box or another label. When two lines would share a stretch it moves one, one change a pass, up to 16 passes. A label that fits nowhere is left off the drawing and kept in the arrow's tooltip and detail; the command prints how many.
+- **What a click shows.** A box: what it is, the draft's explanation, what it was made from and what uses it. An arrow: the payload summary and sample. An event: its time, lane and detail. A view of the draft (`meta.views`, the main path) is a button that dims the rest.
+- **The answer page** reads the subset of archify's Explainer Markdown that wf writes: a title with `{#id}`, a conclusion paragraph, reasons, `@answer scope=`, `@source`, `@diagram dataflow|timeline ... source=` (drawn inline from the named file beside the draft), pipe tables with `{caution:...}` badges, checklists, inline code, bold and links (http, https, a fragment or a relative path; any other link is text). Everything else in the draft is text, escaped; another `@` directive is named as not drawn.
+- **Exit code** 0 when every page was drawn with no finding; 1 for a folder without drafts or a page with a finding, which is still written.
+
 ````
 <!-- wf:end -->
 
@@ -13781,7 +15476,17 @@ Keys: `_key("obs", name, call context, sha of the statement, sorted inputs, sort
     "title": {"type": "string"},
     "note": {"type": "string"},
     "left": {"type": "object", "additionalProperties": {"anyOf": [{"$ref": "#/$defs/key"}, {"type": "null"}]}},
-    "packages": {"type": "object", "additionalProperties": {"type": "string"}}
+    "packages": {"type": "object", "additionalProperties": {"type": "string"}},
+    "notes": {
+     "description": "Observed runs (S103): the author's notes (the script's docstring, each function's, the comment on each top-level assignment), written when they differ from the last ones recorded for this script.",
+     "type": "object",
+     "properties": {
+      "script": {"type": "string"},
+      "fns": {"type": "object", "additionalProperties": {"type": "string"}},
+      "names": {"type": "object", "additionalProperties": {"type": "string"}}
+     },
+     "additionalProperties": false
+    }
    },
    "additionalProperties": false
   },
@@ -14270,6 +15975,10 @@ Keys: `_key("obs", name, call context, sha of the statement, sorted inputs, sort
      "type": "string",
      "pattern": "^[0-9a-f]{12,64}$",
      "description": "sha256 of the current script text, first 32 hex. A patch from the page names it, so wf apply can refuse a stale patch."
+    },
+    "doc": {
+     "description": "The script's docstring, first paragraph (S103); null when it has none.",
+     "type": ["string", "null"]
     }
    },
    "additionalProperties": false
@@ -14614,6 +16323,17 @@ Keys: `_key("obs", name, call context, sha of the statement, sorted inputs, sort
    "type": "array",
    "items": {"type": "string"},
    "description": "(build, A2) What derive found wrong with the ledger: lines skipped or normalised, a seq that does not strictly increase, reviews written by a running script (ignored)."
+  },
+  "notes": {
+   "description": "The author's notes as the script last held them (S103): its docstring, each function's, and the comment on each top-level assignment. The script's own words: recorded, never checked, and no part of any key.",
+   "type": "object",
+   "required": ["script", "fns", "names"],
+   "additionalProperties": false,
+   "properties": {
+    "script": {"type": "string"},
+    "fns": {"type": "object", "additionalProperties": {"type": "string"}},
+    "names": {"type": "object", "additionalProperties": {"type": "string"}}
+   }
   }
  },
  "$defs": {
@@ -14706,7 +16426,11 @@ Keys: `_key("obs", name, call context, sha of the statement, sorted inputs, sort
     "tag": {"enum": ["confirmatory", "exploratory"]},
     "tag_why": {"type": "string"},
     "checks": {"type": "array", "items": {"type": "string"}},
-    "reviews": {"type": "array", "items": {"$ref": "#/$defs/review"}}
+    "reviews": {"type": "array", "items": {"$ref": "#/$defs/review"}},
+    "doc": {
+     "description": "The author's note on this value (S103): the comment on its assignment, else the docstring of the function that made it. Absent when the script says nothing.",
+     "type": "string"
+    }
    },
    "additionalProperties": false
   },
@@ -14735,10 +16459,11 @@ The acceptance tests as the repository has them. Section 11 states every scenari
 
 | Test file | Covers | Tests | Skip without the repository |
 |---|---|---|---|
+| `tests/test_archify.py` | S107 to S113 | 8 | 0 |
 | `tests/test_contracts.py` | the schemas; replay at every ledger position equals derive (4.6) | 8 | 5: `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl`, `tests/fixtures/poc/notebooks` |
 | `tests/test_export_scenarios.py` | S6, S34 to S36 | 4 | 0 |
 | `tests/test_hardening.py` | one test per hardening rule: S44 to S59 (round 1), then round 2 and the architecture review | 47 | 1: `skills/wf/SKILL.md` |
-| `tests/test_kernel_observe.py` | S87, S88, S90 to S102 | 16 | 0 |
+| `tests/test_kernel_observe.py` | S87, S88, S90 to S106 | 20 | 0 |
 | `tests/test_kernel_scenarios.py` | S18 to S27, S69 | 11 | 0 |
 | `tests/test_layout.py` | the packaging rules (4.13), on every module | 3 | 0 |
 | `tests/test_monitor_browser.py` | S28 to S33 | 7 | 7: `tests/fixtures/large/island.json.gz`, `tests/fixtures/poc/island.json`, `tests/fixtures/poc/ledger.jsonl` |
@@ -15429,6 +17154,256 @@ def main():
 
 if __name__ == "__main__":
     main()
+````
+<!-- wf:end -->
+
+### `tests/test_archify.py`
+
+<!-- wf:file tests/test_archify.py -->
+````python
+"""S107 to S113: drafts for archify (contracts section 21), written from the ledger by `wf archify`, and the lite
+renderer that draws them without archify (section 22).
+
+Every test reads the drafts as archify would: the rules archify states for a data-flow diagram (2 to 5 stages, at most
+5 boxes in each, ids it accepts, a label on every flow) are checked here without archify. S110 runs archify itself,
+when ARCHIFY names its archify.mjs and Node is on the path; otherwise it is skipped.
+
+Run: python -m unittest tests.test_archify        (WF_CMD chooses the wf under test, see tests/helpers.py)
+"""
+import json, os, re, shutil, subprocess, unittest
+
+from tests.helpers import copy_demo, tmpdir, wf
+
+ORDERS = "day,region,amount\n2026-07-01,N,10\n2026-07-02,S,5\n2026-06-30,N,99\n2026-07-03,N,2.5\n"
+PLAIN = '''"""What did each region sell in the quarter?"""
+import csv, json
+from pathlib import Path
+
+HERE = str(Path(__file__).parent)
+START = "2026-07-01"  # the first day of the quarter
+REGIONS = ["N", "S"]  # the regions reported
+
+
+def load(path):
+    """Reads the orders, one dict a row."""
+    with open(path) as f:
+        rows = list(csv.DictReader(f))
+    return rows
+
+
+orders = load(HERE + "/orders.csv")
+total = 0.0
+by_region = {r: 0.0 for r in REGIONS}
+for row in orders:
+    if row["day"] >= START and row["region"] in REGIONS:
+        total += float(row["amount"])
+        by_region[row["region"]] += float(row["amount"])
+answer = {"total": total, "by_region": by_region}
+with open(HERE + "/answer.json", "w") as f:
+    json.dump(answer, f)
+'''
+ID = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*$")
+
+
+def plain():
+    d = tmpdir("arplain")
+    with open(os.path.join(d, "orders.csv"), "w") as f:
+        f.write(ORDERS)
+    with open(os.path.join(d, "analysis.py"), "w") as f:
+        f.write(PLAIN)
+    rc, out = wf(d, "run", "analysis.py")
+    assert rc == 0, out
+    return d
+
+
+def drafts(d, *extra):
+    rc, out = wf(d, "archify", "analysis.py", "-o", "drafts", *extra)
+    assert rc == 0, out
+    o = os.path.join(d, "drafts")
+    def read(n):
+        with open(os.path.join(o, n), encoding="utf-8") as f:
+            return f.read()
+
+    return out, json.loads(read("lineage.dataflow.json")), json.loads(read("runs.timeline.json")), read("answer.archify.md")
+
+
+class Drafts(unittest.TestCase):
+    def shape(self, df):
+        """The rules archify states for a data-flow diagram, checked without archify."""
+        self.assertEqual((df["schema_version"], df["diagram_type"]), (1, "dataflow"))
+        self.assertTrue(df["meta"]["output"].endswith(".html"))
+        self.assertEqual(df["meta"]["quality_profile"], "showcase")
+        self.assertNotIn("animation", df["meta"])  # archify: motion is on by default; omit it
+        self.assertTrue(2 <= len(df["stages"]) <= 5, df["stages"])
+        ids = [n["id"] for n in df["nodes"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for n in df["nodes"]:
+            self.assertRegex(n["id"], ID)
+            self.assertIn(n["type"], ("frontend", "backend", "database", "cloud", "security", "messagebus", "external"))
+            self.assertTrue(0 <= n["stage"] < len(df["stages"]))
+            self.assertLessEqual(len(n.get("explanation", "")), 1200)
+        for s in range(len(df["stages"])):
+            self.assertLessEqual(sum(1 for n in df["nodes"] if n["stage"] == s), 5)
+        for f in df["flows"]:
+            self.assertIn(f["from"], ids)
+            self.assertIn(f["to"], ids)
+            self.assertTrue(1 <= len(f["label"]) <= 17, f["label"])
+        return {n["label"]: n for n in df["nodes"]}
+
+    def test_S107_a_study_of_verbs_draws_the_claim_it_confirms(self):
+        d = copy_demo()
+        out, df, tl, md = drafts(d)
+        boxes = self.shape(df)
+        target = [n for n in df["nodes"] if n["type"] == "frontend"]
+        self.assertEqual(len(target), 1)  # the confirmatory claim's result, drawn as the answer
+        self.assertIn("finalize dataflow lineage.dataflow.json lineage.html", out)
+        self.assertTrue(any(n.get("tag") == "held out" for n in boxes.values()), sorted(boxes))  # the held-out split, marked
+        self.assertTrue(any(f.get("payload") for f in df["flows"]))  # a sample of what flows, from the record
+        self.assertEqual([e["at"] for e in tl["events"]], sorted(e["at"] for e in tl["events"]))
+        self.assertTrue(all(e["at"].endswith("Z") for e in tl["events"]))
+        self.assertIn("runs", [l["id"] for l in tl["lanes"]])
+        rc, again = wf(d, "archify", "analysis.py", "--target", "no_such_name", "-o", "x")
+        self.assertEqual(rc, 1)
+        self.assertIn("no claim or current result named", again)
+
+    def test_S108_plumbing_is_drawn_through_and_a_loop_is_one_box(self):
+        d = plain()
+        _out, df, _tl, _md = drafts(d)
+        boxes = self.shape(df)
+        names = [n["label"] for n in df["nodes"]]
+        self.assertNotIn("HERE", names)  # a constant that only holds a path
+        self.assertNotIn("rows", names)  # a local inside a helper function
+        self.assertEqual(names.count("total"), 1)  # `total = 0.0` and the total after the loop: one box
+        self.assertTrue(any(n["type"] == "messagebus" for n in df["nodes"]), names)  # the loop that makes the totals
+        self.assertIn("answer.json", boxes)
+        self.assertEqual(boxes["answer.json"]["stage"], boxes["answer"]["stage"])  # a written file sits beside its value
+        self.assertIn("START = 2026-07-01 (the first day of the quarter)", boxes["Settings"]["explanation"])  # settings read together: one box, notes kept
+        self.assertIn("An input file: orders.csv, fingerprint sha256:", boxes["orders.csv"]["explanation"])
+        ids = {n["label"]: n["id"] for n in df["nodes"]}
+        main = {(f["from"], f["to"]) for f in df["flows"] if f["variant"] == "emphasis"}
+        self.assertIn((ids["total"], ids["answer"]), main)  # the main path runs unbroken to the answer
+        self.assertIn((ids["answer"], ids["answer.json"]), main)
+
+    def test_S108_a_script_that_works_inside_main_keeps_its_steps(self):
+        d = tmpdir("armain")
+        with open(os.path.join(d, "orders.csv"), "w") as f:
+            f.write(ORDERS)
+        head, body = PLAIN.split('orders = load(HERE + "/orders.csv")\n')
+        with open(os.path.join(d, "analysis.py"), "w") as f:
+            f.write(head + "def main():\n" + "".join("    " + l if l.strip() else l for l in ('orders = load(HERE + "/orders.csv")\n' + body).splitlines(True))
+                    + "\n\nmain()\n")
+        rc, out = wf(d, "run", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        _out, df, _tl, _md = drafts(d)
+        names = [n["label"] for n in self.shape(df).values()]
+        for name in ("orders", "total", "by_region", "answer", "answer.json"):
+            self.assertIn(name, names)  # main's own values are the analysis, not plumbing
+        self.assertNotIn("rows", names)  # the helper's local still is
+
+    def test_S109_the_answer_page_leads_with_the_question_and_its_answer(self):
+        d = plain()
+        _out, _df, _tl, md = drafts(d)
+        lines = md.splitlines()
+        self.assertEqual(lines[0], "# What did each region sell in the quarter? {#answer}")  # the script's docstring, S103
+        self.assertTrue(lines[2].startswith("The result `answer.json` is"), lines[2])
+        self.assertIn("@diagram dataflow id=lineage-flow source=lineage.dataflow.json", md)
+        self.assertIn("@diagram timeline id=run-history source=runs.timeline.json", md)
+        self.assertIn("- [ ] Run `python wf.py verify analysis.py`", md)
+        rc, out = wf(tmpdir("arnone"), "archify", "analysis.py")
+        self.assertEqual(rc, 1)
+        self.assertIn("no record beside", out)
+
+    def lite_pages(self, d, out):
+        """The three lite pages: offline, with the note that recommends archify, and the data their clicks read."""
+        for page in ("lineage.lite.html", "runs.lite.html", "answer.lite.html"):
+            with open(os.path.join(d, "drafts", page), encoding="utf-8") as f:
+                h = f.read()
+            self.assertIn("checked: 0 findings", out)
+            self.assertIn("default-src 'none'", h)  # the page cannot fetch anything
+            self.assertNotRegex(h, r"<script[^>]+src=|<link |<img |url\(http")
+            self.assertIn('we recommend <a href="https://archify.si">archify</a>', h)
+            self.assertIn("not affiliated with or endorsed by archify", h)
+            for blob in re.findall(r'<script type="application/json" class="lt-data">(.*?)</script>', h, re.S):
+                json.loads(blob)
+        return h
+
+    def test_S111_the_lite_pages_draw_the_drafts_without_archify(self):
+        for d in (copy_demo(), plain()):
+            rc, out = wf(d, "archify", "analysis.py", "-o", "drafts", "--lite")
+            self.assertEqual(rc, 0, out)
+            answer = self.lite_pages(d, out)
+            with open(os.path.join(d, "drafts", "lineage.dataflow.json"), encoding="utf-8") as f:
+                df = json.load(f)
+            with open(os.path.join(d, "drafts", "lineage.lite.html"), encoding="utf-8") as f:
+                page = f.read()
+            for n in df["nodes"]:
+                self.assertIn('data-id="n:%s"' % n["id"], page)
+            for fl in df["flows"]:
+                self.assertIn('data-id="f:%s"' % fl["id"], page)
+            self.assertEqual(answer.count('class="lt-fig"'), 2)  # both diagrams, drawn inside the answer
+            self.assertIn('<p class="lt-lead">', answer)
+        rc, out = wf(d, "lite", os.path.join(d, "drafts"), os.path.join(d, "nothing_here"))
+        self.assertEqual(rc, 1)  # a folder without drafts is an error; the other is still drawn
+        self.assertIn("no drafts in", out)
+        self.assertIn("wf lite: 3 pages", out)
+
+    def test_S112_random_drafts_draw_with_no_line_through_a_box_and_none_on_another(self):
+        import random
+        rng, folders = random.Random(11), []
+        for i in range(60):
+            S = rng.randint(2, 5)
+            nodes = [{"id": "n%d_%d" % (s, r), "type": rng.choice(["backend", "database", "external", "security", "frontend", "messagebus"]),
+                      "label": "v%d_%d" % (s, r) + "x" * rng.randint(0, 14), "sublabel": "%d rows" % i, "stage": s}
+                     for s in range(S) for r in range(rng.randint(1, 5))]
+            ids = [n["id"] for n in nodes]
+            flows = []
+            for b in ids:
+                for a in rng.sample(ids, min(len(ids), rng.randint(0, 3))):
+                    if a != b and (a[1] < b[1] or (a[1] == b[1] and ids.index(a) < ids.index(b))) and not any(f["from"] == a and f["to"] == b for f in flows):
+                        flows.append({"id": "f-%s-%s" % (a, b), "from": a, "to": b, "label": rng.choice(["x", "orders", "vendor_map_long"]),
+                                      "variant": rng.choice(["default", "emphasis", "dashed"])})
+            d = tmpdir("lt%d" % i)
+            with open(os.path.join(d, "lineage.dataflow.json"), "w", encoding="utf-8") as f:
+                json.dump({"stages": [{"label": "S%d" % s} for s in range(S)], "nodes": nodes, "flows": flows, "meta": {"title": "t"}}, f)
+            folders.append(d)
+        rc, out = wf(folders[0], "lite", *folders)
+        self.assertEqual(rc, 0, "\n".join(l for l in out.splitlines() if "finding:" in l)[:3000])
+        self.assertEqual(out.count("checked: 0 findings"), 60)
+
+    def test_S113_the_answer_draft_is_text_never_markup(self):
+        d = tmpdir("ltesc")
+        with open(os.path.join(d, "answer.archify.md"), "w", encoding="utf-8") as f:
+            f.write('# Is <b>this</b> safe? {#answer}\n\nIt says <script>alert(1)</script> and [a link](javascript:alert(1)) '
+                    'and [the docs](https://example.org/x).\n\n| a | b |\n| --- | --- |\n| <i>x</i> | `y` {caution:Flag} |\n\n'
+                    '@diagram dataflow id=gone source=missing.dataflow.json\n')
+        rc, out = wf(d, "lite", d)
+        self.assertEqual(rc, 1)  # the diagram it names is not there: said, and the page is still written
+        self.assertIn("the diagram missing.dataflow.json is not drawn", out)
+        with open(os.path.join(d, "answer.lite.html"), encoding="utf-8") as f:
+            h = f.read()
+        body = h.split("<main", 1)[1].split("<footer", 1)[0]
+        self.assertNotIn("<script>alert", body)
+        self.assertNotIn("<b>this", body)
+        self.assertNotIn('href="javascript', body)
+        self.assertIn('<a href="https://example.org/x">the docs</a>', body)
+        self.assertIn('<span class="lt-badge">Flag</span>', body)
+
+    @unittest.skipUnless(os.environ.get("ARCHIFY", "").endswith(".mjs") and shutil.which("node"), "set ARCHIFY to archify.mjs to run archify itself")
+    def test_S110_archify_accepts_every_draft(self):
+        for d in (copy_demo(), plain()):
+            out, _df, _tl, _md = drafts(d)
+            o = os.path.join(d, "drafts")
+            for kind, src, page, q in (("dataflow", "lineage.dataflow.json", "lineage.html", ["--quality", "showcase"]),
+                                       ("timeline", "runs.timeline.json", "runs.html", ["--quality", "showcase"]),
+                                       ("explainer", "answer.archify.md", "answer.html", [])):
+                r = subprocess.run(["node", os.environ["ARCHIFY"], "finalize", kind, src, page, "--json"] + q, cwd=o,
+                                   capture_output=True, text=True, timeout=600)
+                receipt = json.loads(r.stdout)
+                self.assertEqual(receipt["status"], "pass", (kind, receipt.get("diagnostics")))
+
+
+if __name__ == "__main__":
+    unittest.main()
 ````
 <!-- wf:end -->
 
@@ -18239,7 +20214,7 @@ if __name__ == "__main__":
 
 <!-- wf:file tests/test_kernel_observe.py -->
 ````python
-"""S87 to S102: a plain Python script, recorded from outside (contracts section 20), end to end through the CLI.
+"""S87 to S106: a plain Python script, recorded from outside (contracts section 20), end to end through the CLI.
 
 `wf exec` observes a script that calls no verb; `wf run` is the same recording with nothing added to what the script
 prints; `wf hook` turns the `python script.py` of a Bash command into `wf run`. Every test compares with what
@@ -18936,6 +20911,141 @@ class Hook(unittest.TestCase):
         self.assertIn("is not JSON", got)
         with open(path) as f:
             self.assertEqual(f.read(), "{not json")  # left as it is
+
+
+NOTED = '''"""Average order value for the pilot.
+
+A second paragraph that is not the note."""
+# orders under this amount are test orders
+MIN_AMOUNT = 5
+
+
+def clean(rows):
+    """Drop test orders."""
+    return [r for r in rows if r >= MIN_AMOUNT]
+
+
+def mean_of(xs):
+    """The plain average."""
+    return sum(xs) / len(xs)
+
+
+rows = [3, 10, 20, 30]
+# what is left after the test orders are gone
+kept = clean(rows)
+mean = mean_of(kept)  # noqa: E501
+print(mean)
+'''
+
+
+class Notes(unittest.TestCase):
+    """S103 to S106: the script's own words (its docstring, each function's, the comment on an assignment) are kept
+    as notes beside the recorded values, and are no part of any key."""
+
+    def notes(self, d):
+        return [e["notes"] for e in ledger_events(d) if e["t"] == "run_end" and "notes" in e]
+
+    def test_S103_rewording_a_docstring_or_a_comment_changes_no_result(self):
+        d = project(NOTED)
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        keys = {e["name"]: e["key"] for e in ledger_events(d) if e["t"] == "step"}
+        self.assertEqual(sorted(keys), ["kept", "mean"])
+        text = NOTED.replace('"""Drop test orders."""', '"""Drop test orders: anything under MIN_AMOUNT is a test.\n\n    Says the pilot team."""') \
+                    .replace('    """The plain average."""\n', "") \
+                    .replace("# orders under this amount", "# orders below this amount") \
+                    .replace('"""Average order value for the pilot.', '"""Average order value, pilot stores only.')
+        self.assertEqual(text.count("pilot team") + text.count("below this amount") + text.count("pilot stores only"), 3)
+        self.assertNotIn("plain average", text)
+        write(d, "analysis.py", text)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("2 results (2 as recorded)", out)  # a docstring reworded, one taken out, a comment reworded
+        again = [e for e in ledger_events(d) if e["t"] == "step" and e["run"] == 2]
+        self.assertEqual({e["name"]: e["key"] for e in again}, keys)
+        self.assertTrue(all(e.get("cached") for e in again))
+        # the code under the words still counts: one changed character of the function is a change
+        write(d, "analysis.py", text.replace("r >= MIN_AMOUNT", "r > MIN_AMOUNT"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("2 as recorded", out)
+        self.assertNotEqual([e["key"] for e in ledger_events(d) if e["t"] == "step" and e["run"] == 3 and e["name"] == "kept"], [keys["kept"]])
+
+    def test_S104_the_notes_are_recorded_when_they_change_and_only_then(self):
+        d = project(NOTED)
+        for _ in range(2):
+            self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        self.assertEqual(self.notes(d), [{
+            "script": "Average order value for the pilot.",
+            "fns": {"clean": "Drop test orders.", "mean_of": "The plain average."},
+            "names": {"MIN_AMOUNT": "orders under this amount are test orders", "kept": "what is left after the test orders are gone"}}])
+        # a comment written for a tool is no note: `mean` has none
+        write(d, "analysis.py", NOTED.replace("# what is left after the test orders are gone\n", "").replace('"""The plain average."""', '"""The mean."""'))
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        got = self.notes(d)
+        self.assertEqual(len(got), 2)
+        self.assertEqual(got[1]["fns"]["mean_of"], "The mean.")
+        self.assertEqual(got[1]["names"], {"MIN_AMOUNT": "orders under this amount are test orders"})  # a note taken out is gone
+        # every note taken out: recorded as none, so no reader shows words the script no longer holds
+        write(d, "analysis.py", "X = 2\ny = X * 3\nprint(y)\n")
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "6\n", ""))
+        self.assertEqual(self.notes(d)[-1], {})
+        rc, out = wf(d, "brief", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("the script says of itself", out)
+        self.assertNotIn("the script's own note", out)
+        # a script with no words of its own writes no notes at all
+        e = project("X = 2\ny = X * 3\nprint(y)\n")
+        self.assertEqual(wf3(e, "run", "analysis.py"), (0, "6\n", ""))
+        self.assertEqual(self.notes(e), [])
+
+    def test_S105_a_reader_sees_each_note_beside_the_value_it_is_about(self):
+        d = project(NOTED)
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        rc, out = wf(d, "brief", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("  the script says of itself: Average order value for the pilot.", out)
+        self.assertIn("# the script's own note on it, not checked", out)
+        self.assertRegex(out, r"  kept +\[10, 20, 30\]  <- MIN_AMOUNT, rows  \(line \d+\)  # what is left after the test orders are gone")
+        self.assertRegex(out, r"  mean +20\.0  <- kept  \(line \d+\)  # The plain average\.")  # no comment: its function's docstring
+        self.assertIn("MIN_AMOUNT = 5  why: orders under this amount are test orders", out)
+        rc, out = wf(d, "show", "analysis.py", "kept")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("\nnote: what is left after the test orders are gone\n", out)
+        # a reworded comment on a setting is shown as it reads now, though the setting itself was recorded once
+        write(d, "analysis.py", NOTED.replace("# orders under this amount are test orders", "# under 5 is a test order (pilot team, March)"))
+        self.assertEqual(wf3(d, "run", "analysis.py"), (0, "20.0\n", ""))
+        self.assertEqual(sum(1 for e in ledger_events(d) if e["t"] == "decide" and e["name"] == "MIN_AMOUNT" and not e.get("cached")), 1)
+        rc, out = wf(d, "brief", "analysis.py")
+        self.assertIn("MIN_AMOUNT = 5  why: under 5 is a test order (pilot team, March)", out)
+        # the page holds the same words: for the script, and for the value
+        rc, out = wf(d, "view", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        page = read(os.path.join(d, "monitor.html"))
+        data = json.loads(page.split('<script type="application/json" id="wf-data">')[1].split("</script>")[0])
+        self.assertEqual(data["meta"]["doc"], "Average order value for the pilot.")
+        self.assertEqual({n["name"]: n.get("doc") for n in data["nodes"].values() if n["kind"] == "step"},
+                         {"kept": "what is left after the test orders are gone", "mean": "The plain average."})
+        self.assertIn("Author's note", page)
+
+    def test_S106_a_docstring_is_no_part_of_a_verbs_step_either(self):
+        src = ('from wf import step\n\n\ndef double(x):\n    """Twice the input."""\n    return x * 2\n\n\n'
+               'def plain(x):\n    return x + 1\n\n\na = step(double, 21, name="a")\nb = step(plain, a, name="b")\nprint(b.value)\n')
+        d = project(src)
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        first = {e["name"]: e["key"] for e in ledger_events(d) if e["t"] == "step"}
+        write(d, "analysis.py", src.replace('"""Twice the input."""', '"""Twice the input,\n    as the pricing rule asks."""'))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        again = [e for e in ledger_events(d) if e["t"] == "step" and e["run"] == 2]
+        self.assertEqual({e["name"]: e["key"] for e in again}, first)
+        self.assertTrue(all(e.get("cached") for e in again))  # nothing was computed again
+        write(d, "analysis.py", src.replace("return x * 2", "return x * 3"))
+        rc, out = wf(d, "exec", "analysis.py")
+        self.assertEqual(rc, 0, out)
+        third = {e["name"]: (e["key"], bool(e.get("cached"))) for e in ledger_events(d) if e["t"] == "step" and e["run"] == 3}
+        self.assertNotEqual(third["a"][0], first["a"])
+        self.assertEqual((third["a"][1], third["b"][1]), (False, False))
 
 
 if __name__ == "__main__":

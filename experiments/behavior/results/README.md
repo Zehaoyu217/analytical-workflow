@@ -225,6 +225,26 @@ Mean tokens 0.88 times, dollars 0.98 times. On the last case the auditor with th
 interval in the report is not the recorded one. That follows from the planted flaw; the grader's exact rule counts it
 as a false alarm on a flawed case. The two history cases are won by construction here as in round 1.
 
+## Round 4: the script's own words (0.3.1)
+
+One question: does the docstring rule of 0.3.1 cost tokens? Small model, analysis tasks t1 to t3, two runs a task, all on
+one day. Arm a is a free run; arm c is the skill with a plain script.
+
+| arm | skill | runs | tokens a run | turns | correct | functions with a docstring |
+| --- | --- | --- | --- | --- | --- | --- |
+| a, first batch | none | 6 | 145k | 6.2 | 6/6 | 6 of 25 |
+| a, second batch | none | 6 | 157k | 6.3 | 6/6 | 8 of 27 |
+| c | 0.3.0, no rule | 6 | 161k | 7.8 | 6/6 | 4 of 21 |
+| c, first wording of the rule (408 characters) | 0.3.1 | 6 | 155k | 7.7 | 6/6 | 30 of 31 |
+| c, final wording (307 characters) | 0.3.1 | 6 | 165k | 7.8 | 6/6 | 20 of 22 |
+
+- Twelve runs of 0.3.1 against twelve free runs: 160k against 151k, 1.06 times. The 0.3.0 skill on the same day: 161k.
+  The rule adds nothing that this batch can see.
+- The rule is followed: 50 of 53 functions carry a docstring with it, 18 of 73 without it.
+- Every run with the skill left a record, and the audit rerun (`wf verify`) passed for all 18.
+- A batch of six is noisy: one arm moved by 10k between two batches of the same setup. The 1.01 of round 3 came from a
+  larger batch on another day and is not contradicted by this one.
+
 ## What was checked without agents
 
 All in `experiments/behavior/probes/`, each a script that prints what it found:

@@ -1359,6 +1359,8 @@ def q_show(st, ref, code=False):
     if n["kind"] in ("decision", "count"):
         return L + _q_why_node(ix, n, SCREEN - len(L) + 1)[1:]
     L.append("call: " + _call(ix, n))
+    if n.get("doc"):  # the script's own words about it (S103): a note, not a recorded fact
+        L.append("note: " + _qs(n["doc"], 300))
     dg = n.get("digest") or {}
     if n.get("status") == "error":
         L.append("FAILED: " + _qd(n.get("error") or ""))

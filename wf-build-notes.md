@@ -177,6 +177,45 @@ The owner's answer to the experiment was a bar: with the skill a task must cost 
 
 Still open: the verbs form has not been measured since the brief changed; six blind held-out tasks (h3 to h8) are unread and unrun; no experiment yet uses an analysis long enough to lose its thread.
 
+## 3j. The script's own words (0.3.1)
+
+The owner asked whether a light rule for docstrings would help both the record and the pages drawn from it. It does, and it costs nothing that could be measured.
+
+- **What is kept.** The first paragraph of the script's docstring, of each top-level function's or class's docstring, and the comment on or above a top-level assignment (three lines at most), each cut at 300 characters. They are logged as `notes` on `run_end`, and only when they differ from the last notes of that script. A tool's comment (`noqa`, `type:`, `pragma` and the like) is not a note.
+- **Where it shows.** The brief prints what the script says of itself and each result's note; `wf show` prints `note:`; the monitor page shows "The script says" in its header and an "Author's note" in a value's detail. Each place names the note as the author's words, because nothing checks it.
+- **The fix that had to come first.** A function's docstring was part of its fingerprint, so rewording one made every result of the function new. The fingerprint now leaves docstrings out (`observe._o_dump` for a plain script, `kernel._undoc` for a script of verbs). The price is one recompute: a record written by 0.3.0 sees the results of a function that has a docstring as new, once.
+- **The rule, and its size.** One paragraph of 307 characters in `guide/write.md`: one plain sentence each, for a colleague who has not seen the code. The first wording was 408 characters and broke the guard that keeps the writing guide under 2,000 characters (2,023), so it was cut.
+- **What it changed in the scripts.** With the rule, 50 of 53 functions had a docstring (12 runs); without it, 14 of 52 in free runs and 4 of 21 under the 0.3.0 skill. Every script had a docstring at the top in every arm.
+- **What it cost.** Same day, small model, tasks t1 to t3: free 151k tokens a run (12 runs), 0.3.1 skill 160k (12 runs), 0.3.0 skill 161k (6 runs). So 1.06 times a free run, and no difference from 0.3.0. Correct 30 of 30, and the audit rerun passed for all 18 runs with the skill.
+- **What a small batch cannot show.** Six runs of one arm moved between 155k and 165k, and six free runs between 145k and 157k. The ratio of the day's first batch alone was 1.07, the second arm-c batch against the first free batch 1.14; twelve against twelve gives 1.06. The earlier 1.01 came from a larger batch on another day.
+- **Tests.** S103 to S106 in `tests/test_kernel_observe.py`: rewording changes no result (plain and verbs), notes are logged when they change and only then, a reader sees each note beside its value. 145 tests pass on the package and on the single file.
+
+## 3k. Pages for people come from archify (`wf archify`)
+
+The owner asked for archify (https://archify.si) to be where wf points for visuals. wf does not draw these pages; it writes archify's drafts from the ledger, and archify validates them, lays them out and checks each one in a real browser.
+
+- **The command.** `wf archify analysis.py [--target NAME] [-o DIR]` writes `lineage.dataflow.json`, `runs.timeline.json` and `answer.archify.md` into `.archify/wf-<script>-<time>/` and prints the three `finalize` commands. wf stays stdlib-only: it never runs Node and needs no archify to write the drafts. It prints archify's install line when archify is not found, and never runs the installer itself.
+- **What the first drafts got wrong, and the fix for each.** Seen in screenshots of archify's own pages, on the demo, a plain revenue script and a 51-value chain.
+  - A plain script drew its plumbing: `HERE`, the locals of `load_customers()`, and `total = 0` beside the total after the loop. Such values are now drawn through, not as boxes: an earlier binding of a name bound again, a helper's local, a constant that holds only a path.
+  - That rule first dropped a script's whole analysis, because the analysis ran inside `main()`. The function the result is made in now counts as the analysis.
+  - A loop that sums three totals from five inputs drew fifteen arrows. Values one line makes from the same inputs now hang off one box for that line, and settings read by the same values are one Settings box. The revenue lineage went from 17 crossing boxes to 12 that read left to right.
+  - A written file sat a stage after its value, and the main-path highlight broke where it did. The file now sits beside its value, and the main path is traced back from the result through each box's deepest input.
+  - An input file said "Recorded value: null"; it now names the file and its fingerprint.
+  - Long timeline titles collided in archify's browser check, and empty table cells failed its schema.
+- **What archify said.** All 12 pages (3 drafts each for the demo, the revenue script, the 51-value chain and the test script) pass `finalize` with no diagnostics. Dataflow and timeline pages pass the browser check; explainer pages skip it, which is archify's own behaviour for them.
+- **What it costs a session.** The skill page grew by one sentence (967 to 1,144 characters); the details are in `reference/workflow.md`, read only when wanted. That is an estimate of under 1% of a free run, not a measurement: no agent batch was run for it.
+- **Tests.** S107 to S110 in `tests/test_archify.py`, checking each draft against the rules archify states (2 to 5 stages, at most 5 boxes a stage, its id pattern, a label on every flow). Two of them cover plumbing, the loop box and a script that works inside `main()`. S110 runs archify itself when `ARCHIFY` names its `archify.mjs`, and is skipped otherwise.
+
+## 3l. A fallback for archify, from scratch (the lite renderer)
+
+The owner asked for a light, self-contained version of the archify step inside wf, with the honest disclaimer that archify is the recommended tool. It is `wf/lite.py`: `wf lite FOLDER...` and `wf archify --lite`.
+
+- **Is it allowed.** archify is Apache-2.0, which would even allow copying its code with its notice. None was copied: the renderer is written from the draft files wf itself writes, and its look is wf's own. The one limit that matters is the name: archify's NOTICE says the licence grants no trademark permission, so the module is the lite renderer, and archify is named only to recommend it and to say wf is not affiliated with it. This is a reading of the licence, not legal advice.
+- **How it lays out.** In Python, before the page is written, so the page is plain SVG plus a small script for clicks. Columns are the draft's stages; crossings are reduced by barycentre sweeps; a chain inside a stage stays a column; lines are right-angled, with one track each in the gap after a stage, a shared trunk for lines that leave one box together, and corridors between rows for lines that skip stages.
+- **What the screenshots changed.** The first pass cut the result column off a 1,440-pixel window (now the drawing scales to the page), left an empty top row (rows nothing uses are dropped), drew the 51-value chain as loops round its stages (a chain now stays together, and only its head lines up with what feeds it), and let a line leaving one box run along a line entering the next (one of the two ports moves).
+- **The check.** Every coordinate is known, so the page checks itself without a browser. On 1,000 random drafts of every shape wf can produce, the first version left two lines along the same stretch in one; it moved both ports together, so they met again. One change a pass fixed it: 0 of 1,000. A third of those dense random drafts still leave one label off the drawing, kept in the detail; wf's own drafts leave at most one.
+- **Tests.** S111 (both kinds of script, through `wf archify --lite`: offline, the recommendation and the disclaimer on every page, every box and arrow of the draft on the page), S112 (60 random drafts through one `wf lite` call, no finding), S113 (the answer draft is text: markup, script and a `javascript:` link come out escaped or inert).
+
 ## 4. Measured against the plan's numbers
 
 | Plan budget | Measured |

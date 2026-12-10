@@ -77,6 +77,13 @@
      "type": "string",
      "pattern": "^[0-9a-f]{12,64}$",
      "description": "sha256 of the current script text, first 32 hex. A patch from the page names it, so wf apply can refuse a stale patch."
+    },
+    "doc": {
+     "description": "The script's docstring, first paragraph (S103); null when it has none.",
+     "type": [
+      "string",
+      "null"
+     ]
     }
    },
    "additionalProperties": false
@@ -962,6 +969,33 @@
     "type": "string"
    },
    "description": "(build, A2) What derive found wrong with the ledger: lines skipped or normalised, a seq that does not strictly increase, reviews written by a running script (ignored)."
+  },
+  "notes": {
+   "description": "The author's notes as the script last held them (S103): its docstring, each function's, and the comment on each top-level assignment. The script's own words: recorded, never checked, and no part of any key.",
+   "type": "object",
+   "required": [
+    "script",
+    "fns",
+    "names"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "script": {
+     "type": "string"
+    },
+    "fns": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "names": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    }
+   }
   }
  },
  "$defs": {
@@ -1314,6 +1348,10 @@
      "items": {
       "$ref": "#/$defs/review"
      }
+    },
+    "doc": {
+     "description": "The author's note on this value (S103): the comment on its assignment, else the docstring of the function that made it. Absent when the script says nothing.",
+     "type": "string"
     }
    },
    "additionalProperties": false

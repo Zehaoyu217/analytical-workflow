@@ -17,4 +17,6 @@ W="${CLAUDE_SKILL_DIR}/wf.py"   # the wf.py beside this page
 
 If no brief shows above, run `python3 "$W" brief --guide` first: it prints what this folder holds and the guide that fits, [guide/write.md](guide/write.md) or [guide/read.md](guide/read.md). [guide/verbs.md](guide/verbs.md) is only for an analysis that needs blocking checks, a held-out budget or sentences filled in from results.
 
+To show the analysis to people as diagrams or a one-page answer, run `python3 "$W" archify analysis.py` and finish its drafts with archify ([workflow](reference/workflow.md)).
+
 Reference, for an error the guide does not explain: [api](reference/api.md) (verbs and commands), [checks](reference/checks.md), [queries](reference/queries.md), [workflow](reference/workflow.md) (plan-first, the monitor page, a notebook without wf, sign-off), [troubleshooting](reference/troubleshooting.md).

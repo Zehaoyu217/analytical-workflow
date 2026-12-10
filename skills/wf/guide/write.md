@@ -11,6 +11,8 @@ The first command is `python3 analysis.py` with a line or two added at the end: 
 The brief above is a first look at the data. Where it shows something irregular, or the question turns on something it does not show, look at the rows yourself before you write.
 
 What is recorded, with no call in the script: every value the script binds on its way (at the top level, and in the functions the top level calls) with the values it was computed from, every file it reads and writes, every constant, and every `assert` as a check that held. A comment on a constant is kept as the reason for it. Never write to `.wf/`.
+
+The script's own words are kept too, and a reader sees them beside each value: the docstring at the top (the question), each function's docstring (what it gives back and why), a comment above an assignment. One plain sentence each, for a colleague who has not seen the code. Rewording one changes no result.
 <!-- wf: with held-out-data -->
 
 Held-out data (the brief marks it): make the choice first, then read the held-out file for the one final number. The record shows what every value was computed from, so a reader sees whether the choice used it.

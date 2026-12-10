@@ -524,6 +524,8 @@ def _b_analysis(folder, script):
     if plain:  # a plain script was asked for nothing, so there is no verdict to give: what it left is below
         L.append("  a plain Python script, recorded as it ran: no line of it was written for wf. Each result below is a "
                  "name the script bound, with the names it was computed from")
+        if (st.get("notes") or {}).get("script"):
+            L.append("  the script says of itself: " + tty(st["notes"]["script"], 300))
     else:
         L.append(line)
     L += ["  refused: " + tty(x, 300) for x in refused[:5]]
@@ -814,14 +816,16 @@ def _b_results(st, script, inner=frozenset()):
         ins = list(dict.fromkeys(tty(str(i.get("arg") or "?"), 40) if i["key"] in inner else src(i["key"])
                                  for i in n.get("inputs") or [] if i["key"] not in inner or str(i.get("arg") or "").endswith("()")))
         o = n.get("obs") or {}
-        return "%-18s %s%s%s" % (tty(n["name"], 60) + (" (file written)" if o.get("how") == "wrote" else ""),
-                                 tty(_summ(n["digest"]) if isinstance(n.get("digest"), dict) else "", 110),
-                                 "  <- " + ", ".join(ins[:8]) + (" ..." if len(ins) > 8 else "") if ins else "",
-                                 "  (line %d)" % o["line"] if isinstance(o.get("line"), int) and o.get("how") != "wrote" else "")
+        return "%-18s %s%s%s%s" % (tty(n["name"], 60) + (" (file written)" if o.get("how") == "wrote" else ""),
+                                   tty(_summ(n["digest"]) if isinstance(n.get("digest"), dict) else "", 110),
+                                   "  <- " + ", ".join(ins[:8]) + (" ..." if len(ins) > 8 else "") if ins else "",
+                                   "  (line %d)" % o["line"] if isinstance(o.get("line"), int) and o.get("how") != "wrote" else "",
+                                   "  # " + tty(n["doc"], 110) if n.get("doc") else "")
 
     live, dead = [n for n in steps if n.get("current")], [n for n in steps if not n.get("current")]
     star = any(n.get("protected") for n in nodes.values())
-    L = ["results, in the order they first ran (<- what each was computed from%s%s)" % (
+    L = ["results, in the order they first ran (<- what each was computed from%s%s%s)" % (
+        "; # the script's own note on it, not checked" if any(n.get("doc") for n in steps) else "",
         "; * is protected data" if star else "",
         "; NAME() is a function of the script: the %d values inside the calls are not listed, `wf why %s NAME` shows them"
         % (len(inner), tty(script, 80)) if inner else "")]

@@ -87,7 +87,7 @@ _EV_REQ = {"run_end": ("status",), "cell": ("i", "sha", "status"), "step": ("key
 _EV_TYPES = {
     "run_start": {"script": str, "script_sha": str, "n_cells": "int", "overrides": dict, "cold": bool, "env": dict,
                   "observed": bool},
-    "run_end": {"blocked": "strs", "left": "left", "packages": dict},
+    "run_end": {"blocked": "strs", "left": "left", "packages": dict, "notes": dict},
     "cell": {"i": "int", "sha": str, "title": str, "kind": str, "status": str, "error": str, "stdout": str,
              "dur_ms": "num", "binds": dict, "lkey": str, "cached": bool, "warnings": "strs"},
     "step": {"occ": "int", "fn": str, "src": str, "fp": dict, "params": dict, "seed": "int", "dur_ms": "num",
